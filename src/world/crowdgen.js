@@ -154,6 +154,7 @@
   const PIECE = 0.5;   // m between the points at which the floor under a way is measured
   const RISE = 0.05;   // m a straight stretch may leave the floor
   const ASIDE = 0.25;  // m it may cut a bend
+  const KERB = [0.1, 0.45], STEP_LOW = 0.24, STEP_HIGH = 0.16; // m: how high a single step is, and how far before it on its low side and past it on its high side a foot is lifted
   const LANES = [0.5, 0, -0.5, -1, 1.6]; // other places across the street, in lanes, for getting round something
 
   /** The floor at (x, z) near height `ref`, or `ref` where the solids are not loaded. */
@@ -161,16 +162,36 @@
     return footing && footing.known(x, z) ? footing.floor(x, z, ref) + 0.01 : ref;
   }
 
+  /**
+   * The step (a kerb) in the floor between u0 and u1 of the straight way a -> b of `len` m, where the floor is y0 and y1 high: the two
+   * points between which a body is lifted over it, [[u, point], [u, point]]. So nobody wades into the edge. Null if it is not a single step.
+   */
+  function stepOver(a, b, len, u0, y0, u1, y1) {
+    const rise = Math.abs(y1 - y0), up = y1 > y0;
+    if (rise < KERB[0] || rise > KERB[1]) return null;
+    const at = (u) => { const x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u; return [x, floorAt(x, z, a[1] + (b[1] - a[1]) * u), z]; };
+    let lo = u0, hi = u1;
+    while ((hi - lo) * len > 0.04) { const m = (lo + hi) / 2; if (Math.abs(at(m)[1] - y0) < rise / 2) lo = m; else hi = m; }
+    const edge = (lo + hi) / 2, s = Math.max(0, edge - (up ? STEP_LOW : STEP_HIGH) / len), e = Math.min(1, edge + (up ? STEP_HIGH : STEP_LOW) / len), p = at(s), q = at(e);
+    return Math.abs(p[1] - y0) < RISE && Math.abs(q[1] - y1) < RISE ? [[s, p], [e, q]] : null; // else it is a slope, or one step of a stair
+  }
+
   /** The way `from` -> pts (points [x, y, z]) as straight stretches that keep to the floor: the points after `from`. */
   function onFloor(from, pts) {
     const all = [from];
     let a = from;
     for (const b of pts) {
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / PIECE));
+      const len = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(len / PIECE)), steps = [];
+      let leg = [], u0 = 0, y0 = a[1]; // [part of the leg, point]; the floor at the point before
       for (let i = 1; i <= n; i++) {
-        const u = i / n, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u;
-        all.push([x, floorAt(x, z, a[1] + (b[1] - a[1]) * u), z]);
+        const u = i / n, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u, y = floorAt(x, z, a[1] + (b[1] - a[1]) * u);
+        leg.push([u, [x, y, z]]);
+        const step = footing && stepOver(a, b, len, u0, y0, u, y), last = steps[steps.length - 1];
+        if (step && (!last || step[0][0] >= last[1][0])) steps.push(step);
+        u0 = u; y0 = y;
       }
+      if (steps.length) leg = leg.filter(([u]) => u === 1 || !steps.some(([p, q]) => u >= p[0] && u <= q[0])).concat(...steps.map((st) => st.filter(([u]) => u > 0 && u < 1))).sort((p, q) => p[0] - q[0]);
+      for (const [, p] of leg) all.push(p);
       a = b;
     }
     const out = [], split = (i, j) => { // Douglas and Peucker

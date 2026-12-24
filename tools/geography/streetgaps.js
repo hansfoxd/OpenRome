@@ -26,7 +26,7 @@ console.log = () => {};
 const { Rome, plan, terrain } = require('../perf.js');
 console.log = log;
 
-const material = new Proxy({}, { get: () => [1, 1, 1] });
+const material = new Proxy({}, { get: (t, k) => (k === 'ways' ? null : [1, 1, 1]) }); // no paving of the owners' own: it changes no edge
 const mb = new Rome.massing.MeshBuilder();
 mb.detail = 'near';
 const t0 = Date.now();

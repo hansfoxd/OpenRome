@@ -125,6 +125,8 @@
       this.doors = [];
       /** The windows, rails and bare walls where people hang and set out things (world/livedin.js), handed on in `mesh.userData.nooks`. Near chunks only. */
       this.nooks = [];
+      /** The crowns of the trees and shrubs whose leaves are drawn apart (render/leaves.js), handed on in `mesh.userData.crowns`. Near chunks only. */
+      this.crowns = [];
     }
 
     /**
@@ -158,6 +160,13 @@
 
     nook(n) {
       if (this.detail === 'near') this.nooks.push(n);
+    }
+
+    /** Takes the crown of a plant ({ p, x, y, z, r, s, sy }, as world/vegetation.js has them), to be drawn apart; false if it is to be drawn in the chunk. */
+    crown(c) {
+      if (this.detail !== 'near' || !Rome.leaves || !Rome.leaves.on) return false;
+      this.crowns.push(c);
+      return true;
     }
 
     emit(e) {
@@ -497,6 +506,7 @@
     carriage: surf('basalt_street'), lane: surf('lane_basalt'), track: surf('basalt_wear'), kerb: surf('travertine'),
     footway: surf('basalt_wear'), skirt: surf('basalt_street'), wall: surf('tufa'), bank: surf('ground'), stone: surf('travertine'),
     slab: surf('travertine'), gravel: surf('gravel'), earth: surf('ground'), rut: surf('gridLine'), shoulder: surf('sand'), path: surf('footpath'), pathEdge: surf('footpath_edge'),
+    ways: Object.fromEntries(Rome.footways.KEYS.map((k) => [k, surf(k)])), // laid by the owners of the houses
   };
 
   function addStreetPart(mb, part, terrain) {
@@ -1137,7 +1147,7 @@
   function* onLaid(mb, terrain, draw) {
     const c = mb.chunk, whole = function* (ground) { const steps = draw(ground); if (steps) yield* steps; };
     if (!terrain.laid || !c || !terrain.movedIn(c.col, c.row)) { yield* whole(terrain); return; }
-    const wet = mb.water, from = mb.count * 3, hard = mb.hardCount, run = wet ? wet.count * 3 : 0, e = mb.emitters.length, t = mb.texts.length, sp = mb.spots.length, dr = mb.doors.length;
+    const wet = mb.water, from = mb.count * 3, hard = mb.hardCount, run = wet ? wet.count * 3 : 0, e = mb.emitters.length, t = mb.texts.length, sp = mb.spots.length, dr = mb.doors.length, cr = mb.crowns.length;
     yield* whole(terrain.laid);
     const shift = (l, i, end) => { for (; i < end; i += 3) l[i + 1] += terrain.shiftAt(l[i], l[i + 2]); };
     shift(mb.pos, from, mb.count * 3);
@@ -1148,6 +1158,7 @@
     for (let i = t; i < mb.texts.length; i++) mb.texts[i] = moved(mb.texts[i]);
     for (let i = sp; i < mb.spots.length; i++) mb.spots[i] = moved(mb.spots[i]);
     for (let i = dr; i < mb.doors.length; i++) mb.doors[i] = moved(mb.doors[i]);
+    for (let i = cr; i < mb.crowns.length; i++) mb.crowns[i] = moved(mb.crowns[i]);
   }
 
   /** A piece of a derived source (plan/derived.js), in steps if the source has `drawSteps`. */
@@ -1219,6 +1230,7 @@
     if (mb.spots.length) mesh.userData.spots = mb.spots;
     if (mb.doors.length) mesh.userData.doors = mb.doors;
     if (mb.nooks.length) mesh.userData.nooks = mb.nooks;
+    if (mb.crowns.length) mesh.userData.crowns = mb.crowns;
     if (!mb.water.empty && flowMaterial) {
       const water = mb.water.build(flowMaterial);
       water.raycast = () => {}; // not solid, not pickable

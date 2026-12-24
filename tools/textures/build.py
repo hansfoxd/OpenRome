@@ -9,7 +9,7 @@ The game multiplies it by twice the palette colour, so the palette stays the
 only source of colour and the texture only adds detail. Layer order is the
 layer index of the game's texture array. Needs Pillow and numpy.
 Earth, sand, rock, leaves, timber, mortar and dressed stone are made in tools/textures/natural.py, the pavings of the
-streets and the lanes in paving.py, the roof tiles in rooftiles.py, and water, the opus reticulatum, plain basalt,
+streets and the lanes in paving.py, the mortar footways before the houses in footways.py, the roof tiles in rooftiles.py, and water, the opus reticulatum, plain basalt,
 gravel and travertine slabs here. The brick is a picture of its own, and the rest are CC0 maps from ambientCG.
 A layer may carry a `mask`: a grey picture that goes in the fourth channel of the array.
 """
@@ -21,6 +21,7 @@ import os
 import numpy as np
 from PIL import Image, ImageFilter
 
+import footways
 import natural
 import paving
 import rooftiles
@@ -283,6 +284,7 @@ def main():
     layers.append({'name': 'water', 'uri': uri(normalise(water()))})
     layers.append({'name': 'travertine_slab', 'uri': uri(normalise(travertine_slab()))})
     layers += [street_paving('great'), street_paving('small')]
+    layers += [{'name': 'footway_' + n, 'uri': uri(footways.layer(n)[0], 66)} for n in footways.DESIGNS]  # ratios in linear light, too
     out = os.path.join(ROOT, 'data', 'textures.js')
     with open(out, 'w', encoding='utf-8') as f:
         f.write('// Written by tools/textures/build.py. Do not edit.\n')

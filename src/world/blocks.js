@@ -25,6 +25,9 @@
   const BAY = 4.5; // a bay along a face; fitted so bays fill the face
   const UPSTAND = [0, 0.15, 0.3];
   const ROOM_LEAST = 2.1; // m: the shallowest shop room, for a counter to stand in
+  /** Shop rooms where two streets meet at a slant (`groundPlan`), m: the wall kept behind a room, the narrowest room and opening, the narrowest room a trade
+   *  with its own fittings goes in, how thick the wall may be between a room and its opening on the other street, and the narrowest such opening. */
+  const FIT = { wall: 0.12, room: 2.4, open: 1.6, trade: 3.6, thick: 0.95, second: 1.4 };
   const REVEAL = 0.25;
   /** Share of buildings of a type with a flue on the roof (a bakery, cook-shop, smithy or furnace): K29. */
   const FLUE = { workshop: 0.5, dock_shed: 0.05 };
@@ -40,6 +43,7 @@
   const STORE_STOREY = 5.2, STORE_TYPES = ['horreum', 'store_hall', 'dock_shed']; // warehouses (S15)
   const DOMUS_ONE = [10, 14]; // a domus on a lot too small for a court
   const BACK_WING = 1 / 3, BACK_DEPTH = [5, 7];
+  const SOLID = 15, BACK_COURT = [3, 4.5]; // m, in a whole block: the deepest a tenement is without a light well, and the court between its front and its back
   // central blocks: the pier arcade along a street front, and how the fronts are finished
   const ARCADE = { deep: 3.0, shallow: 2.4, pier: 0.9, clear: 3.75, minWing: 5.5 };
   const CENTRAL_WING = [8, 9.5], CENTRAL_DEPTH = 20, CENTRAL_FRONT = 16;
@@ -467,14 +471,15 @@
       // wings
       let court = null;
       if (own) { if (own.shape !== 'closed') { court = offsetRing(lot.ring, [-own.wing, -own.wing, -own.wing, -own.wing]); if (own.shape === 'well') b.well = true; } }
-      else if (T === 'court_insula' || T === 'domus_grand' || T === 'horreum' || (T === 'domus' && lot.depth >= 16 && lot.frontage >= 12)) {
+      else if (T === 'court_insula' || T === 'domus_grand' || T === 'horreum' || (T === 'domus' && (lot.plot ? quadWidth(lot.ring) >= 15 : lot.depth >= 16 && lot.frontage >= 12))) {
         const wd = Math.min(range(r, lot.central && T === 'court_insula' ? CENTRAL_WING : WING[T]), lot.depth / 3);
         const inner = offsetRing(lot.ring, [-wd, -wd, -wd, -wd]);
         if (inner && quadWidth(inner) >= COURT_MIN) { court = inner; c.shape = 'court'; c.wing = wd; }
       }
       // a deep tenement gets its light from a well between four wings (Ostia, Insula of Diana)
-      if (!own && !court && T === 'insula' && !lot.central && !lot.front.arcade) {
-        const wd = Math.min(WELL_WING[1], (Math.min(lot.frontage, lot.depth) - LIGHT_WELL) / 2);
+      const flats = lot.plot && (T === 'insula' || T === 'court_insula' || T === 'shophouse'); // in a whole block, which is built up to its edges
+      if (!own && !court && (T === 'insula' || flats) && !lot.central && !lot.front.arcade) {
+        const wd = Math.min(WELL_WING[1], ((lot.plot ? quadWidth(lot.ring) : Math.min(lot.frontage, lot.depth)) - LIGHT_WELL) / 2);
         const inner = wd >= WELL_WING[0] ? offsetRing(lot.ring, [-wd, -wd, -wd, -wd]) : null;
         if (inner && quadWidth(inner) >= LIGHT_WELL - 0.4) { court = inner; b.well = true; c.shape = 'well'; c.wing = wd; }
       }
@@ -489,13 +494,14 @@
         let wd = own ? own.wing : range(r, T === 'domus' || T === 'domus_grand' ? DOMUS_ONE : WING[T] || WING.shophouse);
         // a central block fills its lot from the street to the back line; only a very deep lot keeps a paved yard
         if (!own && lot.central && T !== 'domus') wd = lot.depth <= CENTRAL_DEPTH ? lot.depth : CENTRAL_FRONT;
+        if (!own && flats) wd = lot.depth <= SOLID ? lot.depth : Math.min(wd, SOLID - 2);
         if (lot.depth - wd < 3) wd = lot.depth;
         wd = c.wing = Math.min(wd, lot.depth);
         const [D1, C1] = across(wd);
         b.wings.push({ ring: [A, B, C1, D1], role: 'front', storeys: lot.storeys, inner: [] });
         const left = lot.depth - wd;
-        if (own ? own.back : (T === 'shophouse' || T === 'insula') && left >= BACK_DEPTH[0] + 3 && r() < BACK_WING && lot.storeys > 1) {
-          const bd = (c.back = own ? own.back : range(r, BACK_DEPTH));
+        if (own ? own.back : flats ? left >= BACK_DEPTH[0] + 3 : (T === 'shophouse' || T === 'insula') && left >= BACK_DEPTH[0] + 3 && r() < BACK_WING && lot.storeys > 1) {
+          const bd = (c.back = own ? own.back : flats ? Math.min(SOLID, left - range(r, BACK_COURT)) : range(r, BACK_DEPTH));
           const [D2, C2] = across(lot.depth - bd), [D3, C3] = across(lot.depth);
           b.wings.push({ ring: [D2, C2, C3, D3], role: 'back', storeys: Math.max(1, lot.storeys - 1), inner: [] });
           if (lot.depth - bd - wd > 0.5) b.yard = [D1, C1, C2, D2];
@@ -772,7 +778,7 @@
 
   const PLANT = /^(foliage|bark)/; // the parts of a yard's trees, which sway (render/textures.js)
   class Emit {
-    constructor() { this.t = []; this.m = []; this.s = []; this.w = []; this.p = []; this.d = []; this.h = []; this.count = 0; this.owner = null; this.solid = true; this.tint = 0; this.btint = 0; this.bv = 0; this.bw = 0; this.stain = null; this.grime = 0; this.mark = 0; this.loose = false; }
+    constructor() { this.t = []; this.m = []; this.s = []; this.w = []; this.p = []; this.d = []; this.h = []; this.c = []; this.leafy = false; this.count = 0; this.owner = null; this.solid = true; this.tint = 0; this.btint = 0; this.bv = 0; this.bw = 0; this.stain = null; this.grime = 0; this.mark = 0; this.loose = false; }
     tri(a, b, c, n, k) { this.t.push(this.owner, this.solid, a, b, c, n, k, this.tint, this.mark, this.loose); this.count++; }
     quad(a, b, c, d, n, k) { this.tri(a, b, c, n, k); this.tri(a, c, d, n, k); }
     /** A plume of smoke from (x, y, z): kind 'oven', 'kiln' (world/emitters.js). Drawn as particles, no triangles. */
@@ -853,6 +859,7 @@
       if (mb.spot) for (const s of this.p) mb.spot(s);
       if (mb.door) for (const d of this.d) mb.door(d);
       if (mb.nook) for (const h of this.h) mb.nook(h);
+      for (const c of this.c) mb.crown(c);
     }
   }
 
@@ -956,10 +963,11 @@
   }
 
   /**
-   * A shop room behind hole h: rx0..rx1 wide, `deep` deep, floor y0, ceiling y1, closed on every side but the hole. `dim`
+   * A shop room behind hole h: rx0..rx1 wide, `deep` deep, floor y0, ceiling y1, closed on every side but the hole. `gaps`: { left or
+   * right: { d0, d1, top } }, the opening on another street through that side wall, d0 to d1 behind the front and `top` high. `dim`
    * darkens it. `band`: [key, height, key of the thin line over it], the painted foot of its walls (world/wallart.js).
    */
-  function room(E, F, h, rx0, rx1, y0, y1, deep, floorKey, wallKey, dim, band) {
+  function room(E, F, h, rx0, rx1, y0, y1, deep, floorKey, wallKey, dim, band, gaps) {
     const d0 = -REVEAL, d1 = -REVEAL - deep;
     const inward = [-F.o[0], 0, -F.o[1]], ex = [F.e[0], 0, F.e[1]], nex = [-F.e[0], 0, -F.e[1]];
     const P = (x, y, o, ao) => { const q = F.P(x, y, o); q[3] = ao * (dim || 1); return q; };
@@ -969,10 +977,17 @@
     // the jambs between the front face and the room
     // back, sides, floor, ceiling
     const walls = (ya, yb, key) => {
-      const a = 0.6 + (0.1 * (ya - y0)) / (y1 - y0), b = 0.6 + (0.1 * (yb - y0)) / (y1 - y0);
       E.quad(P(rx0, ya, d1, ROOM_AO), P(rx1, ya, d1, ROOM_AO), P(rx1, yb, d1, ROOM_AO), P(rx0, yb, d1, ROOM_AO), F.n, key);
-      E.quad(P(rx0, ya, d0, a), P(rx0, yb, d0, b), P(rx0, yb, d1, ROOM_AO), P(rx0, ya, d1, ROOM_AO), ex, key);
-      E.quad(P(rx1, ya, d0, a), P(rx1, yb, d0, b), P(rx1, yb, d1, ROOM_AO), P(rx1, ya, d1, ROOM_AO), nex, key);
+      for (const [x, n, gap] of [[rx0, ex, gaps && gaps.left], [rx1, nex, gaps && gaps.right]]) {
+        const side = (o0, o1, y2, y3) => { // from o0 to o1 behind the front, darker towards the back
+          if (o0 - o1 < 1e-3 || y3 - y2 < 1e-3) return;
+          const ao = (y, o) => { const near = 0.6 + (0.1 * (y - y0)) / (y1 - y0); return near + ((ROOM_AO - near) * (d0 - o)) / deep; };
+          E.quad(P(x, y2, o0, ao(y2, o0)), P(x, y3, o0, ao(y3, o0)), P(x, y3, o1, ao(y3, o1)), P(x, y2, o1, ao(y2, o1)), n, key);
+        };
+        if (!gap) { side(d0, d1, ya, yb); continue; }
+        const top = Math.max(ya, Math.min(yb, y0 + gap.top));
+        side(d0, -gap.d0, ya, top); side(-gap.d1, d1, ya, top); side(d0, d1, top, yb);
+      }
     };
     if (band) { const top = y0 + band[1]; walls(y0, top, band[0]); walls(top, top + 0.05, band[2]); walls(top + 0.05, y1, wallKey); } else walls(y0, y1, wallKey);
     E.quad(P(rx0, y0, d0, 0.8), P(rx1, y0, d0, 0.8), P(rx1, y0, d1, 0.5), P(rx0, y0, d1, 0.5), [0, 1, 0], floorKey);
@@ -1028,8 +1043,7 @@
     let stairsLeft = 1; // one outside stair per court
     let doorsMade = 0;
     const signs = new Set(); // the texts already on this house
-    const rooms = []; // the shop rooms drawn so far
-    const flights = []; // the open street stairs: { quad }
+    const grounds = D.far ? null : groundPlan(b); // what the ground-floor bays are, and where the shop rooms lie
 
     for (let wi = 0; wi < b.wings.length; wi++) {
       const w = b.wings[wi];
@@ -1050,17 +1064,13 @@
         const F = faceOf(a, c, fc.o, floorY);
         if (F.L < 0.3) continue;
         if (!D.far) { F.top = eaves; F.grime = grime; }
-        const fr = rng(h2(b.seed, wi * 8 + k, 5));
         // the plinth, from below the ground to the floor
         if (floorY > bottom) rect(E, F, 0, F.L, bottom, floorY, groundKey);
         // the pier arcade of a central block (K34): the ground storey of the front stands `arc` behind the piers, and
         // the two walls that end the walk are opened so it runs on into the next block
         const arc = !D.far && b.arcade && wi === 0 && k === 0 ? b.arcade : 0;
-        const endAt = !D.far && b.arcade ? (b.court ? (k === 0 && wi === 1 ? a : k === 0 && wi === 3 ? c : null) : wi === 0 && k === 1 ? a : wi === 0 && k === 3 ? c : null) : null;
-        // the strip of this face beside the walk, in face coordinates, and the opening in it; both are longer along a
-        // side that stands at a slant to the front
-        const sl = endAt ? 1 / Math.max(0.3, Math.abs(F.e[0] * b.wings[0].faces[0].o[0] + F.e[1] * b.wings[0].faces[0].o[1])) : 1, wide = b.arcade * sl, pier = ARCADE.pier * sl;
-        const strip = endAt && F.L > wide + 1 ? (F.S === endAt ? [0, wide, pier, wide] : [F.L - wide, F.L, F.L - wide, F.L - pier]) : null;
+        // the strip of this face beside the walk, in face coordinates, and the opening in it
+        const strip = D.far ? null : walkStrip(b, wi, k, F);
         const stripHole = strip ? { x0: strip[2], x1: strip[3], y0: floorY, y1: floorY + ARCADE.clear, noSill: true } : null;
         if (D.far || fc.kind === 'party') {
           if (strip && fc.kind === 'party') panel(E, F, 0, F.L, floorY, eaves, body, [stripHole]);
@@ -1073,28 +1083,16 @@
         const street = fc.kind === 'street';
         const cls = fc.cls || 'court';
         const alley = street && cls === 'alley';
+        const G = grounds[wi][k], fr = G.fr;
         // colour bands of the ground storey
         const gBands = [];
         if (b.dado) gBands.push([floorY - 0.01, floorY + (shopStorey ? gh : 1.5), b.dado]);
-        else if (street && (tier === 'shabby' || (tier === 'ordinary' && fr() < 0.5))) gBands.push([floorY - 0.01, floorY + 0.6 + fr() * 0.6, 'plaster_soot']);
+        else if (G.soot) gBands.push([floorY - 0.01, floorY + G.soot, 'plaster_soot']);
         if (b.frame && !gBands.length) { /* craticium: masonry ground storey only */ }
         // ---------------------------------------------------- ground storey
-        // the ground bays run on the wall behind the arcade, or beside the strip that ends the walk
-        let GF = F;
-        if (arc) { GF = faceOf(sideAt(b, 0, arc), sideAt(b, 1, arc), fc.o, floorY); GF.arc = arc; }
-        const gx0 = strip && strip[0] === 0 ? strip[1] : 0, gx1 = strip && strip[0] > 0 ? strip[0] : GF.L;
-        const gn = strip ? Math.max(1, Math.round((gx1 - gx0) / BAY)) : n, gbw = (gx1 - gx0) / gn;
+        const GF = arc ? G.F : F, { kinds, joints, bays } = G; // on the wall behind the arcade, where there is one
         if (strip) { panel(E, F, strip[0], strip[1], floorY, levels[1], groundKey, [stripHole], gBands); reveal(E, F, stripHole, groundKey, true, 0.5); }
         if (arc) arcade(E, F, b, n, bw, floorY, levels[1], arc, H, roomFloor, swap);
-        // a stair takes a narrow bay (K09), so the shops beside it keep their full width
-        const gl = gx1 - gx0, slimStair = street && fc.front && !arc && storeys > 1 && b.type !== 'domus' && b.type !== 'domus_grand' && !STORE_TYPES.includes(b.type) && gl >= STAIR_BAY + 2.8;
-        let gm = gn;
-        if (slimStair) { const st = Math.max(1, Math.round(gn / 4)); gm = st + Math.max(1, Math.round((gl - st * STAIR_BAY) / SHOP_BAY)); }
-        const kinds = groundBays(b, w, fc, gm, gl / gm, fr, shopStorey, wi);
-        const stairs = kinds.filter((q) => q === 'stair').length, slim = slimStair && stairs > 0 && stairs < gm;
-        const shopWide = slim ? (gl - stairs * STAIR_BAY) / (gm - stairs) : gl / gm;
-        const joints = [gx0];
-        for (const q of kinds) joints.push(joints[joints.length - 1] + (slim && q === 'stair' ? STAIR_BAY : shopWide));
         // the court end of a passage through this wing
         const pipe = D.fittings && wi === 0 && k === 0 && street && !arc ? pipeAt(b, w, F) : null;
         const pb = w.passageBack && k === w.courtEdge ? (w.passageBack[0] - F.S[0]) * F.e[0] + (w.passageBack[1] - F.S[1]) * F.e[1] : null;
@@ -1104,7 +1102,9 @@
           const kind = kinds[i];
           const y0 = floorY, y1 = levels[1];
           // small things of the lane against the wall, where there is no opening (world/lanes.js)
-          const aside = (u0, u1, n = 0) => { if (D.life && D.fittings && street && (alley || cls === 'side')) Rome.lanes.beside(E, F, u0, u1, b, b.res, cls, terrain, rng(h2(b.seed, wi * 64 + k * 8 + i, 912 + n))); };
+          const aside = (u0, u1, n = 0) => { if (D.life && D.fittings && street && (alley || cls === 'side') && !altarAt(F, u0, u1)) Rome.lanes.beside(E, F, u0, u1, b, b.res, cls, terrain, rng(h2(b.seed, wi * 64 + k * 8 + i, 912 + n))); };
+          // HAVE, in the footway before the door of a rich house
+          const greet = (x) => { if (D.life && D.fittings && street && !F.arc && /^domus/.test(b.type) && rng(h2(b.seed, wi * 64 + k * 8 + i, 787))() < Rome.footways.WELCOME[tier]) Rome.footways.welcome(E, F, x, floorY, terrain); };
           if (pb !== null && pb >= x0 && pb < x1) {
             const hw = Math.min(DOOR.passage[0], bw - 0.4) / 2, xc = Math.max(x0 + 0.2 + hw, Math.min(x1 - 0.2 - hw, pb));
             panel(E, F, x0, x1, y0, y1, groundKey, [{ x0: xc - hw, x1: xc + hw, y0: floorY, y1: floorY + DOOR.passage[1] }], gBands);
@@ -1112,43 +1112,28 @@
           }
           const tr = SL.TRADES[kind], base = tr ? tr.base : kind;
           if (SL.isShop(kind)) {
-            const hw = Math.max(1.6, Math.min(3.6, bw - SHOP.margin));
+            const { room: own, joins } = bays[i], hw = bays[i].h1 - bays[i].h0, om = (bays[i].h0 + bays[i].h1) / 2;
             // a bay at the low end of a falling front steps down
             const gp = [F.S[0] + F.e[0] * xm + F.o[0] * 0.8, F.S[1] + F.e[1] * xm + F.o[1] * 0.8];
             const drop = F.arc || (b.streetFloor !== null && fc.front) ? 0 : floorY - H(gp[0], gp[1]);
-            const sunk = drop > 0.6 && kind !== 'shut' ? 0.4 : 0;
+            // (the two openings of one room are on one floor)
+            const sunk = drop > 0.6 && kind !== 'shut' && !joins && !(own && own.gaps) ? 0.4 : 0;
             const fy = floorY - sunk;
-            const h = { x0: xm - hw / 2, x1: xm + hw / 2, y0: fy, y1: fy + SHOP.h, noSill: true };
-            // the room behind, as deep as the wing allows, but clear of the rooms and flights that open off another front:
-            // near a corner their counters and steps would stand out of this shop's wall
-            const at = (x, d) => [F.S[0] + F.e[0] * x - F.o[0] * d, F.S[1] + F.e[1] * x - F.o[1] * d];
-            const plan = (d) => [at(x0 + 0.2, REVEAL), at(x1 - 0.2, REVEAL), at(x1 - 0.2, REVEAL + d), at(x0 + 0.2, REVEAL + d)];
-            const meets = (list, d) => list.filter((q) => quadsMeet(q.quad, plan(d))).length;
-            let deep = Math.min(SHOP.room, wingDepth(w, k) - 0.8 - (F.arc || 0));
-            if (D.rooms && deep > ROOM_LEAST) { // one that shares the corner itself runs into the other whatever its depth, and is one shop with it
-              const least = meets(rooms, ROOM_LEAST);
-              while (deep > ROOM_LEAST && (meets(flights, deep) || meets(rooms, deep) > least)) deep = Math.max(ROOM_LEAST, deep - 0.25);
-            }
-            const roomOk = D.rooms && deep > 1.5 && kind !== 'shut' && !meets(flights, deep);
+            const h = { x0: bays[i].h0, x1: bays[i].h1, y0: fy, y1: fy + SHOP.h, noSill: true };
+            const deep = own ? own.deep : bays[i].deep, roomOk = !!own && D.rooms, sx0 = own ? own.x0 - 0.2 : x0, sx1 = own ? own.x1 + 0.2 : x1; // the bay, as far as its room goes
             panel(E, F, x0, x1, y0 - sunk, Math.min(y1, fy + SHOP.clear), groundKey, [h], gBands);
             if (sunk) rect(E, F, x0, x1, y0 - sunk, y0, groundKey);
             // lamps or shutters after dark (K31): rolls of its own, so nothing else of the building changes
-            const dr = rng(h2(b.seed, wi * 64 + k * 8 + i, 419)), dark = kind === 'shut' ? null : tr && tr.open ? { room: SL.MARK.lit, shutter: 0 } : SL.afterDark(kind, dr(), dr());
-            if (roomOk) {
-              // rooms of two fronts that run into each other (a corner, a shallow wing) are one shop: both lit, or both shut
-              const quad = plan(deep);
-              const joined = rooms.find((q) => quadsMeet(q.quad, quad));
-              if (joined && !(tr && tr.open)) { dark.room = joined.dark.room; dark.shutter = joined.dark.shutter; }
-              if (joined && dark) dark.joined = true;
-              rooms.push({ quad, dark });
-            }
-            const mark = roomOk ? dark.room : 0;
+            // a second opening of a room keeps the hours of the first
+            const dr = rng(h2(b.seed, joins ? joins.id : wi * 64 + k * 8 + i, 419)), dark = kind === 'shut' ? null : tr && tr.open ? { room: SL.MARK.lit, shutter: 0 } : SL.afterDark(kind, dr(), dr());
+            const mark = roomOk || (joins && D.rooms) ? dark.room : 0;
             // what is painted in the room (K52), by a roll of its own
             const art = roomOk && D.fittings && street && !(tr && tr.furnish) ? Rome.wallart.room(kind, tier, rng(h2(b.seed, wi * 64 + k * 8 + i, 781))) : null;
             E.mark = mark;
-            reveal(E, F, h, groundKey, roomOk);
-            if (roomOk) room(E, F, h, x0 + 0.2, x1 - 0.2, fy, fy + SHOP.clear, deep, (tr && tr.floor) || roomFloor, (art && art.wall) || (tr && tr.walls) || (base === 'bar' || (tr && tr.soot) ? 'plaster_soot' : 'plaster_cream'), tr && tr.dim, art && art.band);
-            if (art) Rome.wallart.hang(E, F, art, { rx0: x0 + 0.2, rx1: x1 - 0.2, fy, deep, R: REVEAL });
+            if (joins && D.rooms) throughWall(E, F, h, joins, groundKey, (tr && tr.floor) || roomFloor); else reveal(E, F, h, groundKey, roomOk);
+            if (art && own.gaps) art.pics = art.pics.filter((q) => !own.gaps[q.on]);
+            if (roomOk) room(E, F, h, own.x0, own.x1, fy, fy + SHOP.clear, deep, (tr && tr.floor) || roomFloor, (art && art.wall) || (tr && tr.walls) || (base === 'bar' || (tr && tr.soot) ? 'plaster_soot' : 'plaster_cream'), tr && tr.dim, art && art.band, own.gaps);
+            if (art) Rome.wallart.hang(E, F, art, { rx0: own.x0, rx1: own.x1, fy, deep, R: REVEAL });
             E.mark = 0;
             if (dark && dark.shutter) SL.shutters(E, SL.faceCtx(F), h.x0, h.x1, fy + (D.fittings ? 0.1 : 0), h.y1, dark.shutter, !D.fittings, dr);
             // the pergula window above the shop
@@ -1168,34 +1153,34 @@
               if (kind === 'shut') E.model(K09, fr() < 0.6 ? 'shop_shutter_0300' : 'shop_shutter_half_0200', F.P(ox, fy, -0.05), F.e, F.o, [hw / (fr() < 2 ? 3 : 2), 1, 1], false, swap);
               E.mark = mark;
               if (dark && !dark.shutter && roomOk) SL.lamps(E, SL.faceCtx(F), h.x0, h.x1, -0.6, fy + 2.1, fy + SHOP.clear);
-              if (base === 'bar') E.model(K20, 'counter', F.P(Math.min(ox + 0.1, x1 - 0.25 - SL.COUNTER), fy, -0.4), F.e, F.o, [1, 1, 1], true);
+              if (base === 'bar' && !joins) E.model(K20, 'counter', F.P(Math.min(ox + 0.1, sx1 - 0.25 - SL.COUNTER), fy, -0.4), F.e, F.o, [1, 1, 1], true);
               if (kind === 'craft' && roomOk) {
                 const items = ['bench_0200', 'barrels', 'amphora_group', 'crate_stack', 'dolium'];
-                E.model(K19, items[Math.floor(fr() * items.length)], F.P(xm, fy, -REVEAL - deep + 0.6), F.e, F.o, [1, 1, 1], false);
+                E.model(K19, items[Math.floor(fr() * items.length)], F.P(om, fy, -REVEAL - deep + 0.6), F.e, F.o, [1, 1, 1], false);
               } else if (kind === 'shop' && roomOk && fr() < 0.7) {
-                E.model(K19, fr() < 0.5 ? 'crate_stack' : 'amphora_group', F.P(xm, fy, -REVEAL - deep + 0.5), F.e, F.o, [1, 1, 1], false);
+                E.model(K19, fr() < 0.5 ? 'crate_stack' : 'amphora_group', F.P(om, fy, -REVEAL - deep + 0.5), F.e, F.o, [1, 1, 1], false);
               }
               E.mark = 0;
               // up to the room behind the pergula window (K09, Shops): against the side wall that has no picture, never the oven's, and
               // not near a corner with another street, where a shop of that front may open into this one
-              if (roomOk && shopStorey && !(tr && tr.furnish) && dark && !dark.joined && deep >= SL.LADDER.run + 1.2) {
+              if (roomOk && shopStorey && !(tr && tr.furnish) && dark && !own.gaps && deep >= SL.LADDER.run + 1.2) {
                 const lr = rng(h2(b.seed, wi * 64 + k * 8 + i, 785)), hung = (side) => art && art.pics.some((q) => q.on === side);
                 const [start, end] = besides(w, k, F), reach = SHOP.room + REVEAL + SL.LADDER.w;
                 const free = ['left', 'right'].filter((side) => {
-                  const u = side === 'left' ? x0 : x1;
+                  const u = side === 'left' ? sx0 : sx1;
                   return !hung(side) && !(side === 'right' && kind === 'bakery') && !(start === 'street' && u < reach) && !(end === 'street' && F.L - u < reach);
                 });
                 if (free.length && lr() < LOFT) {
-                  const left = free[Math.floor(lr() * free.length)] === 'left', u = left ? x0 + 0.2 : x1 - 0.2 - SL.LADDER.w;
+                  const left = free[Math.floor(lr() * free.length)] === 'left', u = left ? own.x0 : own.x1 - SL.LADDER.w;
                   E.mark = mark;
                   SL.ladder(E, SL.faceCtx(F), u, u + SL.LADDER.w, left ? -1 : 1, -REVEAL - 1.1, fy, fy + SHOP.clear);
                   E.mark = 0;
                 }
               }
               let ownAwn = false;
-              if (tr || kind === 'shop') ownAwn = SL.fit(E, F, kind, { h, xm, hw, x0, x1, fy, deep, roomOk, mark, R: REVEAL, street, cls, drop, sunk, yG: F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, D, r: rng(h2(b.seed, wi * 64 + k * 8 + i, 311)), lifeK, b, top: eaves });
-              const yG = F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, at = F.P(xm, fy, 0);
-              if (tr && tr.furnish) { E.mark = mark; tr.furnish(E, SL.faceCtx(F), { h, x0: x0 + 0.2, x1: x1 - 0.2, fy, deep, roomOk, R: REVEAL, yG, top: y1, seed: b.seed }); E.mark = 0; E.solid = true; }
+              if ((tr || kind === 'shop') && !joins) ownAwn = SL.fit(E, F, kind, { h, xm: om, hw, x0: sx0, x1: sx1, fy, deep, roomOk, mark, R: REVEAL, street, cls, drop, sunk, yG: F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, D, r: rng(h2(b.seed, wi * 64 + k * 8 + i, 311)), lifeK, b, top: eaves });
+              const yG = F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, at = F.P(om, fy, 0);
+              if (tr && tr.furnish) { E.mark = mark; tr.furnish(E, SL.faceCtx(F), { h, x0: own ? own.x0 : x0 + 0.2, x1: own ? own.x1 : x1 - 0.2, fy, deep, roomOk, R: REVEAL, yG, top: y1, seed: b.seed }); E.mark = 0; E.solid = true; }
               else if (roomOk && street && !sunk && drop < 0.45) E.spot({ t: 'shop', kind, x: at[0], y: fy, z: at[2], dx: F.o[0], dz: F.o[1], hw, deep: REVEAL + deep, g: yG, late: !dark.shutter });
               if (!ownAwn && !F.arc && (kind === 'shop' || base === 'bar') && street && fr() < 0.2 * Math.min(3, lot.shops || 1)) E.model(K20, 'awning_0300', F.P(ox, H(gp[0], gp[1]), 0.05), F.e, F.o, [sc, alley ? 0.5 : 1, 1], false); // in an alley its poles keep to the wall
               const relief = D.life && street && fr() < life.sign * lifeK;
@@ -1211,12 +1196,10 @@
               }
               if (drop > 0.3 && !sunk) steps(E, F, h.x0 - 0.1, h.x1 + 0.1, floorY, drop);
             } else if (drop > 0.3 && !sunk) steps(E, F, h.x0 - 0.1, h.x1 + 0.1, floorY, drop);
-          } else if (kind === 'stair' && D.fittings && street && wingDepth(w, k) > FLIGHT.n * FLIGHT.going + 1 && rng(h2(b.seed, wi * 64 + k * 8 + i, 523))() >= STAIR_SHUT) {
+          } else if (kind === 'stair' && D.fittings && bays[i].flight) {
             const h = { x0: xm - FLIGHT.w / 2, x1: xm + FLIGHT.w / 2, y0: floorY, y1: floorY + FLIGHT.head, noSill: true };
             panel(E, F, x0, x1, y0, y1, groundKey, [h], gBands);
             streetStair(E, F, h);
-            const foot = (x, d) => [F.S[0] + F.e[0] * x - F.o[0] * d, F.S[1] + F.e[1] * x - F.o[1] * d], run = FLIGHT.n * FLIGHT.going + 0.4;
-            flights.push({ quad: [foot(h.x0, 0), foot(h.x1, 0), foot(h.x1, run), foot(h.x0, run)] });
             if (b.fin.name === 'brick_bare') E.model(K09, 'win_arch', F.P(h.x0 - 0.1, h.y1, 0), F.e, F.o, [(FLIGHT.w + 0.2) / 1.1, 1, 1.5], false, swap);
             else E.model(K09, 'shop_lintel_0300', F.P(h.x0, h.y1 - 2.9, 0), F.e, F.o, [FLIGHT.w / 3, 1, 1], false, swap);
             const drop = b.streetFloor !== null ? 0 : floorY - H(F.S[0] + F.e[0] * xm + F.o[0] * 0.8, F.S[1] + F.e[1] * xm + F.o[1] * 0.8);
@@ -1235,6 +1218,7 @@
             const drop = b.streetFloor !== null && fc.front ? 0 : floorY - H(gp[0], gp[1]);
             if (drop > 0.45) steps(E, F, h.x0 - 0.15, h.x1 + 0.15, floorY - 0.3, drop - 0.3);
             if (D.life && D.fittings && street) Rome.devotion.door(E, F, h, kind, tier, floorY - Math.max(0, drop) + 0.02, rng(h2(b.seed, wi * 64 + k * 8 + i, 783)));
+            if (kind === 'entrance') greet(xm);
             aside(x0, h.x0 - 0.3, 1); aside(h.x1 + 0.3, x1, 2);
             doorsMade++;
           } else if (kind === 'passage') {
@@ -1243,6 +1227,7 @@
             panel(E, F, x0, x1, y0, y1, groundKey, [h], gBands);
             passage(E, F, h, w, k, groundKey, roomFloor);
             if (SHUTS[b.type]) E.door(F, xm, floorY, -0.35, dd[0], dd[1], SHUTS[b.type]);
+            greet(xm);
             if (D.life && D.fittings && street && /^domus/.test(b.type)) Rome.devotion.door(E, F, h, kind, tier, floorY + 0.02, rng(h2(b.seed, wi * 64 + k * 8 + i, 783)));
             doorsMade++;
           } else {
@@ -1265,19 +1250,25 @@
               if (px + pw < x1 - 0.1 && py + ph < y1 - 0.1) inlay = { x0: px, x1: px + pw, y0: py, y1: py + ph, key: 'plaster_patch' };
             }
             panel(E, F, x0, x1, y0, y1, groundKey, null, gBands, inlay);
-            let likeness = false; // the emperor's portrait hangs here (K57)
-            if (D.fittings && street && bw > 2.4 && !inlay && rng(h2(b.seed, wi * 64 + k * 8 + i, 777))() < WRITTEN.wall * Math.min(2, lifeK)) SL.notice(E, F, xm, floorY + 1.3, Math.min(y1 - 0.3, floorY + 2.4), Math.min(2.4, bw - 0.6), alley);
+            const altar = street && altarAt(F, x0, x1); // a shrine of the Lares stands against this bay (world/edgefill.js)
+            let likeness = false, snakes = false; // the emperor's portrait hangs here (K57), or two snakes are painted (K52)
+            if (altar) { /* nothing else on the wall */ }
+            else if (D.fittings && street && bw > 2.4 && !inlay && rng(h2(b.seed, wi * 64 + k * 8 + i, 777))() < WRITTEN.wall * Math.min(2, lifeK)) SL.notice(E, F, xm, floorY + 1.3, Math.min(y1 - 0.3, floorY + 2.4), Math.min(2.4, bw - 0.6), alley);
             else if (D.life && D.fittings && street && cls === 'main' && bw > 1.6 && !inlay && y1 > floorY + 2.6) {
               const lr = rng(h2(b.seed, wi * 64 + k * 8 + i, 784));
               likeness = lr() < Rome.devotion.settings.likeness;
               if (likeness) Rome.devotion.likeness(E, F, xm, floorY, lr);
             }
-            aside(x0, x1);
-            if (street && !D.flat && !inlay && !likeness) E.nook(F, xm, floorY + 0.5, bw - 0.3, y1 - floorY - 0.8, { t: 'wall', tier, key: groundKey });
+            else if (D.life && D.fittings && street && (alley || cls === 'side') && bw > 1.9 && !inlay && y1 > floorY + 2.2 && rng(h2(b.seed, wi * 64 + k * 8 + i, 786))() < Rome.wallart.SNAKES) {
+              snakes = true;
+              Rome.wallart.snakes(E, F, xm, floorY + 1.15, bw - 0.4);
+            }
+            if (!snakes) aside(x0, x1);
+            if (street && !D.flat && !inlay && !likeness && !snakes && !altar) E.nook(F, xm, floorY + 0.5, bw - 0.3, y1 - floorY - 0.8, { t: 'wall', tier, key: groundKey });
             if (D.life && D.fittings && street && tier === 'shabby' && i === 0 && fr() < 1 / 6) { E.solid = false; E.model(K09B, 'shore', F.P(xm, H(F.S[0] + F.e[0] * xm, F.S[1] + F.e[1] * xm), 0), F.e, F.o, [1, 1, 1], false); E.solid = true; }
           }
         }
-        })(GF, gm);
+        })(GF, kinds.length);
         // ---------------------------------------------------- upper storeys
         const winByCol = [], winByFloor = [];
         for (let s = 1; s < levels.length - 1; s++) {
@@ -1608,6 +1599,199 @@
       const rise = nb ? nb.floorY - floorY : 0, k = atA === fromA ? 0 : 1;
       if (rise > 0.05 && rise < 2.6) walkSteps(E, F, [side(k, ARCADE.pier), ARCADE.pier], [side(k, arc), arc], k ? -1 : 1, floorY, rise);
     }
+  }
+
+  /** Where the walk of a pier arcade runs on through face k of wing wi, drawn as F: [the strip of the face from, to, the opening in it from, to], or null. */
+  function walkStrip(b, wi, k, F) {
+    if (!b.arcade) return null;
+    const a = b.wings[wi].ring[k], c = b.wings[wi].ring[(k + 1) % 4];
+    const endAt = b.court ? (k === 0 && wi === 1 ? a : k === 0 && wi === 3 ? c : null) : wi === 0 && k === 1 ? a : wi === 0 && k === 3 ? c : null;
+    if (!endAt) return null;
+    // both are longer along a side that stands at a slant to the front
+    const o = b.wings[0].faces[0].o, sl = 1 / Math.max(0.3, Math.abs(F.e[0] * o[0] + F.e[1] * o[1])), wide = b.arcade * sl, pier = ARCADE.pier * sl;
+    if (F.L <= wide + 1) return null;
+    return F.S === endAt ? [0, wide, pier, wide] : [F.L - wide, F.L, F.L - wide, F.L - pier];
+  }
+
+  /**
+   * The rooms of the ground floor of house `b`: { at, quad, free, taken }. `taken` holds the ground plans of those given out, `free` says whether there is
+   * place for another; `at` is the point x along face F and d behind it, `quad` a ground plan from such points.
+   */
+  function roomsOf(b) {
+    const rings = b.wings.map((w) => w.ring), taken = [];
+    const at = (F, x, d) => [F.S[0] + F.e[0] * x - F.o[0] * d, F.S[1] + F.e[1] * x - F.o[1] * d];
+    const quad = (F, x0, x1, d0, d1) => [at(F, x0, d0), at(F, x1, d0), at(F, x1, d1), at(F, x0, d1)];
+    const inside = (p) => rings.some((r) => Rome.geom.pointInRing(p[0], p[1], r));
+    /** Whether x0..x1, `deep` behind the front wall, is inside the house with a wall round it, and free. */
+    const free = (F, x0, x1, deep) => {
+      const a = x0 - FIT.wall, c = x1 + FIT.wall, d = REVEAL + deep + FIT.wall;
+      if (![[a, 0.05], [c, 0.05], [a, d / 2], [c, d / 2], [a, d], [(a + c) / 2, d], [c, d]].every((q) => inside(at(F, q[0], q[1])))) return false;
+      const own = quad(F, a, c, REVEAL, d);
+      return !taken.some((q) => quadsMeet(q, own));
+    };
+    return { at, quad, free, taken };
+  }
+
+  /**
+   * The ground floor of house `b`, worked out before it is drawn: per wing and face null (no bays) or
+   * { F, fr, soot, kinds, joints, bays }. F is the face the bays are on (behind the arcade, where there is one), `fr` the face's random numbers from here on, `soot`
+   * the height of a dirty foot of the wall or 0, bay i lies between joints i and i + 1. bays[i], for a shop: { h0, h1, deep, room, joins }, its opening, its
+   * room { x0, x1, deep, gaps } in face coordinates or null, and the room of another front that it opens into instead: { id, F, x, s }.
+   * For a stair: { flight }, whether there is room for an open one.
+   *
+   * A shop room is a rectangle behind its front. It has to lie inside the house and clear of the other rooms and the stairs. At a corner
+   * that is not square a full one would stand out through the wall on the other street, so there it is pushed away from the corner, with its
+   * opening, and made shallower. The bay round that corner opens into the same room if the wall between is thin enough. A bay without
+   * place for a room is shut, or plain wall, and so is one that an altar of the Lares stands against (`bare`: these are not looked at).
+   */
+  function groundPlan(b, bare) {
+    const out = b.wings.map(() => [null, null, null, null]), shops = [], { at, quad, free, taken } = roomsOf(b);
+
+    for (let wi = 0; wi < b.wings.length; wi++) {
+      const w = b.wings[wi], gh = w.storeys === 1 && b.type === 'tabernae' ? SHOP_STOREY : b.ground, shopStorey = gh >= SHOP_STOREY - 0.01;
+      for (let k = 0; k < 4; k++) {
+        const fc = w.faces[k];
+        if (fc.kind === 'inner' || fc.kind === 'party') continue;
+        const F0 = faceOf(w.ring[k], w.ring[(k + 1) % 4], fc.o, b.floorY);
+        if (F0.L < 0.3) continue;
+        const fr = rng(h2(b.seed, wi * 8 + k, 5)), street = fc.kind === 'street';
+        const soot = !b.dado && street && (b.tier === 'shabby' || (b.tier === 'ordinary' && fr() < 0.5)) ? 0.6 + fr() * 0.6 : 0;
+        // the ground bays run on the wall behind the arcade, or beside the strip that ends the walk
+        const arc = b.arcade && wi === 0 && k === 0 ? b.arcade : 0, strip = walkStrip(b, wi, k, F0);
+        let F = F0;
+        if (arc) { F = faceOf(sideAt(b, 0, arc), sideAt(b, 1, arc), fc.o, b.floorY); F.arc = arc; }
+        const gx0 = strip && strip[0] === 0 ? strip[1] : 0, gx1 = strip && strip[0] > 0 ? strip[0] : F.L, gl = gx1 - gx0;
+        const gn = Math.max(1, Math.round((strip ? gl : F0.L) / BAY));
+        // a stair takes a narrow bay (K09), so the shops beside it keep their full width
+        const slimStair = street && fc.front && !arc && w.storeys > 1 && b.type !== 'domus' && b.type !== 'domus_grand' && !STORE_TYPES.includes(b.type) && gl >= STAIR_BAY + 2.8;
+        let n = gn;
+        if (slimStair) { const st = Math.max(1, Math.round(gn / 4)); n = st + Math.max(1, Math.round((gl - st * STAIR_BAY) / SHOP_BAY)); }
+        const kinds = groundBays(b, w, fc, n, gl / n, fr, shopStorey, wi);
+        const stairs = kinds.filter((q) => q === 'stair').length, slim = slimStair && stairs > 0 && stairs < n;
+        const shopWide = slim ? (gl - stairs * STAIR_BAY) / (n - stairs) : gl / n, joints = [gx0];
+        for (const q of kinds) joints.push(joints[joints.length - 1] + (slim && q === 'stair' ? STAIR_BAY : shopWide));
+        const bays = kinds.map((kind, i) => {
+          const x0 = joints[i], x1 = joints[i + 1], xm = (x0 + x1) / 2, id = wi * 64 + k * 8 + i;
+          if (kind === 'stair' && street) {
+            const run = FLIGHT.n * FLIGHT.going + 0.4;
+            if (wingDepth(w, k) <= FLIGHT.n * FLIGHT.going + 1 || rng(h2(b.seed, id, 523))() < STAIR_SHUT || !free(F, xm - FLIGHT.w / 2, xm + FLIGHT.w / 2, run - REVEAL)) return { flight: false };
+            taken.push(quad(F, xm - FLIGHT.w / 2, xm + FLIGHT.w / 2, 0, run));
+            return { flight: true };
+          }
+          if (!SL.isShop(kind)) return null;
+          const hw = Math.max(1.6, Math.min(3.6, x1 - x0 - SHOP.margin)), mid = at(F, xm, 0);
+          if (!bare && street && !arc && Rome.compita && Rome.compita.stands('fills', mid[0], mid[1], hw / 2 + 0.3)) { kinds[i] = 'blank'; return null; }
+          const bay = { h0: xm - hw / 2, h1: xm + hw / 2, deep: Math.min(SHOP.room, wingDepth(w, k) - 0.8 - arc), room: null, joins: null };
+          shops.push({ bay, id, i, F, kinds, x0, x1, xm, hw, fc, first: !!(SL.TRADES[kind] && SL.TRADES[kind].furnish) });
+          return bay;
+        });
+        out[wi][k] = { F, fr, soot, kinds, joints, bays };
+      }
+    }
+
+    /** Opens shop `s` into a room of another front, through its side wall, if one lies close behind. */
+    const join = (s) => {
+      if (s.F.arc) return false;
+      for (const t of shops) {
+        const R = t.bay.room, T = t.F;
+        if (!R || t.F === s.F || t.first) continue;
+        for (const side of ['left', 'right']) {
+          const sg = side === 'left' ? -1 : 1, x = side === 'left' ? R.x0 : R.x1, turn = (s.F.o[0] * T.e[0] + s.F.o[1] * T.e[1]) * sg;
+          if (turn < 0.8 || (R.gaps && R.gaps[side])) continue;
+          // from the opening straight in to the side wall: how far that is, and where on it, as distance behind the front of the room
+          const hit = (u) => { const p = at(s.F, u, 0), v = [p[0] - T.S[0], p[1] - T.S[1]], g = ((v[0] * T.e[0] + v[1] * T.e[1]) - x) * sg / turn; const q = at(s.F, u, g); return [g, -((q[0] - T.S[0]) * T.o[0] + (q[1] - T.S[1]) * T.o[1])]; };
+          let from = null, to = null;
+          for (let u = s.bay.h0; u <= s.bay.h1 + 1e-6; u += 0.1) {
+            const [g, d] = hit(u), ok = g > 0.02 && g < FIT.thick && d > REVEAL + 0.15 && d < REVEAL + R.deep - 0.15;
+            if (ok) { if (from === null) from = u; to = u; } else if (from !== null) break;
+          }
+          if (from === null || to - from < FIT.second) continue;
+          const d = [hit(from)[1], hit(to)[1]].sort((p, q) => p - q);
+          R.gaps = R.gaps || {};
+          R.gaps[side] = { d0: d[0], d1: d[1], top: SHOP.h };
+          Object.assign(s.bay, { h0: from, h1: to, joins: { id: t.id, g0: hit(from)[0], g1: hit(to)[0] } });
+          s.kinds[s.i] = t.kinds[t.i];
+          return true;
+        }
+      }
+      return false;
+    };
+    const take = (s, x0, x1, deep) => { s.bay.room = { x0, x1, deep, gaps: null }; s.bay.deep = deep; taken.push(quad(s.F, x0, x1, REVEAL, REVEAL + deep)); };
+    // the rooms that serve the neighbourhood first (world/publicrooms.js), in a bay with place for them whole, then front by front
+    const whole = (s) => free(s.F, s.x0 + 0.2, s.x1 - 0.2, s.bay.deep);
+    for (const s of shops.filter((q) => q.first && !whole(q))) {
+      const t = shops.find((q) => q.F === s.F && !q.first && whole(q));
+      if (!t) continue;
+      [s.kinds[s.i], t.kinds[t.i]] = [t.kinds[t.i], s.kinds[s.i]];
+      s.first = false; t.first = true;
+    }
+    for (const s of shops.filter((q) => q.first).concat(shops.filter((q) => !q.first))) {
+      const { bay, F, x0, x1 } = s, most = bay.deep;
+      if (s.kinds[s.i] === 'shut' || most <= 1.5) continue;
+      if (free(F, x0 + 0.2, x1 - 0.2, most)) { take(s, x0 + 0.2, x1 - 0.2, most); continue; }
+      if (join(s)) continue;
+      let best = null;
+      for (let deep = most; deep >= Math.min(most, ROOM_LEAST) - 1e-6; deep -= 0.25) {
+        for (let a = x0 + 0.2; x1 - 0.2 - a >= FIT.room; a += 0.15) {
+          if (best && (x1 - 0.2 - a) * deep <= best.area) break;
+          for (let c = x1 - 0.2; c - a >= FIT.room; c -= 0.15) {
+            const area = (c - a) * deep;
+            if ((best && area <= best.area) || Math.min(bay.h1, c - 0.1) - Math.max(bay.h0, a + 0.1) < FIT.open) break;
+            if (free(F, a, c, deep)) { best = { a, c, deep, area }; break; }
+          }
+        }
+      }
+      if (best) {
+        take(s, best.a, best.c, best.deep);
+        bay.h0 = Math.max(bay.h0, best.a + 0.1); bay.h1 = Math.min(bay.h1, best.c - 0.1);
+        if (best.c - best.a < FIT.trade && x1 - x0 - 0.4 >= FIT.trade && SL.TRADES[s.kinds[s.i]] && !s.first) s.kinds[s.i] = 'shop';
+        else if (best.c - best.a < FIT.trade && s.kinds[s.i] === 'bar') s.kinds[s.i] = 'shop';
+        continue;
+      }
+      const way = (q) => q === 'stair' || q === 'door' || q === 'entrance' || q === 'passage' || (SL.isShop(q) && q !== 'shut');
+      s.kinds[s.i] = 'shut';
+      if (s.fc.front && !s.kinds.some(way)) s.kinds[s.i] = 'door';
+      else if (rng(h2(b.seed, s.id, 632))() < 0.5) s.kinds[s.i] = 'slit';
+    }
+    return out;
+  }
+
+  /** The way in from opening h of face F through the wall to a room of another front (`joins` of `groundPlan`): jambs, head and sill, as deep as the wall is thick. */
+  function throughWall(E, F, h, joins, jamb, floorKey) {
+    const { g0, g1 } = joins, ex = [F.e[0], 0, F.e[1]], nex = [-F.e[0], 0, -F.e[1]];
+    const p = (x, y, g) => F.P(x, y, -g);
+    E.quad(p(h.x0, h.y0, 0), p(h.x0, h.y1, 0), p(h.x0, h.y1, g0), p(h.x0, h.y0, g0), ex, jamb);
+    E.quad(p(h.x1, h.y0, 0), p(h.x1, h.y1, 0), p(h.x1, h.y1, g1), p(h.x1, h.y0, g1), nex, jamb);
+    E.quad(p(h.x0, h.y1, 0), p(h.x1, h.y1, 0), p(h.x1, h.y1, g1), p(h.x0, h.y1, g0), [0, -1, 0], jamb);
+    E.quad(p(h.x0, h.y0, 0), p(h.x1, h.y0, 0), p(h.x1, h.y0, g1), p(h.x0, h.y0, g0), [0, 1, 0], floorKey);
+  }
+
+  /** Whether an altar of the Lares (world/edgefill.js) stands against x0..x1 of face F. */
+  function altarAt(F, x0, x1) {
+    const p = F.P((x0 + x1) / 2, 0, 0);
+    return !!Rome.compita && Rome.compita.stands('fills', p[0], p[2], (x1 - x0) / 2 + 0.9);
+  }
+
+  /**
+   * The outer walls of house `b` at street level, for what is set against them: [{ a, c, o, gaps }], from a to c with the outward
+   * normal o, and where they are open or have a window low enough to be in the way: [from, to, spare] in m from a. `spare`: the middle of a shop that the house
+   * can do without, whose bay is drawn as plain wall when an altar is set there. The front over an arcade is left out.
+   */
+  function streetWalls(b) {
+    const out = [], plan = groundPlan(b, true), way = (q) => q === 'stair' || q === 'door' || q === 'entrance' || q === 'passage' || (SL.isShop(q) && q !== 'shut');
+    for (let wi = 0; wi < b.wings.length; wi++) for (let k = 0; k < 4; k++) {
+      const G = plan[wi][k];
+      if (!G || G.F.arc) continue;
+      const { F, kinds, joints, bays } = G, gaps = [], strip = walkStrip(b, wi, k, F);
+      if (strip) gaps.push([strip[0], strip[1]]);
+      kinds.forEach((kind, i) => {
+        const xm = (joints[i] + joints[i + 1]) / 2, w = SL.isShop(kind) ? 0 : { stair: Math.max(FLIGHT.w, DOOR.stair[0]), door: DOOR.house[0], entrance: DOOR.entrance[0], passage: DOOR.passage[0], slit: WIN.slit[0] }[kind];
+        if (SL.isShop(kind)) gaps.push([bays[i].h0, bays[i].h1, b.wings[wi].faces[k].kind === 'street' && !(SL.TRADES[kind] && SL.TRADES[kind].furnish) && kinds.some((q, j) => j !== i && way(q)) ? xm : null]);
+        else if (w) gaps.push([xm - w / 2, xm + w / 2]);
+      });
+      out.push({ a: F.S, c: [F.S[0] + F.e[0] * F.L, F.S[1] + F.e[1] * F.L], o: F.o, gaps });
+    }
+    return out;
   }
 
   /** The kinds of the faces that meet face k of wing w, drawn as F: at its start, and at its end. */
@@ -1960,6 +2144,14 @@
   /** A tree at world (x, z) on ground y: 'cypress' a dark spire, others a trunk and a faceted crown. 14 to 20 triangles. */
   function tree(E, x, z, y, kind, size, key) {
     const s = size || 1;
+    if (E.leafy) { // near the camera: the crown of a tree of V01 of the same size (render/leaves.js) on a trunk of its own
+      const olive = key === 'foliage_olive', turn = x * 1.7 + z * 2.3, f = frameOf([x, z], [1, 0], [0, 1]);
+      const c = kind === 'cypress' ? { p: 'cypress_a', s: 0.72 * s, sy: 0.56 * s } : olive ? { p: 'olive_a', s: 0.8 * s, sy: 0.95 * s } : { p: 'holm_oak_b', s: 0.62 * s, sy: 0.63 * s };
+      E.c.push(Object.assign(c, { x, y, z, r: turn }));
+      const r = (kind === 'cypress' ? 0.1 : 0.14) * s;
+      fbox(E, f, -r, r, -r, r, y, y + (kind === 'cypress' ? 1.2 : 2.4) * s, 'timber', 'fblr');
+      return;
+    }
     if (kind === 'cypress') {
       const r = 0.75 * s, top = 6.5 * s, ring = [];
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; ring.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); }
@@ -2614,7 +2806,9 @@
     const lod = mb.detail || piece.detail || 'near', near = lod === 'near', known = near && piece.fits && piece.fits.sig === piece.sig;
     let E = null, level = known ? piece.fits.level : 0; // the level that was found to fit last time
     for (; level <= LAST; level++) {
-      E = yield* buildSteps(piece, terrain, detailOf(level, lod), near && level < LAST ? CAP : Infinity);
+      const D = detailOf(level, lod);
+      D.leafy = near && !!mb.crown && !!Rome.leaves && Rome.leaves.on;
+      E = yield* buildSteps(piece, terrain, D, near && level < LAST ? CAP : Infinity);
       if (E) break;
     }
     if (near) piece.fits = { sig: piece.sig, level };
@@ -2633,6 +2827,7 @@
   /** What `piece` is made of at detail `D`: a generator that returns an Emit, or null as soon as it is more than `cap` triangles. */
   function* buildSteps(piece, terrain, D, cap) {
     const E = new Emit();
+    E.leafy = !!D.leafy;
     const res = piece.res;
     let last = 0;
     for (const it of piece.items) {
@@ -2657,7 +2852,7 @@
   }
 
   /** What world/monumental.js (K38) builds with. */
-  const kit = { brickOf, tileOf, PITCH, OVERHANG, WRITTEN, faceOf, rect, panel, reveal, room, box, steps, walkSteps, passage, roof, yard, frameOf, fbox, column, wingDepth, classify, outward, offsetRing, quadWidth, h2, rng, pick, dist, lerp2 };
-  Rome.blockfill = { phase: 'early', index, indexSteps, draw, drawSteps, measure, floorAt, CAP, WORDS, FINISHES, ROOFS, WING, kit };
+  const kit = { brickOf, tileOf, PITCH, OVERHANG, WRITTEN, faceOf, rect, panel, reveal, room, box, steps, walkSteps, passage, roof, yard, frameOf, fbox, column, wingDepth, roomsOf, ROOM_LEAST, classify, outward, offsetRing, quadWidth, h2, rng, pick, dist, lerp2 };
+  Rome.blockfill = { phase: 'early', index, indexSteps, draw, drawSteps, measure, floorAt, CAP, WORDS, FINISHES, ROOFS, WING, kit, streetWalls };
   if (Rome.derived) Rome.derived.register('blocks', Rome.blockfill);
 })(window.Rome);

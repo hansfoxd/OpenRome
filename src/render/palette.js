@@ -89,6 +89,7 @@
     openSpace: 0xb8ad90,
     street: 0x55524d, // the dark inside a well head (K03); streets take the basalt and gravel keys below
     water: 0x4f8586,
+    river: 0x70704f, // the Tiber, brown-green with silt
     marker: 0x9a3b2e,
     // Map-marker icons over the monuments (render/icons.js), one colour per use, and the glyph on them.
     iconGlyph: 0xfffdf7,
@@ -284,6 +285,9 @@
     brick_pale: 0xdab594, // yellow-red brick
     daub: 0xb49a72, // infill of craticium
     cocciopesto: 0xb98a72, // terraces, court floors
+    footway_grid: 0x8f8b84, // footways the owners of houses laid (tools/textures/footways.py; the layers are made for these colours, not their means): white stones in a dark ground
+    footway_lattice: 0xb08c78, // crushed brick with a net of white chips
+    footway_chips: 0xb39a88, // many-coloured marble in mortar
     tile_weathered: 0x9c7864, // old roof
     tile_dark: 0x7d5e4e, // sooted roof
     shadow: 0x2b2622, // the back of a window or door

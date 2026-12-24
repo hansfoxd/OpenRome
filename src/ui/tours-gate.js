@@ -1,5 +1,5 @@
 /**
- * The way into the guided tours: the U key, its button in the key bar (ui/keybar.js), and one under the settings while that bar is away. The mode and the tours themselves
+ * The way into the guided tours: the U key, its place in the menu of R (ui/explorepanel.js), and a button under the settings while that bar is away. The mode and the tours themselves
  * (data/city/tours.js) are loaded when they are first asked for, and the city never reads `Rome.tours`.
  */
 (function (Rome) {
@@ -40,7 +40,7 @@
     button.classList.add('busy');
     try {
       await loadAll();
-      if (Rome.ui.gamesOpen(Rome.game)) Rome.tours.enter(Rome.game);
+      if (Rome.ui.gamesOpen(Rome.game)) Rome.screen.open(() => Rome.tours.enter(Rome.game));
     } catch (err) {
       console.error(err);
       button.title = 'The tours could not be opened: ' + err.message;

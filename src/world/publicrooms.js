@@ -57,6 +57,9 @@
       if (k < 0 || w.faces[k].kind !== 'street' || w.faces[k].cls !== 'main') continue;
       const p = w.ring[k], q = w.ring[(k + 1) % 4], r = w.ring[(k + 2) % 4], o = w.faces[k].o;
       if (Math.hypot(q[0] - p[0], q[1] - p[1]) < settings.width || Math.abs((r[0] - q[0]) * o[0] + (r[1] - q[1]) * o[1]) < settings.depth) continue;
+      // no house on a sharp corner, which has no place for the room
+      const kit = Rome.blockfill.kit, F = kit.faceOf(p, q, o, b.floorY), half = settings.width / 2;
+      if (!kit.roomsOf(b).free(F, F.L / 2 - half + 0.2, F.L / 2 + half - 0.2, settings.depth - 0.8 + (b.arcade || 0))) continue;
       const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2, drop = b.floorY - ground.heightAt(x + o[0] * 0.8, z + o[1] * 0.8);
       if (drop > 0.3 || drop < -0.15 || forum(x, z)) continue;
       cands.push({ b, x, z, o });

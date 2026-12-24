@@ -38,7 +38,7 @@
     /** The markers that are to be seen now. */
     _shown(dt) {
       if (this._held && !this.input.covered() && (this._left -= dt) <= 0) this._held = null;
-      if (!this.icons.wants('marker') || this.edits.active || (Rome.gamesDoors || []).some((d) => d.active())) return [];
+      if (!this.icons.wants('marker') || this.edits.active || Rome.screen.holder) return [];
       return this.icons.enabled ? this.marks.all : this._held ? this.marks.all.filter((m) => m.id === this._held) : [];
     }
 

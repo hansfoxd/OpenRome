@@ -1,26 +1,20 @@
 /**
- * Shot: X saves the view as a picture, with nothing of the game over it: no bars, names, icons, pins, travel marker or handles of
- * the builder (`unsigned` in render/context.js), and no speech, which is text of the page. It is as large and as fine as the view
- * is drawn. With max render on it waits until that has worked the picture out (render/still.js); X again takes it as it is.
+ * Shot: saves the view as a picture for the photo mode (ui/photo.js), with nothing of the game over it: no names, icons, pins, travel
+ * marker or handles of the builder (`unsigned` in render/context.js). It is as large and as fine as the view
+ * is drawn. With max render on it waits until that has worked the picture out (render/still.js); asked again it takes it as it is.
  * The file goes to the browser's downloads.
  */
 (function (Rome) {
   'use strict';
 
-  const KEY = 'KeyX';
   const LONG = 5000; // ms that a line of more than a few words stays
 
   class Shot {
-    /** `say(text, ms)` puts a line on the screen; `covered()`: something else than the city has it. */
-    constructor(game, say, covered) {
+    /** `say(text, ms)` puts a line on the screen. */
+    constructor(game, say) {
       this.game = game;
       this.say = say;
       this.waiting = false; // for max render
-      // Before everything else that listens: the games, tours and paintings keep the keys to themselves.
-      window.addEventListener('keydown', (e) => {
-        if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || Rome.Input.typing(e) || covered()) return;
-        this.take();
-      }, true);
     }
 
     /** Max render is on and has not finished the picture. */
@@ -32,7 +26,7 @@
     take() {
       if (this._early && !this.waiting) {
         this.waiting = true;
-        this.say('The screenshot is taken when max render is ready. Hold still, or press X again to take it now', LONG);
+        this.say('The picture is saved when max render is ready. Hold still, or press X again to save it as it is', LONG);
         return;
       }
       this._save();
@@ -53,8 +47,8 @@
         a.download = name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
-        this.say('Screenshot saved in your downloads: ' + name, LONG);
-      }, (err) => this.say('No screenshot: ' + err.message, LONG));
+        this.say('Picture saved in your downloads: ' + name, LONG);
+      }, (err) => this.say('No picture: ' + err.message, LONG));
     }
   }
 

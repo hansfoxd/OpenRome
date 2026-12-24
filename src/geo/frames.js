@@ -1,5 +1,5 @@
 /**
- * Coordinate frames (see README "Frames").
+ * Coordinate frames (see Extended-readme.md "Frames").
  *
  *   World       metres. +X east, -Z north, +Y up. Origin at the anchor.
  *   Geographic  WGS84 latitude and longitude in degrees.

@@ -72,7 +72,8 @@
     talk.sides.forEach((s, i) => {
       const said = { key: 'talk ' + count, urgent: false, lines: lines.filter((l, k) => k % 2 === i) }, other = talk.sides[1 - i];
       const dressed = !s.person.bare, name = house.rec.name || 'baths';
-      const words = s.own || { title: house.tavern ? 'Guest' : dressed ? 'Visitor' : 'Bather', category: 'person', tag: 'Invented', kind: 'speech', recordId: '',
+      const own = house.words[s.person.spot && s.person.spot.talk] || house.called;
+      const words = s.own || (own && { title: own[0], category: 'person', tag: 'Invented', kind: 'speech', recordId: '', description: own[1], height: HEIGHT[s.person.spot.kind] || 1.8 }) || { title: house.tavern ? 'Guest' : dressed ? 'Visitor' : 'Bather', category: 'person', tag: 'Invented', kind: 'speech', recordId: '',
         description: (house.tavern ? 'Someone eating and drinking in the ' : dressed ? 'Someone come to the ' : 'Someone bathing in the ') + name + '.', height: HEIGHT[s.person.spot.kind] || 1.8 };
       s.person.voice = Object.assign(s.own ? Object.assign({}, words) : Rome.speech.inTongue(words, rec.language), { id: s.key, partner: other.key, talk, side: i, now: () => said });
       if (!s.own) s.person.talk = talk;
@@ -142,7 +143,7 @@
       if (d < settings.ear) free.push({ person: p, key: p.key, at: p.at, d });
     }
     free.sort((a, b) => a.d - b.d);
-    const C = Rome.game && Rome.game.collision, taken = new Set(), women = house.phase === 0;
+    const C = Rome.game && Rome.game.collision, taken = new Set();
     const hears = (a, b, reach) => a !== b && !taken.has(a) && !taken.has(b) && Math.abs(a.at[1] - b.at[1]) < 1.6 && Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < reach
       && (!C || C.clear(a.at[0], a.at[1] + 1.5, a.at[2], b.at[0], b.at[1] + 1.5, b.at[2]));
     const nearest = (a, reach) => free.filter((b) => hears(a, b, reach)).sort((p, q) => Math.hypot(p.at[0] - a.at[0], p.at[2] - a.at[2]) - Math.hypot(q.at[0] - a.at[0], q.at[2] - a.at[2]))[0];
@@ -161,6 +162,7 @@
       if (house.talks.some((t) => t.sides.some((o) => Math.hypot(o.at[0] - p.a.at[0], o.at[2] - p.a.at[2]) < settings.apart))) continue;
       const b = nearest(p.a, p.reach);
       if (!b) continue;
+      const women = house.ladies ? b.person.woman : house.phase === 0; // of two bathers in rooms apart both are
       const where = p.staff ? [] : [placeOf(p.a.person), placeOf(b.person)], tongue = p.staff ? '' : Rome.speech.tongueOf([p.a.person, b.person]);
       const rec = (tongue && choose(plan, house, where, '', women, tongue)) || choose(plan, house, where, p.staff, women);
       if (!rec) continue;

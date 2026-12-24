@@ -56,7 +56,7 @@
     _gasp(level) {
       const ctx = this.ctx, t = ctx.currentTime;
       const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1300, t + 0.4);
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(350, t); f.frequency.linearRampToValueAtTime(800, t + 0.4);
       const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
       s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + 0.95);
     }
@@ -79,10 +79,10 @@
       this._far = near === false;
       switch (type) {
         case 'clang': case 'parry': case 'block': case 'net': this._rec(type, v); break;
-        case 'hit': this._rec('hit', v); if (near !== false && (!this.last.gasp || now - this.last.gasp > 2)) { this.last.gasp = now; this._gasp(0.1); } break;
+        case 'hit': this._rec('hit', v); if (near !== false && (!this.last.gasp || now - this.last.gasp > 2)) { this.last.gasp = now; this._gasp(0.04); } break;
         case 'swing': this._rec('swing', v, arg ? 0.7 : 1); break;
         case 'beast': this._rec('hatch', v); if (ROARS[arg]) this._rec('beast', v, ROARS[arg]); break;
-        case 'kill': this._rec('kill', v); this._gasp(0.2); break;
+        case 'kill': this._rec('kill', v); this._gasp(0.08); break;
         case 'coin': this._rec('coin', 1); break;
         case 'trumpet': this._rec('horn', 1); break;
         case 'start': this._rec('signal', 1); break;

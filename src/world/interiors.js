@@ -17,9 +17,9 @@
   'use strict';
 
   const MODELS = ['MT_thermae_titi', 'K42_balneum_a', 'K42_balneum_b', 'K42_balneum_c', 'lm-0073_thermae_agrippae', 'lm-0075_thermae_neronis', 'M31_baths_of_trajan', 'K45_house_gathering',
-    'lm-0015_domus_augustana_et_flavia', 'K49_popina_a', 'K49_popina_b', 'K49_popina_c', 'lm-0032_theatrum_pompei'];
+    'lm-0015_domus_augustana_et_flavia', 'K49_popina_a', 'K49_popina_b', 'K49_popina_c', 'lm-0032_theatrum_pompei', 'lm-0146_thermae_suranae', 'lm-0005_curia_iulia', 'lm-0006_basilica_aemilia', 'lm-0007_basilica_iulia'];
 
-  const PEOPLED = ['lm-0159_aedes_aesculapii'];
+  const PEOPLED = ['lm-0159_aedes_aesculapii', 'lm-0092_rostra_augusti'];
 
   const settings = {
     /** Metres from the building's edge at which its interior is loaded, and beyond which it is dropped. */

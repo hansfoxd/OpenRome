@@ -8,7 +8,7 @@
   const C = (Rome.paintings = Rome.paintings || {});
   const DEG = Math.PI / 180;
   const DROP = 9; // m
-  const QUIET = ['Crosshair', 'Markers', 'Entrances', 'Paintings', 'UserMarks', 'Travel', 'TravelMark', 'Speech']; // systems of the walk that rest meanwhile
+  const REST = ['UserMarks', 'Travel', 'TravelMark', 'Speech']; // systems of the walk that rest meanwhile, with those of ui/screen.js
 
   class Mode {
     constructor(game, id) {
@@ -23,10 +23,9 @@
       this.half = Math.tan((game.render.camera.fov * DEG) / 2) * eye.zoom; // of the plain view (ecs/systems/player.js)
       this.was = {
         at: { x: t.x, y: t.y, z: t.z, yaw: t.yaw, pitch: t.pitch }, flying: player.flying, zoom: eye.zoom, grounded: body.grounded,
-        hour: sky.hour, day: sky.day, clock: sky.clock, hold: sky._hold, weather: sky.weather, say: sky.onChange, systems: [],
+        hour: sky.hour, day: sky.day, clock: sky.clock, hold: sky._hold, weather: sky.weather, say: sky.onChange,
       };
-      if (game.paintings) game.paintings.hide();
-      for (const s of game.world.systems) if (QUIET.includes(s.name)) { this.was.systems.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(game, 'paintings', REST);
       sky.onChange = null;
       game.input.release();
       this.system = game.world.addSystem({ name: 'PaintingDrive', order: Rome.SystemOrder.Travel + 6, update: (dt) => { if (this.screen.frame) this.screen.frame(dt); else this._still(); } });
@@ -94,13 +93,7 @@
     /** Sets the player down on foot at the painter's place, or in the air there where the ground is far below or far away. */
     _land(pose) {
       const [, player, t, , body] = this._eye(), landing = this.game.travel.landing;
-      let spot = null;
-      for (let r = 0; r <= 40 && !spot; r += 4) {
-        for (let k = 0; k < (r ? 12 : 1) && !spot; k++) {
-          const x = pose.pos[0] + r * Math.sin((k * Math.PI) / 6), z = pose.pos[2] - r * Math.cos((k * Math.PI) / 6), y = landing.stand([x, z]);
-          if (y !== null && pose.pos[1] - y < DROP) spot = { x, y, z };
-        }
-      }
+      const spot = landing.nearest([pose.pos[0], pose.pos[2]], 40, 4, (y) => pose.pos[1] - y < DROP);
       Object.assign(t, spot || { x: pose.pos[0], y: pose.pos[1] - body.height + body.eyeDrop, z: pose.pos[2] }, { yaw: pose.yaw * DEG, pitch: 0 });
       player.flying = !spot;
       body.grounded = !!spot;
@@ -113,8 +106,8 @@
       this._back();
       if (here && pose) this._land(pose);
       this.light();
-      for (const [s, on] of w.systems) { if (on === undefined) delete s.enabled; else s.enabled = on; }
-      g.world.systems.splice(g.world.systems.indexOf(this.system), 1);
+      this.give();
+      g.world.removeSystem(this.system);
       g.sky.onChange = w.say;
       g.input.release();
       window.removeEventListener('keydown', this._key, true);

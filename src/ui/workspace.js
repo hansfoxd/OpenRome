@@ -80,7 +80,7 @@
 
   /** The fields that the modes have a choice of their own for, by its label: not shown a second time among the details. */
   const FIELD_OF = {
-    Heading: 'headingDeg', Size: 'scale', 'Height above the ground': 'lift', Clothes: 'look', Type: 'kind', Width: 'width', Floors: 'storeys', Paving: 'paving', 'Kept clear round it': 'clearMargin',
+    Heading: 'headingDeg', Size: 'scale', 'Height above the ground': 'lift', Clothes: 'look', 'Tied to': 'on', Type: 'kind', Width: 'width', Floors: 'storeys', Paving: 'paving', 'Kept clear round it': 'clearMargin',
     'Paved strip round it': 'fillEdge', Surface: 'surface', Clearance: 'width', 'What fills the strip': 'kit', Furniture: 'furniture', 'What is built here': 'density', Trade: 'trade', 'State of repair': 'quality', 'Trades and people': 'character',
     'Kind of buildings': 'mix', 'Lanes between the houses': 'lanes', 'Most floors': 'storeysMax',
   };
@@ -816,7 +816,7 @@
         parts.push(h);
       };
       // What the browser, the list and the toolbar have already is left out. With the browser hidden, what to paint with is chosen here.
-      const elsewhere = (c) => c.search !== undefined || (mode.name === 'PropEdit' && (c.menu || c.label === 'Prop' || c.button)) || (c.label === 'Paint with' && !this.hidden.has('bottom')) || (!rec && !mode.draft && mode.picks);
+      const elsewhere = (c) => c.search !== undefined || (mode.name === 'PropEdit' && (c.label === 'Group' || c.label === 'Prop' || c.button)) || (c.label === 'Paint with' && !this.hidden.has('bottom')) || (!rec && !mode.draft && mode.picks);
       const choices = mode.controls().filter((c) => !elsewhere(c)).map((c) => (c.note ? ui.el('p', 'edit-warn', c.note) : e.control(c)));
       if (rec) {
         const look = mode.kind === 'props' ? { prop: rec.type, look: rec.look } : mode.kind === 'landmarks' && rec.modelId ? { model: rec.modelId } : mode.kind === 'streets' ? { road: rec.kind || 'vicus' } : null;

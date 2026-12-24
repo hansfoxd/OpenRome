@@ -1,5 +1,5 @@
 /**
- * BarPanel: a small panel over its key in the key bar (ui/keybar.js): time and weather (T, ui/skypanel.js), sound (P, ui/soundpanel.js).
+ * BarPanel: a small panel over its key in the key bar (ui/keybar.js): time and weather (T, ui/skypanel.js), sound (P, ui/soundpanel.js), the ways to see the city (R, ui/explorepanel.js), the lost coins (N, ui/coins.js).
  * It frees the mouse and gives it back, and the city goes on behind it, so that a change is seen or heard at once. A key it
  * has no use for, and a click beside it, closes it and then does its own work.
  *
@@ -9,7 +9,7 @@
   'use strict';
 
   const STAY = ['Backspace', 'Pause', 'KeyP', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']; // keys that leave it open
-  const OTHERS = ['KeyM', 'KeyO', 'KeyL', 'KeyU', 'KeyB', 'KeyI', 'KeyT', 'Tab']; // these open something else that needs the mouse free
+  const OTHERS = ['KeyM', 'KeyO', 'KeyL', 'KeyU', 'KeyB', 'KeyI', 'KeyT', 'KeyN', 'KeyR', 'Tab']; // these open something else that needs the mouse free
 
   class BarPanel {
     /** `root` is an empty element of the class bar-panel, `slot()` the element it stands over, or null. */

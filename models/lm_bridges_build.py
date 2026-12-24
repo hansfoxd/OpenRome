@@ -1,6 +1,5 @@
 """Bridges of the Tiber standing in AD 211 (lm-0064 to lm-0070): one parametric build for the arched stone bridges and one
-for the timber Pons Sublicius. Rows are in models/bridge_table.py, the layout maths in models/bridge_layout.py,
-specs in the design and the specs after it.
+for the timber Pons Sublicius. Rows are in models/bridge_table.py, the layout maths in models/bridge_layout.py.
 
     blender --background --factory-startup --python models/lm_bridges_build.py [-- lm-0067_pons_fabricius ...]
 

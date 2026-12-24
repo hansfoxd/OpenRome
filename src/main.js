@@ -40,7 +40,9 @@
     let travel = null;
     let skyPanel = null;
     let soundPanel = null;
-    const showHint = () => { hint.hidden = game.input.locked || (game.input.editing && game.input.freeMouse) || !!(settings && settings.open) || !!(docs && docs.open) || !!(travel && travel.covers) || !!(overlay && overlay.open) || !!(skyPanel && skyPanel.open) || !!(soundPanel && soundPanel.open); };
+    let coinPanel = null;
+    let explorePanel = null;
+    const showHint = () => { hint.hidden = game.input.locked || (game.input.editing && game.input.freeMouse) || !!(settings && settings.open) || !!(docs && docs.open) || !!(travel && travel.covers) || !!(overlay && overlay.open) || !!(skyPanel && skyPanel.open) || !!(soundPanel && soundPanel.open) || !!(coinPanel && coinPanel.open) || !!(explorePanel && explorePanel.open); };
     game.input.onLockChange = showHint;
 
     // M shows the map over the view and M or Esc hides it; the mouse is released
@@ -111,7 +113,8 @@
       iconLegend.sync();
       gradeLegend.sync();
     }
-    settings = new Rome.SettingsPanel($('settings'), game, explore, keybar, {
+    const speechLog = new Rome.SpeechLog($('speechlog'), game);
+    settings = new Rome.SettingsPanel($('settings'), game, explore, keybar, speechLog, {
       openBuilder: () => game.edits.toggle(),
       openMap: () => overlay.toggle(),
       openTravel: () => openTravel(),
@@ -127,6 +130,12 @@
       soundPanel.onToggle = () => { showHint(); keybar.sync(); };
       keybar.soundOpen = () => soundPanel.open;
     }
+    // R: the menu of travel, tours, paintings and coins. N: the lost coins, which are found on foot (ecs/systems/coins.js).
+    explorePanel = new Rome.ExplorePanel($('explorepanel'), game, () => keybar.slotOf('KeyR'));
+    explorePanel.onToggle = () => { showHint(); keybar.sync(); };
+    coinPanel = new Rome.CoinPanel($('coinpanel'), game, () => keybar.slotOf('KeyR'));
+    coinPanel.onToggle = () => { showHint(); keybar.sync(); };
+    keybar.exploreOpen = () => explorePanel.open || coinPanel.open;
     builder = new Rome.BuilderPanel($('builder'), $('hud'), game);
     edits.draft.offer();
     new Rome.Workspace($('workspace'), $('builder'), game, edits, { openMap: () => overlay.toggle(), openSettings: () => settings.toggle() }); // the editor layout, if it is switched on
@@ -186,9 +195,9 @@
       if (docs.open) docs.close(false);
       travel.show();
     };
-    game.input.covered = () => overlay.open || docs.open || settings.open || travel.covers || skyPanel.open || !!(soundPanel && soundPanel.open);
+    game.input.covered = () => overlay.open || docs.open || settings.open || travel.covers || skyPanel.open || !!(soundPanel && soundPanel.open) || coinPanel.open || explorePanel.open;
     $('gear').addEventListener('click', () => settings.toggle());
-    // Every key has one meaning (README.md lists them): what a letter does while walking it also does in the builder, or nothing.
+    // Every key has one meaning (Extended-readme.md lists them): what a letter does while walking it also does in the builder, or nothing.
     window.addEventListener('keydown', (e) => {
       if ((e.code === 'Pause' || e.code === 'Backspace') && !typing(e) && plain(e)) {
         e.preventDefault();
@@ -207,6 +216,8 @@
       }
       if (e.code === 'Escape' && settings.open) { settings.close(false); return; }
       if (e.code === 'KeyT' && !game.edits.active && !game.input.covered()) { skyPanel.show(); return; }
+      if (e.code === 'KeyN' && Rome.ui.gamesOpen(game)) { coinPanel.show(); return; }
+      if (e.code === 'KeyR' && Rome.ui.gamesOpen(game)) { explorePanel.show(); return; }
       if (e.code === 'KeyO') { settings.toggle(); return; }
       if (e.code === 'KeyL' && (!game.edits.active || overlay.open)) { e.preventDefault(); openTravel(); return; }
       if (e.code === 'Tab') {
@@ -291,8 +302,9 @@
         + (cross.near === null ? '' : ', ' + metres(cross.near) + ' from its marked point');
     }
 
-    // X saves the view as a picture; not while the map, the notes or the travel menu cover it.
-    const shot = new Rome.Shot(game, say, () => overlay.open || docs.open || travel.covers);
+    // X: the photo mode, and in it the picture.
+    const shot = new Rome.Shot(game, say);
+    Rome.photo = new Rome.PhotoMode($('photopanel'), game, shot, say);
 
     // The keys for the time and the weather (ecs/systems/sky.js): the HUD says what they did, unless the panel shows it.
     game.sky.onChange = (sky) => { if (!skyPanel.open) say(sky.describe()); };
@@ -360,9 +372,11 @@
       keybar.sync();
       builder.updateReadout(t, view);
       showLegends();
+      speechLog.sync();
       if (settings.open) settings.sync();
       if (skyPanel.open) skyPanel.sync();
       if (soundPanel && soundPanel.open) soundPanel.sync();
+      if (coinPanel.open) coinPanel.sync();
     };
 
     window.RomeStay.resume(game);

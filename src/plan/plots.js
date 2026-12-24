@@ -42,7 +42,8 @@
       const ang = (s) => Math.round(Math.atan2(s[1], s[0]) * 1e4);
       const out = [lineAt.get(f.id), ...X(l.ring[0]), ...X(l.ring[1]), ang(l.sides[0]), ang(l.sides[1]), cm(l.built), Math.round(l.depth - l.built), cm(l.span[0]), cm(l.span[1]),
         cm(l.gap), cm(l.push), SIZES.indexOf(l.sizeClass), l.block, l.runIndex, l.corner ? 1 : 0];
-      if (l.seed !== lotSeed(zone, f.id, cm(l.span[0]) / 100)) out.push(l.seed);
+      if (l.plot) out.push(l.seed, cm(l.depth / l.dirs[0]), cm(l.depth / l.dirs[1])); // the length of its sides
+      else if (l.seed !== lotSeed(zone, f.id, cm(l.span[0]) / 100)) out.push(l.seed);
       return out;
     });
     return { key: key(zone), at: [i0, j0, W, N], free: runs.join(' '), lines, lanes, lots };
@@ -69,13 +70,13 @@
       const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
       let m = [-(B[1] - A[1]) / l, (B[0] - A[0]) / l];
       if (m[0] * (sA[0] + sB[0]) + m[1] * (sA[1] + sB[1]) < 0) m = [-m[0], -m[1]];
-      const dA = Math.max(0.3, sA[0] * m[0] + sA[1] * m[1]), dB = Math.max(0.3, sB[0] * m[0] + sB[1] * m[1]);
-      const built = q[7] / 100, depth = built + q[8], x0 = q[9] / 100;
+      const built = q[7] / 100, depth = built + q[8], x0 = q[9] / 100, plot = q.length > 18;
+      const dA = plot ? depth / (q[18] / 100) : Math.max(0.3, sA[0] * m[0] + sA[1] * m[1]), dB = plot ? depth / (q[19] / 100) : Math.max(0.3, sB[0] * m[0] + sB[1] * m[1]);
       return {
         index: 0, id: pre + front.id + '.' + Math.round(x0), zone: zone.id, zoneIndex: 0, block: q[14],
         ring: [A, B, [B[0] + sB[0] * depth / dB, B[1] + sB[1] * depth / dB], [A[0] + sA[0] * depth / dA, A[1] + sA[1] * depth / dA]],
         front: Object.assign({}, front), span: [x0, q[10] / 100], frontage: l, depth, built, gap: q[11] / 100, push: q[12] / 100, sizeClass: SIZES[q[13]],
-        sides: [sA, sB], dirs: [dA, dB], seed: q.length > 17 ? q[17] : lotSeed(zone, front.id, x0), runIndex: q[15], corner: !!q[16], prevStoreys: -1,
+        sides: [sA, sB], dirs: [dA, dB], seed: q.length > 17 ? q[17] : lotSeed(zone, front.id, x0), runIndex: q[15], corner: !!q[16], prevStoreys: -1, plot,
       };
     });
     /** 1 for every cell of raster `grid` (plan/blocks.js) that was free before the lanes and lots were laid. */

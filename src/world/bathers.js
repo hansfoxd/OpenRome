@@ -9,16 +9,24 @@
  *
  *   people: { nodes: { name: [x, y, z?] }, links: [[a, b]], spots: [{ k kind, n node, p [x, y, z], h heading, w 1 for bathers,
  *             c 1 a place to undress, via }], doors: [node], bare: [nodes of the bathing rooms], track: [[x, y]] the run round
- *             the sand (east side, mirrored for the west), bathers, clothed, radius: this building's own numbers }
+ *             the sand (east side, mirrored for the west unless `one` is 1), bathers, clothed, radius: this building's own numbers }
  *
  * Women bathe from the opening to the 7th hour and men from the 8th to dusk and a little after, as the rules of the mine
  * at Vipasca have it (ILS 6891); that Titus' baths did the same is an assumption (grade D). At night the baths are shut.
+ *
+ * A bath with rooms apart for women has both at all hours: `ladies` [the nodes of those rooms, their
+ * door among them], where only women go, and `women`, how many bathe there. Men bathe in the rest; who is dressed goes where they like.
  *
  * The guests of a popina are the same people with nothing to undress for: `tavern` 1, `hours` [from, to]
  * (over midnight if need be), `guests` [[from this hour, so many]], `women` the share of them, and `t` on a spot: what is talked about there.
  *
  * So are the sick in the halls of Aesculapius, who lie asleep in their clothes: `quiet` 1, nobody
  * talks and there is no noise of a tavern; `o` on a spot: [from, to], the hours in which it is used.
+ *
+ * And so are the people of the Curia, the Basilicas and before the Rostra, with a few words more: `folk` the row of
+ * Rome.wardrobe.MIX they are dressed from, `called` [title, description] of one of them and `words` { t of a spot: the same }, `stay`
+ * { kind of place: [least, most seconds] }, `hush` 1 for no noise of a tavern though they talk, and `keep` 1 on a spot: whoever has it
+ * stays there, and it is filled first (a judge, a keeper behind his counter).
  */
 (function (Rome) {
   'use strict';
@@ -42,6 +50,8 @@
     /** Seconds in a place, least and most; and in the changing room. */
     stay: { stand: [14, 40], sit: [25, 80], pool: [30, 80], lie: [40, 90], sleep: [240, 900], run: [40, 70] },
     change: [7, 14],
+    /** Seconds in a place that is kept (`keep`). */
+    keepers: [900, 3000],
     /** Share of the places they choose among that lie nearest, so that nobody crosses the building each time. */
     near: 0.45,
     /** How often one who could go to somebody of the staff does. */
@@ -75,20 +85,30 @@
       }
       this.spots = P.spots.map((s) => {
         const a = ((s.h + head) * Math.PI) / 180;
-        return { kind: s.k, node: index.get(s.n), name: s.n, p: place(...s.p), dir: [Math.sin(a), -Math.cos(a)], wet: !!s.w, via: s.via ? place(...s.via) : null, change: !!s.c, track: s.p[0] < 0 ? 1 : 0, by: null, talk: s.t || '', open: s.o || null };
+        return { kind: s.k, node: index.get(s.n), name: s.n, p: place(...s.p), dir: [Math.sin(a), -Math.cos(a)], wet: !!s.w, via: s.via ? place(...s.via) : null, change: !!s.c, track: s.p[0] < 0 ? 1 : 0, by: null, talk: s.t || '', keep: !!s.keep, open: s.o || null };
       });
       this.sand = new Set(P.spots.filter((s) => s.k === 'run').map((s) => s.n)); // the nodes of the palaestra
-      this.tracks = [1, -1].map((e) => (P.track || []).map((q) => place(e * q[0], q[1], 0.06))); // round the sand of the palaestra on the east, and on the west
+      this.tracks = [1, P.one ? 1 : -1].map((e) => (P.track || []).map((q) => place(e * q[0], q[1], 0.06))); // round the sand of the palaestra on the east, and on the west
       this.doors = P.doors.map((k) => index.get(k));
       this.tavern = P.tavern ? P : null;
       this.quiet = !!P.quiet;
-      this.want = this.tavern ? [[false, 0]] : [[true, P.bathers || settings.bathers], [false, P.clothed || settings.clothed]];
-      this.folk = 'rich'; // the row of Rome.wardrobe they are dressed from
+      this.ladies = P.ladies ? new Set(P.ladies.map((k) => index.get(k))) : null;
+      // [bathers or dressed, how many, women or men where that does not go by the hour]
+      this.want = this.tavern ? [[false, 0]] : [[true, P.bathers || settings.bathers, this.ladies ? false : undefined], [false, P.clothed || settings.clothed]];
+      if (this.ladies) this.want.push([true, P.women, true]);
+      this.hush = !!P.hush;
+      this.folk = P.folk || 'rich'; // the row of Rome.wardrobe they are dressed from
+      this.words = P.words || {};
+      this.called = P.called || null;
+      this.stay = Object.assign({}, settings.stay, P.stay);
       this.ways = [new Map(), new Map()]; // for bathers and for the dressed: node -> the way back to it from every node
       this.people = [];
       this.count = 0;
       this.phase = -1;
     }
+
+    /** Whether a place, or a door, is for a woman (or a man) in a bath with rooms apart. */
+    open(node, woman, wet) { return !this.ladies || (this.ladies.has(node) ? woman : !(woman && wet)); }
 
     /** From node `a` to node `b`: the nodes on the way, both included, and its length. `dressed`: round the bathing rooms if that can be. */
     way(a, b, dressed) {
@@ -118,6 +138,7 @@
       this.house = house;
       this.rand = rand;
       this.wet = wet;
+      this.woman = woman;
       const cg = Rome.crowdgen;
       let a;
       do a = cg.appearance(rand, house.folk); while (a.misc[1] || (a.look[3] < 0.75) || !!a.misc[3] !== woman);
@@ -143,7 +164,8 @@
         this.at = this.spot ? this.spot.p : house.nodes[0];
         if (this.spot) this.queue.push({ stay: this.spot, first: true });
       } else {
-        this.node = house.doors[Math.floor(rand() * house.doors.length)];
+        const doors = house.doors.filter((d) => house.open(d, woman, wet));
+        this.node = doors[Math.floor(rand() * doors.length)];
         this.at = house.nodes[this.node];
         this._plan();
       }
@@ -156,8 +178,10 @@
     /** A free place that passes `ok`, more likely a near one; it is theirs from now on. */
     _choose(from, ok) {
       const hour = this.house.hour;
-      const free = this.house.spots.filter((s) => !s.by && ok(s) && (!s.open || (hour >= s.open[0] && hour < s.open[1])) && (!s.staff || Rome.characters.awake(s.staff, this.house.hour)));
+      const free = this.house.spots.filter((s) => !s.by && ok(s) && this.house.open(s.node, this.woman, s.wet) && (!s.open || (hour >= s.open[0] && hour < s.open[1])) && (!s.staff || Rome.characters.awake(s.staff, this.house.hour)));
       if (!free.length) return null;
+      const post = free.find((s) => s.keep);
+      if (post) { post.by = this; return post; }
       if (from !== null) {
         const d = new Map(free.map((s) => [s, this.house.way(from, s.node, !this.bare).length]));
         free.sort((a, b) => d.get(a) - d.get(b));
@@ -182,7 +206,7 @@
       }
       if (this.leaving && !this.bare) {
         this.spot = null;
-        const doors = H.doors.map((d) => ({ d, l: H.way(node, d, true).length })).sort((a, b) => a.l - b.l);
+        const doors = H.doors.filter((d) => H.open(d, this.woman, this.wet)).map((d) => ({ d, l: H.way(node, d, true).length })).sort((a, b) => a.l - b.l);
         for (const i of H.way(node, doors[0].d, true).path) this.queue.push({ p: H.nodes[i] });
         this.queue.push({ gone: true });
         return;
@@ -222,7 +246,7 @@
         return this._still(t, half, s.dir, s.kind);
       }
       if (q.dress) this.bare = !this.bare;
-      const [a, b] = settings.stay[s.kind], time = q.dress ? 4 : (a + (b - a) * this.rand()) * (q.first ? this.rand() : 1);
+      const [a, b] = s.keep ? settings.keepers : this.house.stay[s.kind], time = q.dress ? 4 : (a + (b - a) * this.rand()) * (q.first ? this.rand() : 1);
       if (s.kind === 'run') {
         const T = this.house.tracks[s.track];
         for (let left = time, i = this._corner(T); left > 0; i = (i + 1) % T.length) {
@@ -292,11 +316,11 @@
     houses.delete(h.rec.id);
   }
 
-  /** 0 women's hours, 1 men's, 2 shut. */
-  function phaseAt(hour, tavern) {
+  /** 0 women's hours, 1 men's or everybody's, 2 shut. */
+  function phaseAt(hour, tavern, ladies) {
     if (tavern) { const [a, b] = tavern.hours; return (a < b ? hour >= a && hour < b : hour >= a || hour < b) ? 1 : 2; }
     const [w, m, s] = settings.hours;
-    return hour >= s || hour < w ? 2 : hour < m ? 0 : 1;
+    return hour >= s || hour < w ? 2 : hour < m && !ladies ? 0 : 1;
   }
 
   /** How many guests a popina has at `hour`: the last entry of its list that has begun, counted from its opening. */
@@ -322,11 +346,11 @@
       if (!h) {
         h = new House(rec, raw, terrain.heightAt(rec.position[0], rec.position[1]));
         houses.set(rec.id, h);
-        if (h.tavern) h.folk = Rome.wardrobe.placeOf(plan, rec.position[0], rec.position[1]);
+        if (h.tavern && !raw.people.folk) h.folk = Rome.wardrobe.placeOf(plan, rec.position[0], rec.position[1]);
         h.guards = Rome.crowdgen.prepare(plan, terrain).guards;
       }
       h.hour = hour;
-      const phase = phaseAt(hour, h.tavern);
+      const phase = phaseAt(hour, h.tavern, h.ladies);
       if (h.tavern) h.want[0][1] = guestsAt(h.tavern, hour);
       if (phase !== h.phase) {
         h.phase = phase;
@@ -336,12 +360,12 @@
       if (!h.quiet) Rome.bathtalk.scan(plan, h, crowd, cam, now, hour);
       if (phase === 2) continue;
       // the first time they are all there; later one at a time comes in by a door
-      for (const [wet, n] of h.want) {
+      for (const [wet, n, sex] of h.want) {
         let have = 0;
-        for (const p of h.people) if (p.wet === wet && !p.leaving) have++;
-        if (h.tavern && have > n) { const p = h.people.find((q) => !q.leaving && !q.talk); if (p) p.leave(); } // it empties one by one
+        for (const p of h.people) if (p.wet === wet && (sex === undefined || p.woman === sex) && !p.leaving) have++;
+        if (h.tavern && have > n) { const p = h.people.find((q) => !q.leaving && !q.talk && !(q.spot && q.spot.keep)) || h.people.find((q) => !q.leaving && !q.talk); if (p) p.leave(); } // it empties one by one
         for (let k = have; k < n; k++) {
-          const rand = Rome.crowdgen.rng(Rome.crowdgen.hash(rec.id) + h.count * 7919), woman = h.tavern ? rand() < h.tavern.women : phase === 0;
+          const rand = Rome.crowdgen.rng(Rome.crowdgen.hash(rec.id) + h.count * 7919), woman = sex !== undefined ? sex : h.tavern ? rand() < h.tavern.women : h.ladies ? rand() < 0.35 : phase === 0;
           const p = new Visitor(h, rand, wet, woman, fresh);
           p.key = h.key + ':' + h.count++;
           if (!crowd.add(p.key, p, now)) { if (p.spot) p.spot.by = null; break; }

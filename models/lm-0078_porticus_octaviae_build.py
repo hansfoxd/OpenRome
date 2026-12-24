@@ -1,6 +1,5 @@
 """lm-0078 Porticus Octaviae: Metellus's portico of 146 BC, rebuilt by Augustus for his sister Octavia, burned in AD 80, restored by
-Domitian and again by Septimius Severus and Caracalla after the fire of 203 (the inscription on the propylon). Spec:
-the design.
+Domitian and again by Septimius Severus and Caracalla after the fire of 203 (the inscription on the propylon).
 
     blender --background --factory-startup --python models/lm-0078_porticus_octaviae_build.py
 

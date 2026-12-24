@@ -45,6 +45,15 @@
       return this._inWater(x, z, y) ? null : y;
     }
 
+    /** The nearest place round `p` where one can stand, up to `far` metres off, looked for every `step`: { x, y, z }, or null. `fits(y)`: whether that height will do. */
+    nearest(p, far, step, fits = () => true) {
+      for (let r = 0; r <= far; r += step) for (const d of r ? round(16) : [[0, 0]]) {
+        const at = add(p, d, r), y = this.stand(at);
+        if (y !== null && fits(y)) return { x: at[0], y, z: at[1] };
+      }
+      return null;
+    }
+
     _inWater(x, z, y) {
       return this.plan.records('waters').some((r) => (r.state || 'open') === 'open' && Array.isArray(r.polygon)
         && !(y > r.surface + 1.5) && G.pointInRing(x, z, r.polygon)); // well above it is a bridge or a quay

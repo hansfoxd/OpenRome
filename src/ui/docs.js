@@ -1,7 +1,7 @@
 /**
  * DocsPanel: what the plan knows about the thing the crosshair is on, opened with I: description, grade, sources and
- * notes, in a scrollable window; the mouse is released while it is open. If a data script sets Rome.docs (longer texts
- * in markdown for each monument), they come first, each on its own tab.
+ * notes, in a scrollable window; the mouse is released while it is open. Longer texts in markdown, if there are any
+ * (data/docs.js), come first, each on its own tab.
  */
 (function (Rome) {
   'use strict';
@@ -94,6 +94,14 @@
       }
     }
     return root;
+  }
+
+  // Longer texts for each monument may lie beside the game, in data/docs.js (Rome.docs). Without them the panel shows the record.
+  if (window.location.protocol !== 'https:') {
+    const s = document.createElement('script');
+    s.src = 'data/docs.js';
+    s.onerror = () => s.remove();
+    document.head.append(s);
   }
 
   class DocsPanel {

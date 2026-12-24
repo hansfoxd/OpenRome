@@ -12,9 +12,9 @@
     fade: 80, // m where they begin to go
     step: 4, // m the camera moves before they are picked again
   };
-  const SIZE = [1024, 2048], GAP = 4; // px of the texture; white between the pictures, so that a small copy takes no colour from its neighbour
-  const PX = { sign: [138, 166], scene: [500, 312], shrine: [312, 312], motif: [248, 194] }, UNITS = { sign: 100, scene: 160, shrine: 120, motif: 128 }; // size in the texture, and width in the units it is drawn in
-  const shapeOf = (e) => (e.w < 0.6 ? 'sign' : e.w === e.h ? 'shrine' : e.w > 1.4 ? 'scene' : 'motif');
+  const SIZE = [1024, 2640], GAP = 4; // px of the texture; white between the pictures, so that a small copy takes no colour from its neighbour
+  const PX = { sign: [138, 166], scene: [500, 312], shrine: [312, 312], motif: [248, 194], frieze: [570, 270], relief: [138, 138] }, UNITS = { sign: 100, scene: 160, shrine: 120, motif: 128, frieze: 190, relief: 100 }; // size in the texture, and width in the units it is drawn in
+  const shapeOf = (e) => (e.w < 0.6 ? (e.w === e.h ? 'relief' : 'sign') : e.w === e.h ? 'shrine' : e.w > 1.85 ? 'frieze' : e.w > 1.4 ? 'scene' : 'motif');
 
   // ------------------------------------------------------------------ the brush
   /** A brush on canvas context `g`: colours are palette keys, `k` makes them lighter (above 1) or darker, shapes are SVG paths. */
@@ -345,6 +345,105 @@
     },
   };
 
+  const FRIEZES = { // 190 by 90
+    snakes(b) {
+      b.box('stucco_white', 0, 0, 190, 90).box('foliage_vine', 0, 76, 190, 14, 0.9);
+      const one = () => {
+        const body = 'M14,72C2,58 14,44 26,54S44,78 54,62S58,34 68,34Q76,34 80,40';
+        b.line('woolRust', 7.4, body, 0.7).line('stucco_ochre', 5, body, 0.95).line('woolRust', 1.1, 'M12,66C8,56 16,50 25,57S45,80 56,63S60,38 69,37', 0.55);
+        b.line('stucco_ochre', 2.6, 'M14,72Q8,79 3,72', 0.8);
+        b.fill('stucco_ochre', 'M75,36Q80,31 87,35L91,39Q86,45 79,43Z').dot('painted_black', 83.5, 37, 1).line('painted_red', 0.9, 'M90,39L95,37M90,39L94,41').fill('painted_red', 'M76,34Q77,28 81,31L83,33Z').line('painted_red', 1, 'M79,43Q79,48 82,48');
+      };
+      b.at(0, 0, 1, one).at(190, 0, 1, one, -1);
+      // the altar, with eggs and a pine cone
+      b.box('stucco_ochre', 84, 52, 22, 25).box('stucco_ochre', 84, 52, 6, 25, 0.75).box('painted_red', 81, 48, 28, 4.5).box('painted_red', 81, 75, 28, 4);
+      b.dot('stucco_white', 89, 45, 2.6, 3.4, 0.86).dot('stucco_white', 101, 45, 2.6, 3.4, 0.86).fill('timber', 'M91,48Q90,38 95,33Q100,38 99,48Z', 1.2).line('timber', 0.7, 'M92,44L98,39M92,39L98,44M91.5,47L98.5,42', 0.6);
+      for (let i = 0; i < 9; i++) if (i !== 4) { leaf(b, 12 + i * 21, 78, -1.15, 11, 'foliage_laurel'); leaf(b, 14 + i * 21, 78, -1.95, 11, 'foliage_laurel', 0.8); }
+      b.g.strokeStyle = b.ink('painted_red'); b.g.lineWidth = 2.6; b.g.strokeRect(2, 2, 186, 86);
+    },
+  };
+
+  /** The carvings over the spouts of the fountains, 100 by 100: tones of grey only, which darken the stone they lie on. The pipe comes out at (50, 70). */
+  const RELIEFS = (() => {
+    const S = 'stucco_white', both = (b, f) => b.at(0, 0, 1, f).at(100, 0, 1, f, -1);
+    /** A sunk field with a raised rim, lit from above. */
+    const field = (b) => b.box(S, 0, 0, 100, 100, 0.97).fill(S, 'M8,8H92V92H8Z', 0.62).fill(S, 'M8,8H92L89,12H12V89L8,92Z', 0.42).fill(S, 'M92,92H8L12,89H89V12L92,8Z', 0.8);
+    /** A raised shape: its shadow, itself, and a lit edge. */
+    const up = (b, d, k = 0.95) => { b.g.save(); b.g.translate(1.6, 2.6); b.fill(S, d, 0.36); b.g.restore(); return b.fill(S, d, k).line(S, 0.9, d, 0.7); };
+    const eyes = (b, x, y, r) => both(b, () => b.dot(S, x, y, r * 1.5, r * 1.1, 0.5).dot(S, x, y, r, r * 0.8, 0.98).dot(S, x + 0.4, y, r * 0.4, r * 0.4, 0.3));
+    return {
+      bull(b) {
+        field(b);
+        both(b, () => { up(b, 'M34,30Q16,30 15,12Q23,22 38,20Z').fill(S, 'M31,33L13,37L28,44Z', 0.85); });
+        up(b, 'M33,20Q50,14 67,20L70,38L62,64Q61,82 50,82Q39,82 38,64L30,38Z');
+        b.fill(S, 'M38,62Q50,56 62,64Q61,82 50,82Q39,82 38,66Z', 0.83).line(S, 1.4, 'M42,78Q50,82 58,78', 0.4);
+        for (const [x, y] of [[42, 22], [50, 19], [58, 22], [46, 27], [54, 27], [50, 32]]) b.dot(S, x, y, 3.6, 3, 0.72).dot(S, x - 0.8, y - 0.8, 2, 1.6, 1);
+        eyes(b, 37, 43, 2.8); both(b, () => b.dot(S, 44, 70, 2.2, 1.6, 0.35).line(S, 1.2, 'M42,46Q43,56 41,62', 0.72));
+      },
+      lion(b) {
+        field(b);
+        for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.2832; up(b, 'M' + [[a - 0.24, 24], [a, 40], [a + 0.24, 24]].map(([t, r]) => (50 + Math.cos(t) * r).toFixed(1) + ',' + (50 + Math.sin(t) * r * 0.96).toFixed(1)).join('L') + 'Z', 0.78 + 0.14 * (i % 2)); }
+        b.dot(S, 50, 50, 26, 26, 0.86); up(b, 'M31,38Q36,26 50,28Q64,26 69,38Q70,56 60,66Q56,78 50,78Q44,78 40,66Q30,56 31,38Z');
+        b.fill(S, 'M45,44L55,44L58,58Q50,63 42,58Z', 0.88).fill(S, 'M44,57H56L50,63Z', 0.45).fill(S, 'M42,66Q50,62 58,66Q57,76 50,76Q43,76 42,66Z', 0.35); eyes(b, 40, 44, 3); both(b, () => b.line(S, 2, 'M34,38Q40,34 45,40', 0.65));
+      },
+      cockerel(b) {
+        field(b);
+        up(b, 'M20,56Q10,40 18,20Q26,34 34,40Q26,24 32,14Q38,34 46,42Q58,42 62,30L64,18Q70,12 77,18L84,22L77,25Q80,44 68,56Q58,66 44,62Q30,62 20,56Z');
+        up(b, 'M66,16Q64,8 69,11Q71,5 74,10Q79,7 78,15L74,18Z', 0.84).fill(S, 'M77,25Q82,29 78,33Q74,31 75,26Z', 0.8).dot(S, 74, 19, 1.5, 1.5, 0.3);
+        b.line(S, 1.3, 'M36,46Q48,44 60,50M34,51Q46,50 56,56M22,48Q20,36 21,28M34,34Q33,28 33,22', 0.62).line(S, 2.6, 'M46,62L44,84L38,86M44,84L50,86M56,61L60,84L54,86M60,84L66,86', 0.9);
+      },
+      eagle(b) {
+        field(b);
+        up(b, 'M44,44Q26,42 12,16Q14,40 24,54Q32,62 44,62Z', 0.88); up(b, 'M56,44Q74,42 88,16Q86,40 76,54Q68,62 56,62Z', 0.88);
+        both(b, () => b.line(S, 1.4, 'M18,30Q28,46 42,48M20,40Q30,54 43,54M26,50Q34,58 43,59', 0.6));
+        up(b, 'M42,30Q42,18 52,18Q60,18 62,26L66,29L60,31Q60,42 58,60L54,66H46L42,60Z').dot(S, 54, 25, 1.6, 1.6, 0.3).line(S, 1.2, 'M46,38Q50,41 55,38M45,46Q50,49 56,46', 0.65);
+        up(b, 'M20,82Q26,72 42,76Q58,74 70,78L80,70L86,72L80,78Q84,84 76,86H26Z', 0.84).line(S, 2, 'M80,71L74,62M83,71L80,61', 0.84).dot(S, 80, 76, 1.2, 1.2, 0.3);
+      },
+      hermes(b) {
+        field(b);
+        up(b, 'M26,88Q28,66 42,62L43,54H57L58,62Q72,66 74,88Z', 0.82).line(S, 1.6, 'M36,68Q50,80 66,68', 0.6);
+        up(b, 'M36,30Q50,20 64,30Q67,50 58,58Q50,64 42,58Q33,50 36,30Z'); eyes(b, 43, 42, 2.4); b.line(S, 1.6, 'M50,42L48,50H52M45,55Q50,57 55,55', 0.6);
+        for (const x of [35, 38, 62, 65]) b.dot(S, x, 40 + (x % 3) * 3, 3.2, 3.6, 0.7);
+        up(b, 'M28,32Q30,14 50,13Q70,14 72,32Q50,25 28,32Z', 0.9); both(b, () => up(b, 'M34,20Q20,16 12,6Q12,20 22,26Q28,29 34,27Z', 0.98).line(S, 1, 'M16,13Q24,22 32,23', 0.6));
+      },
+      gorgon(b) {
+        field(b);
+        for (let i = 0; i < 9; i++) { const a = -2.9 + i * 0.66, c = Math.cos(a), s = Math.sin(a) * 0.9; b.line(S, 5.5, 'M' + (50 + c * 24) + ',' + (48 + s * 24) + 'Q' + (50 + c * 36 - s * 7) + ',' + (48 + s * 36 + c * 7) + ' ' + (50 + c * 39 + s * 5) + ',' + (48 + s * 39 - c * 5), i % 2 ? 0.92 : 0.8); }
+        up(b, 'M28,40Q32,24 50,24Q68,24 72,40Q74,60 62,72Q50,82 38,72Q26,60 28,40Z').dot(S, 50, 27, 20, 6, 0.75);
+        eyes(b, 40, 44, 4); both(b, () => b.line(S, 2.2, 'M32,36Q40,32 47,39', 0.6)); b.fill(S, 'M46,54H54L57,59H43Z', 0.75).fill(S, 'M36,64Q50,60 64,64Q62,75 50,75Q38,75 36,64Z', 0.35).box(S, 41, 64, 18, 2.6, 0.98);
+      },
+      silenus(b) {
+        field(b);
+        up(b, 'M30,56Q24,84 38,86Q50,92 62,86Q76,84 70,56Z', 0.82); for (const [x, y] of [[34, 66], [40, 78], [60, 78], [66, 66], [33, 76], [67, 76], [46, 85], [54, 85]]) b.line(S, 1.6, 'M' + (x - 3) + ',' + (y - 4) + 'Q' + (x + 3) + ',' + y + ' ' + (x - 1) + ',' + (y + 5), 0.58);
+        up(b, 'M30,36Q32,16 50,16Q68,16 70,36Q72,52 62,60H38Q28,52 30,36Z'); eyes(b, 40, 42, 2.8); both(b, () => { b.line(S, 2.4, 'M33,36Q40,32 46,37', 0.7).fill(S, 'M30,38L20,30L26,46Z', 0.88).line(S, 1, 'M38,24Q50,21 50,22', 0.72); });
+        b.dot(S, 50, 51, 6, 4.6, 0.98).dot(S, 50, 53, 6, 2, 0.7).fill(S, 'M38,60Q50,54 62,60L50,64Z', 0.74).fill(S, 'M43,65Q50,62 57,65Q56,75 50,75Q44,75 43,65Z', 0.34);
+        for (const x of [28, 38, 62, 72]) b.dot(S, x, 20 + Math.abs(x - 50) * 0.35, 5, 4, 0.8).dot(S, x - 1, 19 + Math.abs(x - 50) * 0.35, 2.4, 2, 1);
+      },
+      comedy(b) {
+        field(b);
+        up(b, 'M22,34Q22,12 50,12Q78,12 78,34L74,62Q68,86 50,86Q32,86 26,62Z').fill(S, 'M22,34Q22,12 50,12Q78,12 78,34Q64,24 50,26Q36,24 22,34Z', 0.76); for (let i = 0; i < 7; i++) b.line(S, 1.4, 'M' + (26 + i * 8) + ',28V' + (17 - Math.abs(i - 3) * -1.6), 0.56);
+        both(b, () => b.line(S, 3, 'M30,42Q36,32 46,40', 0.68).fill(S, 'M32,46Q38,41 44,47Q38,52 32,46Z', 0.3)); b.fill(S, 'M46,46H54L58,57H42Z', 0.88).line(S, 1.2, 'M42,57H58', 0.55);
+        b.fill(S, 'M32,62Q50,58 68,62Q64,82 50,82Q36,82 32,62Z', 0.8).fill(S, 'M37,65Q50,61 63,65Q60,78 50,78Q40,78 37,65Z', 0.3);
+      },
+      abundance(b) {
+        field(b);
+        up(b, 'M20,82Q12,74 22,68Q42,64 50,38L78,48Q70,78 34,86Q24,88 20,82Z', 0.88).line(S, 1.6, 'M32,68L40,84M44,58L58,76M50,44L74,56', 0.6).line(S, 3.4, 'M48,38L79,49', 0.98);
+        for (const [x, y, r] of [[56, 34, 7], [70, 32, 8], [79, 42, 6.5], [66, 42, 6], [62, 22, 6], [74, 21, 5], [52, 23, 5]]) b.dot(S, x + 1.2, y + 1.8, r, r, 0.42).dot(S, x, y, r, r, 0.86).dot(S, x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.5, 1);
+      },
+      dove(b) {
+        field(b);
+        up(b, 'M10,60L32,48Q40,34 56,36Q60,22 70,22Q78,23 79,31L86,34L79,36Q80,54 64,62Q48,68 32,60L14,68Z');
+        b.fill(S, 'M30,52Q44,36 62,44Q56,60 34,58Z', 0.8).line(S, 1.2, 'M36,54Q46,46 58,47M38,57Q48,52 55,52', 0.58).dot(S, 72, 29, 1.6, 1.6, 0.3).line(S, 2, 'M50,64L48,72M58,63L58,71', 0.85);
+        b.line(S, 2.4, 'M20,80Q50,70 80,80', 0.86); for (const [x, y, a] of [[30, 77, -2.2], [40, 75, 1], [62, 75, -0.9], [72, 78, 0.8], [52, 74, 2]]) leaf(b, x, y, a, 11, S, 0.9);
+      },
+      rosette(b) {
+        field(b); b.dot(S, 51, 52, 39, 39, 0.38).dot(S, 50, 50, 39, 39, 0.72);
+        for (const [n, r, w, k] of [[8, 37, 0.36, 0.9], [8, 25, 0.34, 1]]) for (let i = 0; i < n; i++) { const a = (i + (r < 30 ? 0.5 : 0)) * 6.2832 / n, c = Math.cos(a), s = Math.sin(a), q = (t, l) => (50 + (c * Math.cos(t) - s * Math.sin(t)) * l).toFixed(1) + ',' + (50 + (s * Math.cos(t) + c * Math.sin(t)) * l).toFixed(1); b.fill(S, 'M50,50Q' + q(-w, r * 0.8) + ' ' + q(0, r) + 'Q' + q(w, r * 0.8) + ' 50,50Z', k).line(S, 1, 'M50,50L' + q(0, r * 0.85), 0.62); }
+        b.dot(S, 50, 50, 8, 8, 0.6).dot(S, 49, 49, 6, 6, 1);
+      },
+    };
+  })();
+
   /** Age: flecks where the paint has come away, and a little unevenness. The same on every start. */
   function weather(g, x, y, w, h, seed) {
     let s = seed;
@@ -358,7 +457,7 @@
 
   /** Paints them all: { canvas, cells: name -> [u0, v0, u1, v1] }, v from the top. */
   function paintAll() {
-    const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), cells = {}, draw = Object.assign({}, SIGNS, SCENES, SHRINES, MOTIFS), b = brush(g);
+    const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), cells = {}, draw = Object.assign({}, SIGNS, SCENES, SHRINES, MOTIFS, FRIEZES, RELIEFS), b = brush(g);
     [canvas.width, canvas.height] = SIZE;
     g.fillStyle = '#fff'; g.fillRect(0, 0, SIZE[0], SIZE[1]);
     let x = 0, y = 0, row = 0, n = 0;
@@ -376,7 +475,7 @@
       cells[name] = [X / SIZE[0], Y / SIZE[1], (X + w) / SIZE[0], (Y + h) / SIZE[1]];
       x += w + 2 * GAP;
     }
-    if (y + row > SIZE[1]) console.warn('wall art: the pictures do not fit their texture');
+    if (y + row + GAP > SIZE[1]) console.warn('wall art: the pictures do not fit their texture');
     return { canvas, cells };
   }
 

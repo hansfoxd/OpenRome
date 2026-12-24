@@ -63,7 +63,7 @@
       this.time += dt;
       const place = this.mark.place, trip = this.travel.trip;
       if (!place && this._gone >= 1) return;
-      const away = this.edits.active || (Rome.gamesDoors || []).some((d) => d.active()) || document.body.classList.contains('touring');
+      const away = this.edits.active || !!Rome.screen.holder;
       if (place) {
         const found = world.first(['PlayerControlled', 'Transform']), t = found && found[2];
         if (!t) return;

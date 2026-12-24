@@ -1,6 +1,6 @@
 /**
  * Roads: draws the edges and junctions of the road network (plan/roadnet.js)
- * into a chunk's MeshBuilder, to the design and the road kinds
+ * into a chunk's MeshBuilder. The road kinds are
  * K01b to K01g (via publica, monumental via, clivus, gate throat, glareata and
  * terrena, footpath) and K01j (rural road); `KINDS` says what each kind draws.
  *
@@ -24,7 +24,8 @@
  * A junction is one polygon filling the space between the mouths of the edges
  * that meet there, with the kerbs carried round its corners on a small radius
  * and a footway outside them. Stepping stones (0.4 by 0.6 by 0.2 m) lie across
- * each leg of a junction and about every 20 m along a lane under 6.5 m wide.
+ * the legs of one junction in five and here and there along a lane under 6.5 m wide (`STONES`): they belong to towns
+ * without sewers. What the footway before a house is paved with was its owner's choice (world/footways.js).
  * Nothing is drawn of a route through a square (`iter`, K01h); a street that ends at one ends on a sill of travertine.
  * Callers mark the builder solid, so the paving is walkable and the kerbs are
  * climbed as steps (a step up of 0.25 m or less is walkable).
@@ -41,11 +42,13 @@
   const STEPS = { every: 12, min: 6, rise: 0.2, tread: 0.3, max: 24 }; // flights down a wall: samples between two, shortest wall with one, and their steps
   const UPSTAND = { from: 0.02, wide: 0.2, out: 0.05 }; // a kerb against higher ground: from this much of the drawn ground over the edge, this wide; the ground is read this far outside the edge
   const FLUSH_LIFT = 0.045; // paving inside a square: 1.5 cm above the square's own paving (ground + 0.03), so no edge shows
+  const WAY_OUT = 0.1; // how steeply a street climbs from a square's paving to the ground outside it
   const FLUSH_MARGIN = 0.4; // m, travertine edge stones along the flush carriageway
   const SILL = 0.4; // m, the edge stone across the end of a street that goes on as a route through a square
   const TRACK = [0.4, 1.0]; // a wheel track runs from 0.4 to 1.0 m either side of the axis
   const STONE = [0.2, 0.3]; // half length along and half width across a stepping stone
-  const STONE_EVERY = 10; // samples (about 20 m) between stepping stones along a lane
+  const STONE_EVERY = 10; // samples (about 20 m) between the places along a lane where stepping stones may lie
+  const STONES = { along: 1 / 6, junction: 1 / 5 }; // the share of those places, and of the junctions, that have them
 
   /**
    * Height of paving at each sample of an edge, from the ground; cached on the edge, and apart from it (`h0`) for the
@@ -63,12 +66,32 @@
       h[i] = m + (s.flush ? FLUSH_LIFT : LIFT);
       if (isTrack(edge)) h[i] = terrain.meshHeightAt ? terrain.meshHeightAt(s.x, s.z) : terrain.heightAt(s.x, s.z); // it is the ground
     }
+    if (!(KINDS[edge.kind] || {}).stairs && !isTrack(edge)) onSquares(edge.samples, h);
     if ((KINDS[edge.kind] || {}).stairs) {
       // the ends lie on the ground in the middle, not on its highest side, so the first step is no higher than the others
       for (const i of [0, h.length - 1]) h[i] = Math.min(h[i], terrain.heightAt(edge.samples[i].x, edge.samples[i].z) + FLUSH_LIFT);
       landings(h);
     }
     return (edge[key] = h);
+  }
+
+  /**
+   * A square is paved flat, whatever the ground under it does (world/squares.js), so a street in it lies on that paving and
+   * not on the rise of the ground towards a building beside it. It climbs only on its last metres before it leaves the square.
+   */
+  function onSquares(S, h) {
+    const n = h.length, level = (i) => (S[i].flush && Number.isFinite(S[i].paved) ? S[i].paved + FLUSH_LIFT : null);
+    const climb = new Float64Array(n); // how far above the paving the way out has it
+    for (const [from, to, by] of [[0, n, 1], [n - 1, -1, -1]]) {
+      let top = -Infinity; // the way out, going down to the square
+      for (let i = from; i !== to; i += by) {
+        const v = level(i);
+        if (v === null) { top = h[i]; continue; }
+        if (i !== from) top -= Math.hypot(S[i].x - S[i - by].x, S[i].z - S[i - by].z) * WAY_OUT;
+        climb[i] = Math.max(climb[i], top - v);
+      }
+    }
+    for (let i = 0; i < n; i++) if (level(i) !== null) h[i] = Math.min(h[i], level(i) + climb[i]);
   }
 
   /**
@@ -363,6 +386,9 @@
     for (const t of [-(c - 0.35), 0, c - 0.35]) stone(mb, x + nx * t, z + nz * t, y, ux, uz, mat, grade);
   }
 
+  /** Whether stepping stones lie at (x, z), one of the places they may: Rome had sewers under its streets, so few did (`share`). The Forum Romanum keeps its own. */
+  const stepped = (terrain, x, z, share) => Rome.footways.roll((Math.imul(Math.round(x * 2), 374761393) ^ Math.imul(Math.round(z * 2), 668265263)) | 0, 5) < share || Rome.footways.kept(terrain, x, z);
+
   /** First and last sample of the climb of a stairway: its low walls stand from the one to the other. */
   function climb(edge, h) {
     const S = edge.samples, steep = (i) => Math.abs(h[i + 1] - h[i]) > STEP_GRADE * Math.hypot(S[i + 1].x - S[i].x, S[i + 1].z - S[i].z);
@@ -394,6 +420,7 @@
     const kind = KINDS[edge.kind] || KINDS.vicus;
     const last = S.length - 2;
     const stair = kind.stairs ? climb(edge, h) : null;
+    const ways = mat.ways ? Rome.footways.of(edge, terrain) : null;
     for (let i = i0; i < i1; i++) {
       const a = S[i], b = S[i + 1], ha = h[i], hb = h[i + 1];
       const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
@@ -464,7 +491,13 @@
               [-lateral[0], 0, -lateral[2]], mat.kerb, grade);
             quad(mb, P(a, ha, side * ca, ya), P(b, hb, side * cb, yb), P(b, hb, side * kb, yb), P(a, ha, side * ka, ya), UP, mat.kerb, grade);
           }
-          quad(mb, P(a, ha, side * ka, ya), P(b, hb, side * kb, yb), P(b, hb, side * b.half, yb), P(a, ha, side * a.half, ya), UP, mat.footway, grade);
+          const own = ways && (side > 0 ? ways.right : ways.left)[i], way = own ? mat.ways[own] : mat.footway; // what the owner of the house there laid
+          const q = [P(a, ha, side * ka, ya), P(b, hb, side * kb, yb), P(b, hb, side * b.half, yb), P(a, ha, side * a.half, ya)];
+          if (own && way.tex && Rome.footways.PATTERNED.includes(own)) { // its pattern lies along the street
+            const k = 1 / way.tex.size, u0 = ways.along[i] * k, u1 = u0 + len * k;
+            [[u0, wa], [u1, wb], [u1, fb], [u0, fa]].forEach(([u, v], j) => q[j].push(1, 0, u, v * k));
+          }
+          quad(mb, ...q, UP, way, grade);
         }
         const cheek = !far && stair && i >= stair[0] && i < stair[1];
         drawMargin(mb, edge, terrain, i, side, mat, grade, cheek ? CHEEK.high : 0);
@@ -475,7 +508,7 @@
         const foot = (t) => { const p = P(s, h0, t, 0); return [p[0], Math.min(h0 - SKIRT, footAt(terrain, p[0], p[2]) - BURY), p[2]]; };
         quad(mb, P(s, h0, -s.half, 0), P(s, h0, s.half, 0), foot(s.half), foot(-s.half), [s.tx * out, 0, s.tz * out], mat.kerb, grade); // the end itself
       }
-      if (!far && kind.stones && edge.width <= 6.5 && i % STONE_EVERY === STONE_EVERY / 2 && i > 1 && i < S.length - 2) {
+      if (!far && kind.stones && edge.width <= 6.5 && i % STONE_EVERY === STONE_EVERY / 2 && i > 1 && i < S.length - 2 && stepped(terrain, a.x, a.z, STONES.along)) {
         stones(mb, a.carriage, a.x, a.z, a.nx, a.nz, ha, mat, grade);
       }
     }
@@ -651,7 +684,7 @@
       quad(mb, [m.L[0], hm[i], m.L[1]], [m.R[0], hm[i], m.R[1]], lo(m.R), lo(m.L), [m.away[0], 0, m.away[1]], mat.skirt, grade);
     });
 
-    if (k >= 3 && !mouths.some((m) => Rome.roadkinds.of(m.e.edge.kind).rural)) {
+    if (k >= 3 && !mouths.some((m) => Rome.roadkinds.of(m.e.edge.kind).rural) && stepped(terrain, node.x, node.z, STONES.junction)) {
       mouths.forEach((m, i) => {
         stones(mb, m.sample.carriage, m.sample.x + m.away[0] * 0.9, m.sample.z + m.away[1] * 0.9, m.n[0], m.n[1], hm[i], mat, grade);
       });

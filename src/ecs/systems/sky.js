@@ -25,10 +25,10 @@
 
     update(dt, world) {
       const input = this.input, sky = this.sky;
-      // Street-level light (render/sky.js) while the player walks, not in flight.
+      // Street-level light (render/sky.js) while the player walks, not in flight; in the photo mode as it was before (`streetLight`).
       let onFoot = false;
       if (world) {
-        world.each(['PlayerControlled', 'CameraTarget'], (id, player) => { onFoot = !player.flying; });
+        world.each(['PlayerControlled', 'CameraTarget'], (id, player) => { onFoot = !player.flying || player.streetLight; });
       }
       sky.onFoot = onFoot;
       // The hour and the clock have the same keys in the builder; the numbers are its tabs there.

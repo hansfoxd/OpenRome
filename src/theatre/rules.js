@@ -1,7 +1,7 @@
 /**
  * Data of the theatre mode: the stage in the model's frame, the stories with their scenes and
  * the lines of the announcer, the poses of the dance, the three levels of the dancer's game and the numbers of the crowd.
- * What pantomime was like comes from the research; tempo, music, steps and every game number are estimates (est).
+ * Tempo, music, steps and every game number are estimates (est).
  * Nothing here touches the page.
  */
 (function (Rome) {
@@ -38,9 +38,9 @@
 
     controls: {
       spectator: [['Mouse', 'look round'], ['A, D', 'move along the row'], ['W, S', 'a row up or down'], ['Z or right mouse button', 'look closer'], ['C', 'follow the dancer, or look freely'],
-        ['E (hold)', 'cheer'], ['F (hold)', 'clap'], ['1', 'call \u201cEuge!\u201d'], ['2', 'whistle'], ['N', 'on to the next scene'], ['Esc', 'pause'], ['J twice', 'leave']],
+        ['E (hold)', 'cheer'], ['F (hold)', 'clap'], ['1', 'call \u201cEuge!\u201d'], ['2', 'whistle'], ['N', 'on to the next scene'], ['Esc', 'pause'], ['Backspace twice', 'leave']],
       dancer: [['Arrows or W, A, S, D', 'the four poses, when the sign reaches the ring'], ['Space', 'the turn'], ['Hold the key', 'a long sign: stand like a statue until it ends'], ['C', 'see the stage from the house, or the house from the stage'],
-        ['Esc', 'pause'], ['J twice', 'leave']],
+        ['Esc', 'pause'], ['Backspace twice', 'leave']],
     },
 
     /**

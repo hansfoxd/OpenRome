@@ -173,6 +173,9 @@
     return null;
   }
 
+  /** Whether a shrine of `source` stands within `reach` m of (x, z). */
+  const stands = (source, x, z, reach) => (shrines.get(source) || []).some((s) => Math.hypot(s.x - x, s.z - z) < reach);
+
   // ------------------------------------------------------------------ letters
   /**
    * The letters of a shrine as quads in its own frame (x along the face, y up), centred in `band` { x0, x1, y0, y1 }.
@@ -237,5 +240,5 @@
     mb.solid = solid;
   }
 
-  Rome.compita = { clear, add, at, textOf, choose, tris, letters, garland };
+  Rome.compita = { clear, add, at, stands, textOf, choose, tris, letters, garland };
 })(window.Rome);

@@ -1,6 +1,7 @@
 /**
  * Loading screen: a classic script loaded first, so the overlay in index.html can be driven while the
- * rest loads. `RomeLoading.set(fraction, text)` moves the bar, `done()` fades the screen out and
+ * rest loads. `RomeLoading.set(fraction, text)` lights the columns of the ring one by one (after a reload there is a bar
+ * instead, ui/stay.js), `done()` fades the screen out and
  * `fail(message)` shows an error on it. The overlay is plain HTML and CSS (game.css), no three.js.
  */
 (function (global) {
@@ -23,7 +24,13 @@
     drains: 'Cutting street drains',
     blocks: 'Laying out neighbourhood blocks',
     cartyards: 'Parking the carts outside the city',
+    camps: 'Pitching the camps',
+    tombs: 'Lining the roads with tombs',
+    streetlife: 'Setting out the life of the streets',
+    streetdirt: 'Dirtying the streets',
+    publicrooms: 'Opening the public rooms',
     farms: 'Marking farmland',
+    groundcover: 'Growing grass and weeds',
     statues: 'Placing statues',
     decor: 'Carving inscriptions and decor',
     vegetation: 'Planting gardens and trees',
@@ -61,6 +68,11 @@
       const fill = el('loading-fill');
       const text = el('loading-stage');
       if (fill) fill.style.width = (shown * 100).toFixed(1) + '%';
+      const columns = el('ring-columns');
+      if (columns) {
+        columns.classList.add('counting');
+        Array.from(columns.children).forEach((c, i, all) => c.classList.toggle('lit', shown >= (i + 1) / all.length));
+      }
       if (text) text.textContent = (STAGES[stage] || stage) + (shown < 1 ? '…' : '');
       log(stage, STAGES[stage] || stage);
     },

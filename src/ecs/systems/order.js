@@ -36,6 +36,8 @@
     Entrances: 729,
     Audio: 730,
     Paintings: 731,
+    Coins: 732,
+    Actions: 735,
     Crosshair: 750,
     Speech: 755,
     UserMarks: 757,

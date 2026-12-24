@@ -14,7 +14,7 @@
  *     q.sounds, q.noise                        // the sounds of its work by weight, and how often one is heard (0: never)
  *
  * Which character an area has is the field `character` of its record; blank or `auto` follows from its density and trade.
- * Where a trade stood and how sure that is: the research. All factors are estimates (grade D).
+ * All factors are estimates (grade D).
  */
 (function (Rome) {
   'use strict';

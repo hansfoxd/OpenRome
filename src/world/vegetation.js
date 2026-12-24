@@ -381,7 +381,9 @@
       const parts = model[it.p + suffix] || model[it.p];
       if (!parts) continue;
       const c = Math.cos(it.r) * it.s, s = Math.sin(it.r) * it.s;
+      const leafy = !suffix && mb.crown && mb.crown({ p: it.p, x: it.x, y: it.y, z: it.z, r: it.r, s: it.s, sy: it.sy }); // its leaves are drawn apart (render/leaves.js)
       for (const part of parts) {
+        if (leafy && part.key.startsWith('foliage')) continue;
         mb.solid = solid && part.key.startsWith('bark');
         const base = surf(part.key), pos = part.positions, ix = part.indices, ao = part.ao;
         const v = (a, k) => {

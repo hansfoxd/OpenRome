@@ -7,6 +7,7 @@
   const C = (Rome.tours = Rome.tours || {});
   const ui = Rome.ui, M = C.model;
   const REST = 2.6; // s without the mouse after which the bar goes
+  const CALM = 2; // s from the first picture in which the mouse does not bring the bar: a hand that still leaves the Start button would spoil a recording
   const LOOK = 0.0032; // radians a pixel
   const BACK = 1.6; // 1/s with which the view turns back
   const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -20,8 +21,8 @@
       this.tour = tour;
       this.out = back || (() => mode.menu());
       this.back = back;
-      this.idle = 0;
       const el = (this.el = ui.el('div', 'tour-player'));
+      this._clear();
       mode.root.append(el);
       this.glass = ui.el('div', 'tour-glass'); // takes the mouse, so that the city does not
       el.append(this.glass);
@@ -33,6 +34,7 @@
       this._bar();
       this._mouse();
       show.use(tour);
+      mode.speech(!!tour.speech);
       show.onEnd = () => this._end();
       show.onText = (i) => this._read(i);
       show.onSeek = () => { this._quiet(); this._reading = null; };
@@ -116,7 +118,7 @@
     _mouse() {
       this.el.addEventListener('pointermove', (e) => { // the browser also sends one when something appears under a mouse that lies still
         const at = e.screenX + ' ' + e.screenY;
-        if (at !== this._lay) this.idle = 0;
+        if (this._lay && at !== this._lay && this.calm <= 0) this.idle = 0;
         this._lay = at;
       });
       this.glass.addEventListener('pointerdown', (e) => { this.glass.setPointerCapture(e.pointerId); this.held = true; this.moved = 0; });
@@ -153,8 +155,16 @@
     _again(t) {
       this.card.remove();
       this.card = null;
+      this._clear();
       this.show.seek(t, true);
       this.show.play(true);
+    }
+
+    /** A tour begins with nothing over the picture: the bar waits until it is asked for. */
+    _clear() {
+      this.idle = REST;
+      this.calm = CALM;
+      this.el.classList.add('idle');
     }
 
     _end() {
@@ -174,7 +184,8 @@
       s.look[1] -= s.look[1] * k;
       s.drive(dt);
       this.idle += dt;
-      const awake = !s.playing || this.idle < REST || this.bar.matches(':hover'); // not while a new place is being built: the bar would come up at each cut
+      if (!s.wait) this.calm -= dt; // not while it is still dark
+      const awake = (this.awake = !s.playing || this.idle < REST || (this.awake && this.bar.matches(':hover'))); // not while a new place is being built: the bar would come up at each cut
       this.el.classList.toggle('idle', !awake);
       this.fill.style.width = (s.t / (s.length || 1)) * 100 + '%';
       const time = M.clock(s.t) + ' / ' + M.clock(s.length);
@@ -196,6 +207,7 @@
 
     close() {
       if (window.speechSynthesis) { window.speechSynthesis.cancel(); if (this._voices) window.speechSynthesis.removeEventListener('voiceschanged', this._voices); }
+      this.mode.speech(false);
       this.show.dispose();
       this.el.remove();
     }

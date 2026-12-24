@@ -97,7 +97,7 @@
       return this.world.create({ Renderable: C.Renderable({ object: mesh }) });
     }
 
-    /** The icon of a way in: the stand of a game (ecs/systems/entrances.js) or the pin of a painting (ecs/systems/paintings.js). */
+    /** The icon of a way in: the stand of a game (ecs/systems/entrances.js), or the stand and the pin of a painting (ecs/systems/paintings.js). */
     gamesIcon(sprite) {
       sprite.userData.sign = true; // of the game, not of the city: left out of pictures (render/context.js)
       return this.world.create({ Renderable: C.Renderable({ object: sprite }) });
@@ -180,6 +180,7 @@
         if (Rome.errands) Rome.errands.set(planChunk.key, mesh && mesh.userData.spots);
         if (Rome.doors) Rome.doors.store.set(planChunk.key, mesh && mesh.userData.doors);
         if (Rome.livedin) Rome.livedin.store.set(planChunk.key, mesh && mesh.userData.nooks);
+        if (Rome.leaves) Rome.leaves.store.set(planChunk.key, mesh && mesh.userData.crowns);
         return this.world.create(e);
       };
     }
@@ -229,6 +230,7 @@
       if (Rome.errands) Rome.errands.remove(chunk.key);
       if (Rome.doors) Rome.doors.store.remove(chunk.key);
       if (Rome.livedin) Rome.livedin.store.remove(chunk.key);
+      if (Rome.leaves) Rome.leaves.store.remove(chunk.key);
       for (const m of chunk.members) this.world.destroy(m);
       this.world.destroy(id);
     }

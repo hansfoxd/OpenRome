@@ -178,6 +178,8 @@
       // The fill line round the outline (record field `fillEdge`; blank is on).
       list.push({ label: 'Paved strip round it', options: [[1, 'On'], [0, 'Off']], value: r.fillEdge === 0 ? 0 : 1,
         set: (v) => this.change((rec) => { if (v) delete rec.fillEdge; else rec.fillEdge = 0; }) });
+      const n = this.plan.ties ? this.plan.ties.count(r.id) : 0;
+      if (n) list.push({ note: (n === 1 ? '1 prop is' : n + ' props are') + ' tied to it and will move with it.' });
       return list;
     }
 

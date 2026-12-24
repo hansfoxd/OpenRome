@@ -25,7 +25,7 @@ Parts:
                    wall, with the wall walk and its merlons carried over it. Complete on its own, since the
                    rampart beside it is not drawn.
 
-All sizes are estimates, as in the spec (no source read).
+All sizes are estimates (no source read).
 """
 import sys, os, math
 sys.path.append('/usr/lib64/python3.14/site-packages')   # numpy for glTF export

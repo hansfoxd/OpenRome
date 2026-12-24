@@ -44,6 +44,37 @@
     return b;
   }
 
+  /**
+   * The hour as a slider, the row of times and the row of the weather, which the photo mode has too (ui/photo.js): { hour, times, weather }, the
+   * elements, and sync(). `after()` is called when one of them was used. `step`: hours of the slider; `now`: the weather changes without a blend.
+   */
+  Rome.skyControls = function (sky, after, { step = 0.25, now = false } = {}) {
+    const set = (change) => () => { change(); after(); };
+    const slider = Rome.ui.slider(0, 24, step, () => '', (h) => { sky.setHour(Math.min(h, 23.99)); after(); });
+    slider.el.classList.add('sky-hour');
+    const times = el('div', 'sky-times');
+    const hours = TIMES.map(([name, h, path]) => {
+      const b = pictured(path, name, set(() => sky.setHour(h)));
+      times.append(b);
+      return [b, h];
+    });
+    const weather = el('div', 'sky-weather');
+    const kinds = Rome.weatherNames.map((name, i) => {
+      const [title, path] = WEATHER[name], b = pictured(path, title, set(() => sky.setWeather(name, now)));
+      b.append(el('kbd', null, String(i + 1)));
+      weather.append(b);
+      return [b, name];
+    });
+    return {
+      hour: slider.el, times, weather,
+      sync() {
+        slider.set(sky.hour);
+        for (const [b, h] of hours) b.classList.toggle('on', Math.abs(sky.hour - h) < NEAR);
+        for (const [b, name] of kinds) b.classList.toggle('on', sky.weather === name);
+      },
+    };
+  };
+
   class SkyPanel extends Rome.BarPanel {
     /** `setClock(c)` sets how fast the day passes and remembers it. */
     constructor(root, game, setClock, slot) {
@@ -60,22 +91,7 @@
       close.title = 'Close (T)';
       head.append(this.now, this.phase, close);
 
-      this.hour = ui.slider(0, 24, 0.25, () => '', (h) => { sky.setHour(Math.min(h, 23.99)); this.sync(); });
-      this.hour.el.classList.add('sky-hour');
-      const times = el('div', 'sky-times');
-      this.times = TIMES.map(([name, h, path]) => {
-        const b = pictured(path, name, () => { sky.setHour(h); this.sync(); });
-        times.append(b);
-        return [b, h];
-      });
-
-      const weather = el('div', 'sky-weather');
-      this.weather = Rome.weatherNames.map((name, i) => {
-        const [title, path] = WEATHER[name], b = pictured(path, title, () => { sky.setWeather(name); this.sync(); });
-        b.append(el('kbd', null, String(i + 1)));
-        weather.append(b);
-        return [b, name];
-      });
+      this.sky = Rome.skyControls(sky, () => this.sync());
 
       this.speed = ui.choice(SPEEDS.map(([c]) => [c, '']), (c) => { this.setClock(c); this.sync(); });
       SPEEDS.forEach(([, what, path], i) => {
@@ -91,7 +107,7 @@
       for (const [kind, name, path] of PROCESSIONS) past.append(pictured(path, name, () => { news.textContent = Rome.processions.call(kind) || 'Nobody is in the streets now.'; }));
       const foot = el('p', 'bar-foot');
       for (const [key, what] of [['\u2190 \u2192', 'an hour'], ['T', 'close']]) foot.append(el('kbd', null, key), ' ' + what + ' ');
-      this.root.append(head, this.hour.el, times, weather, speed, past, news, foot);
+      this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, speed, past, news, foot);
     }
 
     _key(e) {
@@ -109,10 +125,8 @@
       const sky = this.game.sky;
       this.now.textContent = sky.timeString();
       this.phase.textContent = sky.phaseName() + ' \u00b7 ' + sky.weatherTitle();
-      this.hour.set(sky.hour);
+      this.sky.sync();
       this.speed.set(sky.clock);
-      for (const [b, h] of this.times) b.classList.toggle('on', Math.abs(sky.hour - h) < NEAR);
-      for (const [b, name] of this.weather) b.classList.toggle('on', sky.weather === name);
     }
   }
 

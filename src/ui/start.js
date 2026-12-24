@@ -1,7 +1,8 @@
 /**
  * StartScreen: what is built is chosen here, before anything is: which part of the map, and whether the generated
- * neighbourhoods are in it. It stands in the loading screen (index.html #start) until Enter is pressed. The part is one of
- * the sizes round the Forum (AREAS) or squares of the person's own, picked on a map (ui/citymap.js, plan/mapgrid.js). The
+ * neighbourhoods are in it. It stands in the loading screen (index.html #start) until Enter is pressed: a button to enter,
+ * and a cogwheel that opens the options. The part is one of the sizes round the Forum (AREAS) or squares of the person's own, picked on
+ * the map in the ring (ui/ringmap.js, plan/mapgrid.js) or in the settings (ui/citymap.js). The
  * choice is kept with the settings (ui/quality.js: `mapLimit`, `mapSquares`, `monumentsOnly`), and the settings panel
  * changes the same.
  *
@@ -77,14 +78,17 @@
       + (load > 0.97 ? ' The longest load, and the most memory.' : ' About ' + pc(load) + ' of the loading time and ' + pc(memory) + ' of the memory of the whole city.');
   }
 
-  /** The controls and the line under them, for the start screen and the settings: { map, rows, note, set({ limit, squares, monumentsOnly }) }. */
-  function controls(onChange) {
+  /**
+   * The controls and the line under them, for the start screen and the settings: { map, rows, note, clear, set({ limit, squares, monumentsOnly }) }.
+   * `mapOf(pick)` makes the map: `pick(keys)` is to be called with the squares picked on it.
+   */
+  function controls(onChange, mapOf = Rome.cityMap.picker) {
     let now = null, own = Rome.mapGrid.valid(config(), Rome.quality.saved.mapSquares); // `own`: the squares last picked, to come back to
     const pick = (squares) => { own = squares; onChange({ limit: OWN, squares }); };
     const area = ui.choice(AREAS.map((a) => [a.limit, a.title]).concat([[OWN, 'My own']]), (limit) => {
       if (limit === OWN) { if (now.limit !== OWN) pick(own.length ? own : squaresOf(now)); } else onChange({ limit, squares: [] });
     });
-    const map = Rome.cityMap.picker(pick);
+    const map = mapOf(pick);
     const houses = ui.toggle((on) => onChange({ monumentsOnly: !on }));
     const note = ui.el('p', 'ui-note'), clear = ui.button('Clear the map', () => pick([]));
     area.el.classList.add('citymap-sizes');
@@ -96,7 +100,7 @@
       set(c) {
         now = c;
         area.set(c.limit === OWN ? OWN : areaOf(c.limit).limit);
-        map.set(squaresOf(c));
+        map.set(squaresOf(c), c);
         houses.set(!c.monumentsOnly);
         const text = describe(c);
         if (note.textContent !== text) note.textContent = text;
@@ -122,32 +126,63 @@
     return window.RomeStay.again || navigator.webdriver || WHAT.concat(['bench', 'flytest', 'go']).some((k) => asked(k) !== null);
   }
 
+  const COG = '<svg viewBox="-16 -16 32 32" aria-hidden="true"><path d="M9.6 -2.7L13.8 -2.4L13.8 2.4L9.6 2.7L8.7 4.9L11.4 8.1L8.1 11.4L4.9 8.7L2.7 9.6L2.4 13.8L-2.4 13.8L-2.7 9.6L-4.9 8.7L-8.1 11.4L-11.4 8.1L-8.7 4.9L-9.6 2.7L-13.8 2.4L-13.8 -2.4L-9.6 -2.7L-8.7 -4.9L-11.4 -8.1L-8.1 -11.4L-4.9 -8.7L-2.7 -9.6L-2.4 -13.8L2.4 -13.8L2.7 -9.6L4.9 -8.7L8.1 -11.4L11.4 -8.1L8.7 -4.9Z"/><circle r="4.4"/></svg>';
+
   /** Shows the screen and resolves with the choice, at once if there is nothing to ask. */
   function ask() {
-    const box = document.getElementById('start'), now = choice();
-    if (!box || (passed() && asked('start') === null)) return Promise.resolve(now);
+    const box = document.getElementById('start'), ring = document.getElementById('ring'), page = document.getElementById('loading'), now = choice();
+    const pass = passed() && asked('start') === null;
+    if (!box || (pass && page.classList.contains('staying'))) return Promise.resolve(now); // the view as it was is on the screen
+    let map = null, open = false;
+    const change = (patch) => { Object.assign(now, patch); show(); };
+    const c = controls(change, (pick) => (map = Rome.ringMap.picker(ring, AREAS, (limit) => change({ limit, squares: [] }), pick)));
+    const show = () => { c.set(now); enter.disabled = !some(now); };
+    let go = () => {};
+    const enter = ui.button('Enter Rome', () => go(), 'start-go'), cog = ui.button('', () => turn(!open), 'start-cog'), options = ui.el('div', 'start-options');
+    function turn(on) {
+      open = on;
+      options.hidden = !on;
+      cog.classList.toggle('on', on);
+      cog.setAttribute('aria-expanded', String(on));
+      map.open(on);
+    }
+    if (pass) { // only the map, for something to see while the city loads
+      c.set(now);
+      map.close();
+      return Promise.resolve(now);
+    }
     return new Promise((resolve) => {
-      const progress = document.getElementById('loading-progress'), page = box.parentElement;
-      const c = controls((patch) => { Object.assign(now, patch); show(); });
-      const go = () => {
+      const progress = document.getElementById('loading-progress');
+      go = () => {
         if (!some(now)) return;
         window.removeEventListener('keydown', key);
         keep(now);
+        turn(false);
+        map.close();
         box.hidden = true;
-        page.classList.remove('choosing');
         progress.hidden = false;
         resolve(now);
       };
-      const enter = ui.button('Enter Rome', go, 'start-go'), side = ui.el('div', 'start-side');
-      const show = () => { c.set(now); enter.disabled = !some(now); };
-      const key = (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); go(); } };
-      side.append(ui.el('p', 'start-lead', 'Which part of the city should be loaded?'), ...c.rows, c.note, c.clear, enter);
-      box.append(c.map, side);
+      const key = (e) => {
+        if (e.code === 'Escape' && open) { turn(false); return; }
+        if (e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+        const on = document.activeElement; // Enter on another button is for that button
+        if (on && on !== enter && on.tagName === 'BUTTON') return;
+        e.preventDefault();
+        go();
+      };
+      cog.innerHTML = COG;
+      cog.title = 'Options: what to load';
+      cog.setAttribute('aria-label', 'Options: what to load');
+      options.id = 'start-options';
+      cog.setAttribute('aria-controls', options.id);
+      options.append(ui.el('p', 'start-lead', 'Which part of the city should be loaded?'), ...c.rows, c.note, map.el, c.clear);
+      box.append(enter, cog, options);
       window.addEventListener('keydown', key);
-      page.classList.add('choosing');
       progress.hidden = true;
       box.hidden = false;
       show();
+      turn(false);
     });
   }
 

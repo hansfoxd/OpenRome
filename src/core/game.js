@@ -137,7 +137,9 @@
       w.addSystem(new S.CrosshairSystem(this.render, this.plan));
       this.markers = w.addSystem(new S.MarkerSystem(this.plan, this.terrain, this.render, this));
       this.entrances = w.addSystem(new S.EntranceSystem(this.plan, this.terrain, this.render, this.collision, this));
-      this.paintings = w.addSystem(new S.PaintingSystem(this.plan, this.render, this)); // where the painters of Rome stood
+      this.paintings = w.addSystem(new S.PaintingSystem(this.plan, this.render, this.travel.landing, this)); // where the painters of Rome stood
+      this.coins = w.addSystem(new S.CoinSystem(this.plan, this.terrain, this.collision, this.render, this)); // the lost coins, to be found on foot
+      this.actions = w.addSystem(new S.ActionSystem(this.render, this, [this.entrances, this.paintings, this.doors])); // what Enter or a click does here
       this.marks = new Rome.UserMarks(); // the person's own markers, kept in the browser
       this.pins = w.addSystem(new S.UserMarkSystem(this.marks, this.markers, this.render, this.input, this.edits));
       this.travelMark = new Rome.TravelMark(this.plan, this.travel.landing); // the one place set out for, kept in the browser
@@ -173,7 +175,7 @@
         }
         this.crowdSystem = w.addSystem(new S.CrowdSystem(this.plan, this.terrain, this.crowd, this.render, this.vehicles, this.animals, this.collision, this.edits));
         // The speech bubbles (world/speech.js). ?nospeech leaves them out.
-        if (!/[?&]nospeech/.test(window.location.search)) w.addSystem(new S.SpeechSystem(this));
+        if (!/[?&]nospeech/.test(window.location.search)) this.speech = w.addSystem(new S.SpeechSystem(this));
       }
       // The boats on the river (world/boats.js, render/boats.js). ?noboats leaves them out.
       if (!/[?&]noboats/.test(window.location.search)) {
@@ -206,7 +208,8 @@
     _frame(now) {
       // `maxFps` (settings): frames that come sooner than that are skipped, so a fast screen is not drawn more than needed.
       if (this.maxFps && now - this._last < 1000 / this.maxFps - 1.5) { requestAnimationFrame(this._frame); return; }
-      const dt = Math.min((now - this._last) / 1000, 0.1);
+      // The first frame can bear a time from before `start`: time never runs backwards.
+      const dt = Math.max(0, Math.min((now - this._last) / 1000, 0.1));
       this._last = now;
       Rome.clock.advance(dt);
       if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;

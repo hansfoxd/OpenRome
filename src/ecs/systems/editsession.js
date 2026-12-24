@@ -149,6 +149,7 @@
     /** New records that had to take another id when they were saved: `ids` is { old: new }; the records carry the new one already. */
     renamed(kind, ids) {
       this.plan.renamed(kind);
+      if (this.plan.ties && this.plan.ties.renamed(ids)) for (const m of this.modes) if (m.kinds.includes('props')) m.dirtyKinds.add('props'); // they name it
       for (const m of this.modes) for (const id of Object.keys(ids)) if (m.edited.delete(kind + ':' + id)) m.edited.add(kind + ':' + ids[id]);
       for (const e of this.done.concat(this.undone)) {
         if (e.kind !== kind || !ids[e.id]) continue;
@@ -574,6 +575,7 @@
       this._pending = false;
       const live = !force && !!this.drag, keys = Array.from(new Set(this.reindex(live)));
       this._stale = live;
+      if (this.props) this.props.follow(live);
       if (!live) this._quiet = 0;
       if (this.patient && !live) this.streaming.refresh(keys); else this.streaming.reload(keys); // over the next frames, or in this one
       this._lastDraw = performance.now();

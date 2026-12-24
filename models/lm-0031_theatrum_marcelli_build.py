@@ -14,7 +14,7 @@ from lm_common import Sink
 
 NAME = 'lm-0031_theatrum_marcelli'
 NB = 41                          # arches in the facade (Wikipedia it)
-RO = 64.8                        # facade apothem: cavea 129.8 m across (Wikipedia it; en says 111, see the spec)
+RO = 64.8                        # facade apothem: cavea 129.8 m across (Wikipedia it; en says 111)
 WALL = 3.4
 R_ORCH = 18.5                    # orchestra 37 m across
 TIERS = [(-0.2, 10.9, 1.6, 6.8), (10.8, 21.6, 1.5, 5.6)]    # Doric then Ionic arcade: z0, z1, half opening, spring above z0

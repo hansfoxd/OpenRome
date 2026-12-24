@@ -5,7 +5,7 @@
 #tours button:disabled { opacity: 0.4; cursor: default; }
 #tours .ui-button.main { color: #231d12; background: var(--accent); border-color: var(--accent); font-weight: 600; }
 #tours .ui-button:focus-visible, #tours input:focus-visible, #tours textarea:focus-visible, #tours select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.touring #explore, .touring #crosshair, .touring #target, .touring #coords, .touring #hint, .touring #pins, .touring #markers, .touring #speech, .touring #copied, .touring .games-gate, .touring #door-prompt, .touring #empty, .touring #legends, .touring #hud, .touring #pending { display: none !important; }
+.touring #explore, .touring #crosshair, .touring #target, .touring #coords, .touring #hint, .touring #pins, .touring #markers, .touring:not(.tour-speech) #speech, .touring #copied, .touring #action, .touring #empty, .touring #legends, .touring #hud, .touring #pending { display: none !important; }
 
 /* ---- menu ---- */
 .tours-menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(14, 11, 7, 0.45); }

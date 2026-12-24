@@ -1,7 +1,6 @@
 """Shared builder for the gladiator schools (lm-0040 Ludus Magnus, lm-0041 Ludus Matutinus).
 
-Not a build script: the two `*_build.py` files import it. and
-the design. Every shell is closed; overlapping shells never share a plane.
+Not a build script: the two `*_build.py` files import it. Every shell is closed; overlapping shells never share a plane.
 Origin: block centre at court-floor level (Z = 0). Front +Y (north on the plan at heading 0) has the gate.
 
 Layout, outside in: cell block (brick, two storeys, shops on the long outer sides) -> two-storey portico on

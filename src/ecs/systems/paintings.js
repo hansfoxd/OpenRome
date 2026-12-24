@@ -1,29 +1,30 @@
 /**
- * PaintingSystem: a floating pin where a painter of Rome stood, or put themself (data/city/paintings.js), and the test of
- * which one is meant: the one aimed at with the crosshair, the one stood at, or the one under a free cursor. The way
- * in is ui/paintings-gate.js, and what opens is src/paintings/. The pins come and go with the icons
- * of Y (markers.js) and like those are seen from afar and through the buildings. J at the painter's place works without them.
+ * PaintingSystem: the paintings of Rome in the city (data/city/paintings.js). Each has a stand with a framed picture on it, like the
+ * games (render/gamestand.js), where its painter stood or, if that is in the air, in the water or on a roof, at the nearest place where
+ * one can stand. At it one can see the painting (actions.js, ui/paintings-gate.js); what opens is src/paintings/. While the icons of Y
+ * are on (markers.js), a pin over each stand shows the way from afar and through the buildings, and opens it too when aimed at.
  */
 (function (Rome) {
   'use strict';
 
-  const RANGE = 1300; // m from the eye
-  const FADE = 0.75; // of the range, where it begins to fade
-  const LIFT = 0.5, BOB = 0.12; // m from the painter's eye up to the tip of the pin
-  const GAIN = 1.3; // as in entrances.js
-  const REACH = 5, ABOVE = 7, BELOW = 60; // m to the painter's place on the plan, and how far above and below it one may be: some painters stood on what is a roof
+  const RANGE = 150; // m from the eye; no stand beyond this
+  const REACH = 5, REACH_UP = 4; // m from the stand on the plan, and above its foot, as in entrances.js
+  const FLOOR = 1.5; // m over the ground that a floor under the painter may lie for the stand to be on it
+  const AWAY = 60, STEP = 3; // m round the painter in which another place is looked for, and between two tries
+  const LOOK = 2; // s between two looks at the ground there, as the houses round it come later
+  const PIN_RANGE = 1300, PIN_NEAR = 40; // m from the eye between which the pin is there
+  const FADE = 0.75; // of its range, where it begins to fade
+  const LIFT = 0.5, BOB = 0.12; // m from the top of the stand up to the tip of the pin
+  const GAIN = 1.3; // brightness of the pin before the film curve, as that of the stand
   const SLACK = 8; // px round the pin that still count as on it
 
   class PaintingSystem {
-    constructor(plan, render, game) {
+    constructor(plan, render, landing, game) {
       this.name = 'Paintings';
       this.order = Rome.SystemOrder.Paintings;
-      this.plan = plan;
-      this.render = render;
-      this.game = game;
+      Object.assign(this, { plan, render, landing, game });
       this.time = 0;
-      this.offered = null; // the painting that a click or J opens now
-      this.pins = null;
+      this.places = null; // { rec, foot, until, stand, pin, box }
       this._v = new THREE.Vector3();
     }
 
@@ -32,85 +33,94 @@
       return (Rome.data.get('paintings') || []).filter((r) => Array.isArray(r.pos) && this.plan.walkable(r.pos[0], r.pos[2], 0));
     }
 
-    /** One sprite for each, made when the first are drawn, and again after `reload`. */
-    _make() {
-      this.pins = this.records().map((rec) => {
-        const map = new THREE.CanvasTexture(Rome.icons.sprite('painting'));
-        map.colorSpace = THREE.SRGBColorSpace;
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
-        sprite.center.set(0.5, 0);
-        sprite.renderOrder = 10;
-        sprite.frustumCulled = false;
-        sprite.raycast = () => {};
-        Object.assign(sprite.userData, { overlay: true, noFarShadow: true });
-        const pin = { rec, sprite, box: null, id: this.game.factories.gamesIcon(sprite) };
-        return pin;
-      });
-    }
-
-    /** Hides every pin, while something else has the screen. */
+    /** Hides every stand and pin, while something else has the screen. */
     hide() {
-      this.offered = null;
-      for (const p of this.pins || []) { p.sprite.visible = false; p.box = null; }
+      for (const p of this.places || []) { if (p.stand) p.stand.group.visible = false; if (p.pin) p.pin.visible = false; p.box = null; }
     }
 
     /** Takes the places as they are now, after one was moved. */
     reload() {
-      for (const p of this.pins || []) p.rec = (Rome.data.get('paintings') || []).find((r) => r.id === p.rec.id) || p.rec;
+      for (const p of this.places || []) { p.rec = (Rome.data.get('paintings') || []).find((r) => r.id === p.rec.id) || p.rec; p.foot = null; }
     }
 
-    /** The painting whose pin is at (x, y) of the window. */
-    under(x, y) {
-      let best = null;
-      for (const p of this.pins || []) {
+    /** Where the stand of a painting is. */
+    _foot(rec) {
+      const [x, eye, z] = rec.pos, L = this.landing, ground = L.terrain.heightAt(x, z), floor = Math.max(ground, L.collision.groundAt(x, z, eye));
+      if (floor - ground < FLOOR && L.stand([x, z], floor) !== null) return { x, y: floor, z };
+      return L.nearest([x, z], AWAY, STEP) || { x, y: ground, z };
+    }
+
+    /** What can be seen from here: the paintings whose stand one is at, and the one whose pin is aimed at. */
+    actions() {
+      const out = [], t = this.game.world.get(this.game.player, 'Transform'), f = this.render.frame, x = f.x + f.w / 2, y = f.y + f.h / 2;
+      let aimed = null;
+      for (const p of this.places || []) {
+        if (p.foot && Math.hypot(t.x - p.foot.x, t.z - p.foot.z) < REACH && Math.abs(t.y - p.foot.y) < REACH_UP) out.push(this._action(p, 0, p.stand && p.stand.group.visible ? Rome.gameStand.sign(p.stand) : { at: [p.foot.x, p.foot.y + 1.7, p.foot.z] })); // its icon can be left out in the legend
         const b = p.box;
-        if (b && x > b.x0 - SLACK && x < b.x1 + SLACK && y > b.y0 - SLACK && y < b.y1 + SLACK && (!best || b.d < best.box.d)) best = p;
+        if (b && this.game.input.locked && x > b.x0 - SLACK && x < b.x1 + SLACK && y > b.y0 - SLACK && y < b.y1 + SLACK && (!aimed || b.d < aimed.box.d)) aimed = p;
       }
-      return best && best.rec;
+      if (aimed) out.push(this._action(aimed, 1, { at: aimed.pin.position.toArray(), tall: aimed.pin.scale.y }));
+      return out;
     }
 
-    /** The one the player stands at. */
-    _reached() {
-      const t = this.game.world.get(this.game.player, 'Transform');
-      let best = null, least = REACH;
-      for (const { rec } of this.pins) {
-        const d = Math.hypot(t.x - rec.pos[0], t.z - rec.pos[2]);
-        const up = t.y + 1.6 - rec.pos[1];
-        if (d < least && up < ABOVE && up > -BELOW) { best = rec; least = d; }
-      }
-      return best;
+    _action({ rec }, rank, sign) {
+      return Object.assign({ id: rec.id, rank, verb: 'See the painting', line: rec.title + ' \u00b7 ' + rec.artist + ', ' + rec.year, open: () => Rome.ui.openPainting(rec) }, sign);
     }
 
     update(dt) {
       this.time += dt;
       if (!Rome.ui.gamesOpen(this.game)) { this.hide(); return; }
-      if (!this.pins) this._make();
-      const icons = this.game.markers, on = icons.showing && icons.wants('painting');
-      for (const p of this.pins) this._draw(p, on);
-      const f = this.render.frame;
-      this.offered = (this.game.input.locked && this.under(f.x + f.w / 2, f.y + f.h / 2)) || this._reached();
+      if (!this.places) this.places = this.records().map((rec) => ({ rec, foot: null, until: 0, stand: null, pin: null, box: null }));
+      const eye = this.render.camera.position, wanted = this.game.markers.wants('painting'), pins = wanted && this.game.markers.showing;
+      for (const p of this.places) {
+        const d = Math.hypot(p.rec.pos[0] - eye.x, p.rec.pos[2] - eye.z), near = d < RANGE + AWAY;
+        if ((near && this.time > p.until) || (pins && !p.foot)) { p.foot = this._foot(p.rec); p.until = this.time + LOOK; } // far off its houses are not solid
+        this._stand(p, near && wanted);
+        this._pin(p, pins);
+      }
     }
 
-    _draw(pin, on) {
-      const { rec, sprite } = pin, cam = this.render.camera, v = this._v;
-      v.set(rec.pos[0], rec.pos[1] + LIFT + BOB * Math.sin(this.time * 2), rec.pos[2]);
+    _stand(p, near) {
+      const f = p.foot, on = near && !!f && this._v.set(f.x, f.y, f.z).distanceTo(this.render.camera.position) < RANGE;
+      if (on && !p.stand) this.game.factories.gamesIcon((p.stand = Rome.gameStand.make('painting')).group);
+      if (p.stand) p.stand.group.visible = on;
+      if (on) Rome.gameStand.place(p.stand, f, 1, this.render);
+    }
+
+    _pin(p, pins) {
+      const f = p.foot, cam = this.render.camera, v = this._v;
+      p.box = null;
+      if (p.pin) p.pin.visible = false;
+      if (!pins || !f) return;
+      v.set(f.x, f.y + Rome.gameStand.TALL * (p.stand && p.stand.group.visible ? p.stand.group.scale.y : 1) + LIFT + BOB * Math.sin(this.time * 2), f.z);
       const d = v.distanceTo(cam.position);
-      sprite.visible = on && d < RANGE && d > 0.8;
-      pin.box = null;
-      if (!sprite.visible) return;
+      if (d > PIN_RANGE || d < PIN_NEAR) return;
       const e = cam.matrixWorldInverse.elements, ahead = -(e[2] * v.x + e[6] * v.y + e[10] * v.z + e[14]); // depth, not distance: else a pin at the side of the view comes out larger
-      sprite.visible = ahead > 0.5;
-      if (!sprite.visible) return;
-      const px = Rome.icons.width(d), w = px * this.render.metresPerPixel(ahead);
-      sprite.position.copy(v);
-      sprite.scale.set(w, (w * Rome.icons.H) / Rome.icons.W, 1);
-      sprite.updateMatrix();
-      sprite.updateMatrixWorld(true);
-      const m = sprite.material, post = this.render.post;
+      if (ahead < 0.5) return;
+      if (!p.pin) p.pin = this._makePin();
+      const px = Rome.icons.width(d), w = px * this.render.metresPerPixel(ahead), m = p.pin.material, post = this.render.post;
+      p.pin.visible = true;
+      p.pin.position.copy(v);
+      p.pin.scale.set(w, (w * Rome.icons.H) / Rome.icons.W, 1);
+      p.pin.updateMatrix();
+      p.pin.updateMatrixWorld(true);
       m.color.setScalar(post ? (GAIN * 0.6) / post.finalMat.uniforms.uExposure.value : 1);
-      m.opacity = d > RANGE * FADE ? (RANGE - d) / (RANGE * (1 - FADE)) : 1;
+      m.opacity = d > PIN_RANGE * FADE ? (PIN_RANGE - d) / (PIN_RANGE * (1 - FADE)) : 1;
       const at = this.render.toScreen(v.x, v.y, v.z);
-      if (at) pin.box = { x0: at[0] - px / 2, x1: at[0] + px / 2, y0: at[1] - (px * Rome.icons.H) / Rome.icons.W, y1: at[1], d };
+      if (at) p.box = { x0: at[0] - px / 2, x1: at[0] + px / 2, y0: at[1] - (px * Rome.icons.H) / Rome.icons.W, y1: at[1], d };
+    }
+
+    _makePin() {
+      const map = new THREE.CanvasTexture(Rome.icons.sprite('painting'));
+      map.colorSpace = THREE.SRGBColorSpace;
+      const pin = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+      pin.center.set(0.5, 0);
+      pin.renderOrder = 10;
+      pin.frustumCulled = false;
+      pin.raycast = () => {};
+      Object.assign(pin.userData, { overlay: true, noFarShadow: true });
+      this.game.factories.gamesIcon(pin);
+      return pin;
     }
   }
 

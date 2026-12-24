@@ -4,7 +4,7 @@
 #paintings [hidden] { display: none !important; }
 #paintings .ui-button.main { color: #231d12; background: var(--accent); border-color: var(--accent); font-weight: 600; }
 #paintings button:focus-visible, #paintings a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.at-painting #explore, .at-painting #crosshair, .at-painting #target, .at-painting #coords, .at-painting #hint, .at-painting #pins, .at-painting #markers, .at-painting #speech, .at-painting #copied, .at-painting .games-gate, .at-painting #door-prompt, .at-painting #empty, .at-painting #legends, .at-painting #hud, .at-painting #pending { display: none !important; }
+.at-painting #explore, .at-painting #crosshair, .at-painting #target, .at-painting #coords, .at-painting #hint, .at-painting #pins, .at-painting #markers, .at-painting #speech, .at-painting #copied, .at-painting #action, .at-painting #empty, .at-painting #legends, .at-painting #hud, .at-painting #pending { display: none !important; }
 
 /* ---- the list ---- */
 .pt-gallery { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(14, 11, 7, 0.5); }

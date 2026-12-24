@@ -25,10 +25,24 @@
 
   const sig = (items) => { let s = 0; for (const it of items) { const a = it.v[0]; s = (s * 31 + Math.round(a[0] * 100) * 7 + Math.round(a[2] * 100)) >>> 0; } return s; };
 
+  /** The triangles of an inlet with its middle at `o`, `u` the way of the street and `v` across it. 8 of them. */
+  function inlet(o, u, v) {
+    const P = (s, c, dy) => [o[0] + u[0] * s + v[0] * c, o[1] + dy, o[2] + u[1] * s + v[1] * c], items = [];
+    const quad = (s0, s1, c0, c1, dy, k) => {
+      const A = P(s0, c0, dy), B = P(s1, c0, dy), C = P(s1, c1, dy), Dd = P(s0, c1, dy);
+      items.push({ v: [A, B, C], n: UP, k, solid: false }, { v: [A, C, Dd], n: UP, k, solid: false });
+    };
+    const hl = D.len / 2, hw = D.wid / 2, gap = D.len / (D.bars + 1);
+    quad(-hl, hl, -hw, hw, 0, 'drain_iron');
+    for (let j = 1; j <= D.bars; j++) quad(-hl + gap * j - D.bar / 2, -hl + gap * j + D.bar / 2, -hw, hw, D.barRaise - D.raise, 'drain_bar');
+    return items;
+  }
+
   function index(plan, ground) {
     const pieces = new Map();
     const standins = new Map();
     if (!plan.roads) return { pieces: [], cover: [], standins };
+    const at = []; // where they are, for the water of the fountains (world/streetlife.js)
     let n = 0;
     for (const e of plan.roads.edges) {
       const every = D.every[e.kind];
@@ -49,16 +63,8 @@
         for (const q of [a.half, -a.half]) h = Math.max(h, ground.heightAt(a.x + a.nx * q, a.z + a.nz * q));
         const y = h + LIFT + D.raise;
         const ux = a.tx, uz = a.tz, vx = a.nx, vz = a.nz;
-        const P = (s, c, dy) => [cx + ux * s + vx * c, y + dy, cz + uz * s + vz * c];
-        const items = [];
-        const quad = (s0, s1, c0, c1, dy, k) => {
-          const A = P(s0, c0, dy), B = P(s1, c0, dy), C = P(s1, c1, dy), Dd = P(s0, c1, dy);
-          items.push({ v: [A, B, C], n: UP, k, solid: false }, { v: [A, C, Dd], n: UP, k, solid: false });
-        };
-        const hl = D.len / 2, hw = D.wid / 2;
-        quad(-hl, hl, -hw, hw, 0, 'drain_iron');
-        const gap = D.len / (D.bars + 1);
-        for (let j = 1; j <= D.bars; j++) quad(-hl + gap * j - D.bar / 2, -hl + gap * j + D.bar / 2, -hw, hw, D.barRaise - D.raise, 'drain_bar');
+        const items = inlet([cx, y, cz], [ux, uz], [vx, vz]);
+        at.push({ e, i, side, x: cx, z: cz });
         const col = plan.chunkCol(cx), row = plan.chunkRow(cz);
         const id = 'drain-' + n++;
         const pid = 'drains@' + col + ',' + row;
@@ -69,7 +75,7 @@
         if (!standins.has('drains')) standins.set('drains', { id: 'drains', kind: 'drain', title: WORDS[0], category: WORDS[1], description: WORDS[2], grade: 'D', sourceIds: [] });
       }
     }
-    return { pieces: Array.from(pieces.values()), cover: [], standins, count: n };
+    return { pieces: Array.from(pieces.values()), cover: [], standins, count: n, at };
   }
 
   /** Draws a piece into `mb`: thin flat triangles, left out beyond the near level of detail. */
@@ -82,6 +88,6 @@
     mb.solid = solid;
   }
 
-  Rome.drains = { index, draw, WORDS, D };
+  Rome.drains = { index, draw, inlet, WORDS, D };
   if (Rome.derived) Rome.derived.register('drains', Rome.drains);
 })(window.Rome);

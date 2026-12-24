@@ -11,6 +11,8 @@
  *   3. grading: cool shadows and warm lights, a little contrast, a vignette,
  *      and a trace of noise so that the smooth sky does not band.
  *
+ * Before that, what the distance of each pixel tells is laid over it (render/depthlight.js): shade, thrown light and sunbeams.
+ *
  * All of it is a handful of full-screen passes, most of them on small
  * targets. three.js ships its post-processing as ES modules, which a page
  * opened from file:// cannot load, so this is written against the core only.
@@ -98,9 +100,12 @@
     constructor(renderer) {
       this.renderer = renderer;
       const P = Rome.palette;
+      /** Which of the costly effects are on (ui/quality.js). */
+      this.effects = { mirrors: false, shading: false, beams: false };
+      if (Rome.quality) for (const name in this.effects) this.effects[name] = Rome.quality.effect(name);
       this.settings = { exposure: 1.05, bloom: 0.3, knee: 1.1, contrast: 0.3, saturation: 1.2, vignette: 0.24 };
       const float = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-      this.sceneTarget = new THREE.WebGLRenderTarget(4, 4, Object.assign({}, float, { depthBuffer: true, samples: 4 }));
+      this.sceneTarget = new THREE.WebGLRenderTarget(4, 4, Object.assign({}, float, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) }));
       this.down = [];
       this.up = [];
       for (let i = 0; i < LEVELS; i++) {
@@ -134,6 +139,7 @@
       this.quadScene.add(this.quad);
       this.quadCamera = new THREE.Camera();
       this._size = new THREE.Vector2();
+      this.light = Rome.DepthLight ? new Rome.DepthLight(this) : null;
     }
 
     /** Sizes the targets to the drawing buffer. */
@@ -141,6 +147,7 @@
       const size = this.renderer.getDrawingBufferSize(this._size);
       let w = Math.max(2, size.x), h = Math.max(2, size.y);
       this.sceneTarget.setSize(w, h);
+      if (this.light) this.light.resize(w, h);
       for (let i = 0; i < LEVELS; i++) {
         w = Math.max(2, w >> 1);
         h = Math.max(2, h >> 1);
@@ -157,7 +164,12 @@
 
     render(scene, camera) {
       this.draw(scene, camera);
-      this.finish(this.sceneTarget);
+      this.finish(this.lit(this.sceneTarget, camera));
+    }
+
+    /** `source` with the effects that are on laid over it (render/depthlight.js); `still` for the averaged picture of max render. */
+    lit(source, camera, still) {
+      return this.light ? this.light.run(source, camera, still) : source;
     }
 
     /** Draws the scene at its true brightness into `sceneTarget`. */

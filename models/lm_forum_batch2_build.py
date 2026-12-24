@@ -12,6 +12,7 @@ sys.path.insert(0, HERE)
 import lm_common as C
 import lm_forum_common as F
 import lm_cella as CE
+import lm_inside as I
 from lm_common import Sink, column, wall
 
 ARCH = 8
@@ -131,6 +132,26 @@ def rostra_augusti(lod=0):
         s.gbox(x - 0.55, x + 0.55, 1.0, 2.1, 3.5, 4.5, 'marble')
         statue(s, x, 1.55, 4.5, h=2.2, mat='bronze')
     return s
+
+
+def listeners():
+    """The crowd before the Rostra while somebody speaks there (est): rows bent round the speaker, who stands at (0, 3.9), closer
+    together in front. A few stay on between the speech of the morning and that of the afternoon (data/city/characters.js)."""
+    hall = I.Hall()
+    for name, x, y in (('W', -21, 14), ('E', 21, 14), ('B', 0, 27)):
+        hall.node(name, x, y, 0.04, door=True)
+    hall.node('M', 0, 21.5, 0.04, 'B')
+    hall.node('MW', -13, 17, 0.04, 'M', 'W')
+    hall.node('ME', 13, 17, 0.04, 'M', 'E')
+    for row in range(8):
+        r, n = 6.6 + 1.25 * row + 0.05 * row * row, 7 + row
+        for i in range(n):
+            j = math.sin(12.9898 * (row * 31 + i)) * 43758.5453 % 1 - 0.5                 # nobody stands in a line
+            a = (-52 + 104 * (i + 0.5 * (row % 2)) / (n - 0.5)) + 5 * j
+            x, y = (r + 0.7 * j) * math.sin(math.radians(a)), 3.9 + (r + 0.7 * j) * math.cos(math.radians(a))
+            hall.spot('stand', 'M' if abs(x) < 5 else 'ME' if x > 0 else 'MW', x, y, 0.04, a + 180, 'listening')
+    return hall.people('forum', ['Listener', 'Someone in the crowd before the Rostra.'], [8.5, 17], [[8.5, 80], [11.5, 12], [14.5, 72]], women=0.2,
+                       stay=dict(stand=[120, 420]), radius=100)
 
 
 # ---------------------------------------------------------------- lm-0093 Regia
@@ -320,3 +341,5 @@ if __name__ == '__main__':
         if only and name not in only:
             continue
         C.run(name, {name + '_L0': fn(0), name + '_L1': fn(1)}, HERE, budget={name + '_L0': cap, name + '_L1': max(60, cap // 10)})
+        if name == 'lm-0092_rostra_augusti':
+            I.write_people(HERE, name, listeners())

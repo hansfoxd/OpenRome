@@ -34,40 +34,70 @@ a { color: inherit; }
 :fullscreen #hint em { display: inline; font-style: normal; }
 #overlaymap { position: fixed; inset: 0; z-index: 31; background: #1b1813; color: var(--ink); font: 14px/100vh Georgia, 'Times New Roman', serif; text-align: center; } /* the rest is src/map/map.css, loaded with the map */
 #overlaymap[hidden] { display: none; }
-#loading { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #2a241b 0%, #100d09 100%); color: #e6dcc6; transition: opacity 0.7s ease; }
+/* The start and loading screen: the name, the ring with the map (ui/ringmap.js), and what to press or how far it is. */
+#loading { --ring: min(93vh, 100vw - 800px); --accent: #c4402f; --line: rgba(236, 234, 228, 0.16); position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; background: #16181b; color: #eceae4; font: 14px/1.4 system-ui, sans-serif; transition: opacity 0.7s ease; }
 #loading.loading-out { opacity: 0; pointer-events: none; }
-/* After a reload: the view as it was, with the bar at its foot (ui/stay.js). */
-#loading.staying { align-items: flex-end; background-size: cover; background-position: center; }
-.staying .loading-box { margin-bottom: 48px; padding: 14px 18px; background: rgba(24, 20, 14, 0.82); border-radius: 10px; }
-.staying h1, .staying .loading-sub, .staying #loading-log { display: none; }
-.loading-box { width: min(420px, 80vw); text-align: center; font-family: Georgia, "Times New Roman", serif; }
-.loading-box h1 { margin: 0; font-size: 48px; font-weight: 400; letter-spacing: 0.2em; padding-left: 0.2em; white-space: nowrap; color: #e0a060; }
-.loading-sub { margin: 4px 0 28px; font-size: 14px; letter-spacing: 0.12em; font-style: italic; color: #a39880; }
-.loading-bar { height: 6px; background: rgba(255, 245, 225, 0.08); border: 1px solid #6b5230; border-radius: 3px; overflow: hidden; }
-.loading-bar i { display: block; width: 3%; height: 100%; background: linear-gradient(#e0a060, #b5702f); transition: width 0.25s ease; }
-#start { padding: 14px 18px 18px; text-align: left; font: 13px/1.35 system-ui, sans-serif; color: var(--ink); background: rgba(255, 245, 225, 0.04); border: 1px solid #6b5230; border-radius: 10px; }
-#start .ui-row { flex-wrap: wrap; padding: 6px 0; }
-#start .ui-note { min-height: 3em; margin: 8px 0 12px; font-size: 12px; }
-#start .start-go { display: block; width: 100%; padding: 10px; font-size: 15px; color: #231d12; background: var(--accent); border-color: var(--accent); font-weight: 600; }
-#start .start-go:hover { background: #e8b670; }
-.loading-box.choosing { width: min(900px, 94vw); max-height: 100vh; overflow: auto; }
-.choosing .loading-sub { margin-bottom: 16px; }
-#start { display: flex; gap: 20px; }
-#start .citymap { flex: 1 1 500px; min-width: 0; }
-#start .start-side { flex: 0 1 336px; display: flex; flex-direction: column; align-items: flex-start; }
-#start .start-side > .ui-row { width: 100%; flex-wrap: nowrap; }
-#start .start-lead { margin: 0 0 10px; font-size: 15px; }
-#start .start-go { margin-top: auto; }
+.loading-name { display: flex; align-items: center; gap: 16px; }
+.loading-name > img { width: 72px; }
+.loading-name > div { position: relative; }
+.loading-name h1 { margin: 0; line-height: 0; }
+.loading-name h1 img { width: 252px; }
+.loading-sub { position: absolute; left: 1px; top: 100%; margin: 18px 0 0; font-size: 16px; line-height: 1.2; white-space: nowrap; color: #a9a9a6; }
+#ring { position: relative; width: var(--ring); height: var(--ring); }
+#ring canvas { position: absolute; left: 10.96%; top: 10.96%; width: 78.08%; height: 78.08%; border-radius: 50%; touch-action: none; }
+#ring.choosing canvas { cursor: pointer; }
+#ring.choosing.own canvas { cursor: crosshair; }
+#ring svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#ring .line { fill: none; stroke: var(--accent); stroke-width: 14; }
+#ring-columns circle { fill: var(--accent); transition: opacity 0.4s ease; }
+#ring-columns.counting circle:not(.lit) { opacity: 0.22; }
+.ring-areas { display: none; }
+.choosing:not(.own) .ring-areas { display: block; }
+.ring-areas .ui-button { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: 5px 12px; font-size: 14px; line-height: 1.2; white-space: nowrap; color: #c9c7c1; background: #16181b; border: 0; border-radius: 13px; }
+.ring-areas .ui-button:hover { color: #fff; background: #33363b; }
+.ring-areas .ui-button.on { color: #fff; background: var(--accent); font-weight: 600; }
+.loading-side { position: relative; width: min(360px, calc(100% - 32px)); }
+.loading-bar { display: none; height: 6px; background: rgba(236, 234, 228, 0.14); border-radius: 3px; overflow: hidden; }
+.loading-bar i { display: block; width: 3%; height: 100%; background: var(--accent); transition: width 0.25s ease; }
+#start { position: relative; display: flex; gap: 12px; }
+#start .start-go { flex: 1; height: 64px; font-size: 20px; font-weight: 600; color: #16181b; background: #eceae4; border: 0; border-radius: 32px; }
+#start .start-go:hover { background: #fff; }
 #start .start-go:disabled { opacity: 0.4; cursor: default; }
-@media (max-width: 720px) { #start { flex-direction: column; } #start .citymap { flex: none; } #start .start-go { margin-top: 12px; } }
+#start .start-cog { flex: none; width: 64px; height: 64px; padding: 0; color: #fff; background: var(--accent); border: 0; border-radius: 32px; }
+#start .start-cog:hover { background: #d6523f; }
+#start .start-cog.on { box-shadow: 0 0 0 3px #16181b, 0 0 0 5px var(--accent); }
+.start-cog svg { display: block; width: 32px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+#loading :is(button, canvas):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.start-options { position: absolute; z-index: 1; top: calc(100% + 16px); left: 0; right: 0; box-sizing: border-box; max-height: calc(50vh - 60px); overflow: auto; padding: 14px; font-size: 14px; background: #202327; border: 1px solid var(--line); border-radius: 12px; }
+.start-options .start-lead { margin: 0 0 10px; font-size: 15px; }
+.start-options .ui-choice.citymap-sizes { align-self: auto; justify-content: space-between; gap: 0; }
+.start-options .ui-choice button { padding: 6px 5px; font-size: 12.5px; white-space: nowrap; color: #c9c7c1; }
+.start-options .ui-choice button.on { color: #fff; }
+.start-options .ui-row { padding: 6px 0; }
+.start-options :is(.ui-note, .ring-here, small) { font-size: 12px; line-height: 1.4; color: #b5b4b0; }
+.start-options .ui-note { margin: 6px 0 10px; }
+.start-options .ring-here { margin: 0 0 10px; min-height: 2.8em; }
+#start[hidden], .start-options[hidden], .ring-here[hidden], #loading-progress[hidden] { display: none; }
+@media (max-width: 1180px) {
+  #loading { --ring: max(240px, min(100vw - 32px, 100vh - 330px)); grid-template-columns: minmax(0, 1fr); align-content: safe center; gap: 24px; padding: 20px 0; overflow: auto; }
+  .loading-name { padding-bottom: 24px; }
+  .loading-sub { margin-top: 10px; }
+  #start { flex-wrap: wrap; }
+  .start-options { position: static; flex: 1 0 100%; max-height: none; }
+}
+/* After a reload: the view as it was, with the bar at its foot (ui/stay.js). */
+#loading.staying { display: flex; align-items: flex-end; justify-content: center; background-size: cover; background-position: center; }
+.staying :is(.loading-name, #ring, #loading-log) { display: none; }
+.staying .loading-bar { display: block; }
+.staying .loading-side { width: min(420px, 80vw); margin-bottom: 48px; padding: 14px 18px; text-align: center; background: rgba(22, 24, 27, 0.85); border-radius: 10px; }
+.staying #loading-stage { margin-top: 12px; font-size: 14px; }
 .citymap canvas { display: block; width: 100%; border-radius: 6px; cursor: crosshair; touch-action: none; }
 .citymap-here { margin: 6px 0 0; font-size: 12px; line-height: 1.35; height: 2.7em; overflow: hidden; color: var(--ink-dim); }
 .ui-choice.citymap-sizes { flex-wrap: wrap; align-self: flex-start; margin: 0 0 8px; }
 .ui-choice.citymap-sizes button { padding: 4px 7px; }
-#start[hidden], #loading-progress[hidden] { display: none; }
-#loading-stage { margin: 12px 0 0; min-height: 1.4em; font-size: 14px; color: #a39880; }
+#loading-stage { margin: 0; min-height: 1.4em; font-size: 18px; }
 #loading-stage.loading-error { color: #ff8a6a; }
-#signature { position: absolute; right: 22px; bottom: 16px; margin: 0; font: italic 13px/1 Georgia, "Times New Roman", serif; letter-spacing: 0.08em; color: #a39880; opacity: 0.65; pointer-events: none; }
+#signature { position: absolute; right: 48px; bottom: 32px; margin: 0; font-size: 14px; line-height: 1; color: #a9a9a6; pointer-events: none; }
 
 /* ---- exploring interface: a compass, the time, a gear ---- */
 :root { --under-clock: 52px; --glass: rgba(24, 22, 18, 0.62); --glass-line: rgba(250, 246, 236, 0.16); --ink: #f4efe2; --ink-dim: #bdb4a0; --accent: #d9a45b; }
@@ -162,8 +192,7 @@ a { color: inherit; }
 #keybar[hidden], .key-group[hidden], .key-slot[hidden] { display: none; }
 .key-group { display: flex; padding: 0 3px; }
 .key-group + .key-group { border-left: 1px solid var(--glass-line); }
-.key-slot { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; min-width: 46px; padding: 2px 3px 1px; font: 11px/14px system-ui, sans-serif; white-space: nowrap; color: var(--ink); text-shadow: inherit; background: none; border: 0; border-radius: 9px; pointer-events: auto; }
-button.key-slot { cursor: pointer; }
+.key-slot { cursor: pointer; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; min-width: 46px; padding: 2px 3px 1px; font: 11px/14px system-ui, sans-serif; white-space: nowrap; color: var(--ink); text-shadow: inherit; background: none; border: 0; border-radius: 9px; pointer-events: auto; }
 button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
 .key-top { display: flex; align-items: flex-start; }
 .key-slot i { margin-top: 5px; }
@@ -171,9 +200,10 @@ button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
 /* The key, a badge on the top right corner of the picture. One letter hangs out of the slot's middle, so that the picture stays over its name. */
 .key-slot kbd { position: relative; box-sizing: border-box; min-width: 15px; height: 14px; margin: 0 -10px 0 -5px; padding: 0 3px; font: 700 10px/14px system-ui, sans-serif; text-align: center; text-shadow: none; color: #231d12; background: var(--accent); border-radius: 4px; box-shadow: 0 0 0 1.5px rgba(24, 22, 18, 0.85); }
 .key-slot kbd.long { margin-right: 0; }
-.key-slot kbd svg { display: block; width: 9px; height: 12px; margin: 1px 0; fill: none; stroke: currentColor; stroke-width: 1; }
-.key-slot kbd .full { fill: currentColor; }
 .key-slot.on { color: #ffcf87; background: rgba(217, 164, 91, 0.2); }
+.key-slot.flips.on, button.key-slot.flips.on:hover { color: #231d12; text-shadow: none; background: var(--accent); }
+.key-slot.flips.on span { font-weight: 600; }
+.key-slot.flips.on kbd { color: var(--accent); background: #231d12; }
 .key-slot.faint i, .key-slot.faint span { opacity: 0.5; }
 .key-slot.faint kbd { opacity: 0.7; }
 @media (max-width: 1500px) { .key-slot { min-width: 40px; padding: 2px 1px 1px; font-size: 10px; } .key-group { padding: 0 1px; } }
@@ -205,14 +235,32 @@ button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
 .sky-hour input::-moz-range-thumb { box-sizing: border-box; width: 12px; height: 22px; background: var(--ink); border: 2px solid #231d12; border-radius: 6px; }
 .sky-times, .sky-weather { display: flex; gap: 4px; }
 .sky-weather { margin: 4px 0 6px; }
-#skypanel :is(.sky-times, .sky-weather) .ui-button { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; padding: 5px 1px 3px; font-size: 11px; }
-#skypanel svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-#skypanel .sky-weather kbd { position: absolute; right: 2px; top: 2px; }
+:is(#skypanel, #photopanel) :is(.sky-times, .sky-weather) .ui-button { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; padding: 5px 1px 3px; font-size: 11px; }
+:is(#skypanel, #photopanel) svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sky-weather kbd { position: absolute; right: 2px; top: 2px; }
 #skypanel .ui-choice svg { width: 18px; height: 18px; margin: 0 7px; }
 #skypanel .ui-choice path { fill: currentColor; }
-#skypanel .sky-weather .on kbd { color: var(--accent); background: #231d12; }
+.bar-panel .sky-weather .on kbd { color: var(--accent); background: #231d12; }
 .bar-panel .ui-label { flex-direction: row; align-items: center; gap: 7px; }
 .bar-foot { margin: 4px 0 0; font-size: 11px; color: var(--ink-dim); text-align: center; word-spacing: 1px; }
+/* The photo mode (ui/photo.js): its panel in the corner, and nothing else over the view but a line that says what was saved. */
+.photo :is(#explore, #crosshair, #target, #coords, #hint, #pins, #markers, #speech, #coin-found, #action, #empty, #hud) { display: none !important; }
+.photo #view { cursor: grab; }
+.photo #view:active { cursor: grabbing; }
+#photopanel { left: auto; right: 12px; bottom: 12px; transform: none; width: 286px; }
+#photopanel .ui-row { margin: 4px 0 0; }
+#photopanel .ui-note { margin: 2px 0 6px; }
+.photo-take { width: 100%; padding: 7px; font-weight: 600; }
+#photopanel .bar-foot { margin-top: 7px; line-height: 1.7; }
+#photopanel .bar-foot span { white-space: nowrap; margin: 0 3px; }
+#explorepanel { width: 286px; }
+.explore-way { display: flex; align-items: center; gap: 11px; width: 100%; margin: 5px 0 0; padding: 6px 9px; font: inherit; text-align: left; color: var(--ink); background: rgba(255, 255, 255, 0.06); border: 0; border-radius: 9px; cursor: pointer; }
+.explore-way.on { background: rgba(217, 164, 91, 0.28); }
+.explore-way svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.explore-way span { flex: 1; }
+.explore-way b, .explore-way small { display: block; }
+.explore-way small { font-size: 11px; color: var(--ink-dim); }
+#explorepanel .bar-foot { margin-top: 7px; }
 #soundpanel { z-index: 75; } /* over the screens of the games */
 #soundpanel .ui-row { margin: 4px -6px 0; padding: 2px 6px; border-radius: 6px; }
 #soundpanel .chosen { background: rgba(217, 164, 91, 0.16); }
@@ -288,10 +336,16 @@ button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
 #reloading p { margin: 0; }
 #reloading i { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-#loading-log { margin: 14px 0 0; padding: 8px 10px; height: 150px; overflow-y: auto; text-align: left; font: 11.5px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre; color: #b3a78c; background: rgba(255, 245, 225, 0.05); border: 1px solid rgba(224, 160, 96, 0.25); border-radius: 4px; }
-#loading-log div:last-child { color: #e0a060; }
+#loading-log { margin: 14px 0 0; height: 150px; overflow: hidden auto; font: 11px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre; color: #a9a9a6; }
+#loading-log div:last-child { color: #eceae4; }
 #coords { position: fixed; left: 8px; bottom: calc(4px + var(--foot-side, 0px)); z-index: 4; margin: 0; padding: 3px 8px; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre; color: var(--ink); background: rgba(24, 22, 18, 0.72); border-radius: 6px; pointer-events: none; }
 #coords[hidden] { display: none; }
+/* What people near by have said (ui/speechlog.js), over the coordinates; it is given its place and height there. */
+#speechlog { position: fixed; left: 8px; box-sizing: border-box; width: 300px; max-width: 40vw; padding: 5px 11px 7px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--glass-line) transparent; pointer-events: auto; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 10px; backdrop-filter: blur(6px); }
+#speechlog[hidden] { display: none; }
+#speechlog p { margin: 5px 0 0; font: 13px/1.35 Georgia, 'Times New Roman', serif; }
+#speechlog b { margin-right: 6px; font: 600 11px/1.3 system-ui, sans-serif; color: #ffcf87; }
+#speechlog i { display: block; font-size: 11.5px; color: var(--ink-dim); }
 
 /* ---- the edit bar and the card of what is picked (ui/editpanel.js) ---- */
 #editbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 18; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 8px 12px; color: var(--ink); background: rgba(26, 23, 18, 0.9); border: 1px solid var(--glass-line); border-radius: 12px; backdrop-filter: blur(10px); font: 13px/1.4 system-ui, sans-serif; }

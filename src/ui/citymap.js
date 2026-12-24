@@ -1,6 +1,6 @@
 /**
- * CityMap: the small map on which the squares of the city to load are picked (ui/start.js puts it on the start screen and in
- * the settings; plan/mapgrid.js has the grid). It draws from the plan data alone, so it is there before anything is built.
+ * CityMap: the small map on which the squares of the city to load are picked in the settings (ui/settings.js; plan/mapgrid.js has
+ * the grid). The start screen has a map of its own (ui/ringmap.js), which uses the clicking and dragging of this one. It draws from the plan data alone, so it is there before anything is built.
  * A click on a square takes it in or leaves it out, and dragging does the same to every square on the way.
  */
 (function (Rome) {
@@ -92,6 +92,60 @@
     return c;
   }
 
+  /** Says which monuments stand in a square [column, row] of grid `g`. */
+  function sights(g) {
+    const names = new Map(); // key -> the monuments there
+    for (const r of Rome.data.get('landmarks') || []) {
+      if (!r.name || r.unlisted || !Rome.schema.isPoint(r.position)) continue;
+      const key = Math.floor((r.position[0] - g.minX) / g.size) + ',' + Math.floor((r.position[1] - g.minZ) / g.size);
+      if (!names.has(key)) names.set(key, []);
+      names.get(key).push(r.name);
+    }
+    return (q) => {
+      const list = names.get(q.join());
+      return list ? list.slice(0, 4).join(', ') + (list.length > 4 ? ' and ' + (list.length - 4) + ' more' : '') : 'No monuments here';
+    };
+  }
+
+  /**
+   * Clicking and dragging over the squares on `canvas`. `squareAt(event)` gives the one under the mouse, [column, row] or null, and `has()`
+   * the set of those that are taken; `onPick(keys)` gets them after each change, and `onOver(square)` the one the mouse has come to.
+   */
+  function strokes(canvas, squareAt, has, onPick, onOver) {
+    let over = null, taking = null, last = null;
+    /** Takes in or leaves out the squares from the last one to `to`, so that a quick drag skips none. */
+    function paint(to) {
+      const from = last || to, n = Math.max(1, Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
+      const next = new Set(has());
+      for (let s = 0; s <= n; s++) {
+        const key = Math.round(from[0] + ((to[0] - from[0]) * s) / n) + ',' + Math.round(from[1] + ((to[1] - from[1]) * s) / n);
+        if (taking) next.add(key); else next.delete(key);
+      }
+      last = to;
+      onPick(Rome.mapGrid.valid(Rome.data.get('config'), Array.from(next)));
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      const q = e.button === 0 && squareAt(e);
+      if (!q) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      taking = !has().has(q.join());
+      last = null;
+      paint(q);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const q = squareAt(e);
+      if (String(q) === String(over)) return;
+      over = q;
+      onOver(q);
+      if (q && taking !== null) paint(q);
+    });
+    const stop = () => { taking = last = null; };
+    canvas.addEventListener('pointerup', stop);
+    canvas.addEventListener('pointercancel', stop);
+    canvas.addEventListener('pointerleave', () => { over = null; onOver(null); });
+  }
+
   /** The map as a control: { el, set(keys) }. `onPick(keys)` gets the new squares after each change. */
   function picker(onPick) {
     const ui = Rome.ui, config = Rome.data.get('config'), g = Rome.mapGrid.grid(config), b = config.bounds;
@@ -105,15 +159,9 @@
     here.textContent = HELP;
     box.append(canvas, here);
     const ctx = canvas.getContext('2d');
-    let has = new Set(), over = null, taking = null, last = null, stale = true;
+    let has = new Set(), over = null, stale = true;
 
-    const names = new Map(); // key -> the monuments there
-    for (const r of Rome.data.get('landmarks') || []) {
-      if (!r.name || r.unlisted || !Rome.schema.isPoint(r.position)) continue;
-      const key = Math.floor((r.position[0] - g.minX) / g.size) + ',' + Math.floor((r.position[1] - g.minZ) / g.size);
-      if (!names.has(key)) names.set(key, []);
-      names.get(key).push(r.name);
-    }
+    const said = sights(g);
 
     function draw() {
       if (!ground) ground = drawGround(config);
@@ -136,38 +184,7 @@
       const i = Math.floor(((e.clientX - r.left) / r.width) * W / cell), j = Math.floor(((e.clientY - r.top) / r.height) * H / cell);
       return i >= 0 && j >= 0 && i < g.cols && j < g.rows ? [i, j] : null;
     };
-    /** Takes in or leaves out the squares from the last one to `to`, so that a quick drag skips none. */
-    function paint(to) {
-      const from = last || to, n = Math.max(1, Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
-      const next = new Set(has);
-      for (let s = 0; s <= n; s++) {
-        const key = Math.round(from[0] + ((to[0] - from[0]) * s) / n) + ',' + Math.round(from[1] + ((to[1] - from[1]) * s) / n);
-        if (taking) next.add(key); else next.delete(key);
-      }
-      last = to;
-      onPick(Rome.mapGrid.valid(config, Array.from(next)));
-    }
-    canvas.addEventListener('pointerdown', (e) => {
-      const q = e.button === 0 && squareAt(e);
-      if (!q) return;
-      e.preventDefault();
-      canvas.setPointerCapture(e.pointerId);
-      taking = !has.has(q.join());
-      last = null;
-      paint(q);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      const q = squareAt(e);
-      if (String(q) === String(over)) return;
-      over = q;
-      const list = q && names.get(q.join());
-      here.textContent = !q ? HELP : list ? list.slice(0, 4).join(', ') + (list.length > 4 ? ' and ' + (list.length - 4) + ' more' : '') : 'No monuments here';
-      if (q && taking !== null) paint(q); else draw();
-    });
-    const stop = () => { taking = last = null; };
-    canvas.addEventListener('pointerup', stop);
-    canvas.addEventListener('pointercancel', stop);
-    canvas.addEventListener('pointerleave', () => { over = null; here.textContent = HELP; draw(); });
+    strokes(canvas, squareAt, () => has, onPick, (q) => { over = q; here.textContent = q ? said(q) : HELP; draw(); });
 
     return {
       el: box,
@@ -181,5 +198,5 @@
     };
   }
 
-  Rome.cityMap = { picker, veil };
+  Rome.cityMap = { picker, veil, sights, strokes };
 })(window.Rome);

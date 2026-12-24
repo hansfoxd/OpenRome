@@ -43,6 +43,7 @@
       this.dark = el('tour-dark');
       this.names = el('tour-names');
       this.words = el('tour-words');
+      this.words.id = 'tour-words'; // the bubbles of the people keep off it (`panels` of ecs/systems/speech.js)
       this.words.hidden = true;
       this.head = document.createElement('h2');
       this.body = document.createElement('p');

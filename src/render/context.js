@@ -123,6 +123,8 @@
       this.openness = new Rome.Openness(this.renderer, [SHADOW_LAYER, GROUND_LAYER]);
       /** The far chunks laid together by tile (render/fartiles.js). */
       this.farTiles = Rome.FarTiles ? new Rome.FarTiles(this) : null;
+      /** The crowns of the trees near the camera (render/leaves.js). */
+      this.leaves = Rome.LeafField ? new Rome.LeafField(this) : null;
 
       this.sky = A.buildSky(viewDistance);
       this.scene.add(this.sky);
@@ -139,7 +141,7 @@
       this.groundMaterial = new THREE.MeshLambertMaterial({ color: P.ground });
       // The ruts of the rural roads lie in the ground's own triangles (world/tracks.js) and are blended over them.
       this.trackMaterial = new THREE.MeshLambertMaterial({ color: P.ground, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-      this.waterMaterial = new THREE.MeshLambertMaterial({ color: P.water, flatShading: true });
+      this.waterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); // its colour is that of the river or the pond (world/water.js)
       this.channelMaterial = new THREE.MeshLambertMaterial({ color: P.water, flatShading: true });
       const tex = Rome.textures;
       const far = this.farShadow, open = this.openness, sky = this.skyMaps;
@@ -147,6 +149,7 @@
       tex.install(this.propMaterial, this.renderer, { far, open, sky, occlusion: true, windows: true, sway: true });
       tex.install(this.groundMaterial, this.renderer, { far, open, sky, steep: true });
       tex.install(this.trackMaterial, this.renderer, { far, open, sky, steep: true, track: true });
+      if (this.post && this.post.light) this.post.light.render = this;
       tex.install(this.waterMaterial, this.renderer, { far, scroll: [0.004, 0.0025], water: true });
       tex.install(this.channelMaterial, this.renderer, { far, scroll: [0.15, 0], occlusion: true }); // water in aqueduct channels, fast
 
@@ -396,7 +399,13 @@
       return new Promise((res, rej) => this.renderer.domElement.toBlob((b) => (b ? res(b) : rej(new Error('the browser could not make the picture'))), 'image/png'));
     }
 
+    /** Draws the next frame; without the signs while `clean` is set (the photo mode, ui/photo.js). */
     render() {
+      if (this.clean) this.unsigned(() => this._render());
+      else this._render();
+    }
+
+    _render() {
       if (this._framed) { // here, so that the emptied canvas is never seen
         const f = this._frame, style = this.renderer.domElement.style;
         this._framed = false;
@@ -422,6 +431,7 @@
       Rome.textures.time.value = Rome.clock.t;
       if (Rome.particleSettings && Rome.particleSettings.windNow) Rome.textures.wind.value.fromArray(Rome.particleSettings.windNow);
       if (this.farTiles) this.farTiles.update();
+      if (this.leaves) this.leaves.update(cam);
       if (this.still.draw()) return;
       // Never both in one frame: the openness draws the whole neighbourhood once, the far shadow a part of the city.
       if (!Number.isFinite(this._farCentre.x) || !this.openness.update(this.scene, cam)) this._updateFarShadow();

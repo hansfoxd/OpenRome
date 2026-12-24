@@ -179,7 +179,7 @@
     _revert() {
       const was = this.store.get(this.tour.id);
       if (!was) return;
-      this.change((t) => { Object.assign(t, copy(was)); });
+      this.change((t) => { delete t.speech; Object.assign(t, copy(was)); });
       this.sel.clear();
       this._unkept = false;
       clearTimeout(this._keeping);

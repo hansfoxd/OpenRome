@@ -10,9 +10,17 @@
 </head>
 <body>
   <div id="loading">
-    <div class="loading-box">
-      <h1>OpenRome</h1>
-      <p class="loading-sub">Urbs Aeterna · summer AD 210</p>
+    <div class="loading-name">
+      <img src="src/ui/logo.svg" alt="">
+      <div>
+        <h1><img src="src/ui/name.svg" alt="OpenRome"></h1>
+        <p class="loading-sub">Urbs Aeterna, summer AD 210</p>
+      </div>
+    </div>
+    <div id="ring">
+      <svg viewBox="-502 -502 1004 1004" aria-hidden="true"><circle class="line" r="399"/><circle class="line" r="495"/><g id="ring-columns"><circle cx="138" cy="-425" r="16"/><circle cx="362" cy="-263" r="16"/><circle cx="447" cy="0" r="16"/><circle cx="362" cy="263" r="16"/><circle cx="138" cy="425" r="16"/><circle cx="-138" cy="425" r="16"/><circle cx="-362" cy="263" r="16"/><circle cx="-447" cy="0" r="16"/><circle cx="-362" cy="-263" r="16"/><circle cx="-138" cy="-425" r="16"/></g></svg>
+    </div>
+    <div class="loading-side">
       <div id="start" hidden></div>
       <div id="loading-progress">
         <div class="loading-bar"><i id="loading-fill"></i></div>
@@ -36,10 +44,14 @@
     <button id="gear" type="button" title="Settings (O)" aria-label="Settings"><span class="gear-icon">&#9881;</span> Settings <kbd>O</kbd></button>
     <div id="side"><div id="fps" hidden></div></div>
     <div id="legends"><div id="icon-legend" hidden></div><div id="grade-legend" hidden></div></div>
+    <div id="speechlog" hidden></div>
     <div id="keybar" hidden></div>
   </div>
   <div id="skypanel" class="bar-panel" hidden></div>
   <div id="soundpanel" class="bar-panel" hidden></div>
+  <div id="explorepanel" class="bar-panel" hidden></div>
+  <div id="coinpanel" class="bar-panel" hidden></div>
+  <div id="photopanel" class="bar-panel" hidden></div>
   <div id="coords" hidden></div>
   <aside id="settings" class="ui-panel" hidden></aside>
   <aside id="builder" class="ui-panel" hidden></aside>
@@ -53,7 +65,7 @@
   <div id="travelling" hidden></div>
   <div id="editcard" hidden></div>
   <div id="editbar" hidden></div>
-  <div id="hint">Click to look around<span> · O settings · M map · L travel · Tab builder</span><em> · Esc leaves full screen</em></div>
+  <div id="hint">Click to look around, W A S D to move<span> · O settings · M map · L travel · Tab builder</span><em> · Esc leaves full screen</em></div>
 
   <script src="src/report.js"></script>
   <script src="src/loading.js"></script>
@@ -78,6 +90,7 @@
   <script src="data/city/statues.js"></script>
   <script src="data/city/decor.js"></script>
   <script src="data/city/paintings.js"></script>
+  <script src="data/city/coins.js"></script>
   <script src="data/city/plantings.js"></script>
   <script src="data/city/characters.js"></script>
   <script src="data/city/speech.js"></script>
@@ -168,6 +181,7 @@
   <script src="data/models/lm-0216_mithraeum_castrorum.js"></script>
   <script src="data/models/lm-0217_insula_vici_caprarii.js"></script>
   <script src="data/models/lm-0218_domus_domitiae_lucillae.js"></script>
+  <script src="data/models/lm-0219_area_capitolina.js"></script>
   <script src="data/models/lm-0208_terebinthus_neronis.js"></script>
   <script src="data/models/lm-0209_trigarium.js"></script>
   <script src="data/models/lm-0201_aedes_telluris.js"></script>
@@ -334,6 +348,7 @@
   <script src="src/plan/regions.js"></script>
   <script src="src/plan/quarters.js"></script>
   <script src="src/plan/whereabouts.js"></script>
+  <script src="src/plan/parcels.js"></script>
   <script src="src/plan/blocks.js"></script>
   <script src="src/plan/plots.js"></script>
   <script src="src/plan/districts.js"></script>
@@ -341,6 +356,7 @@
   <script src="src/plan/groundshape.js"></script>
   <script src="src/plan/guides.js"></script>
   <script src="src/plan/mapgrid.js"></script>
+  <script src="src/plan/ties.js"></script>
   <script src="src/plan/cityplan.js"></script>
   <script src="src/plan/places.js"></script>
   <script src="src/core/ecs.js"></script>
@@ -369,6 +385,8 @@
   <script src="src/render/emblems.js"></script>
   <script src="src/render/icons.js"></script>
   <script src="src/render/gamestand.js"></script>
+  <script src="src/render/depthlight.js"></script>
+  <script src="src/render/coins.js"></script>
   <script src="src/render/post.js"></script>
   <script src="src/audio/samples.js"></script>
   <script src="src/audio/audio.js"></script>
@@ -386,6 +404,7 @@
   <script src="src/world/modelplants.js"></script>
   <script src="src/world/doors.js"></script>
   <script src="src/world/foundations.js"></script>
+  <script src="src/world/footways.js"></script>
   <script src="src/world/roads.js"></script>
   <script src="src/world/tracks.js"></script>
   <script src="src/world/occupancy.js"></script>
@@ -433,6 +452,7 @@
   <script src="src/world/troops.js"></script>
   <script src="src/world/processions.js"></script>
   <script src="src/world/play.js"></script>
+  <script src="src/world/streetscenes.js"></script>
   <script src="src/world/garrison.js"></script>
   <script src="src/world/carts.js"></script>
   <script src="src/world/farmwork.js"></script>
@@ -467,6 +487,7 @@
   <script src="src/render/props.js"></script>
   <script src="src/render/doors.js"></script>
   <script src="src/render/livedin.js"></script>
+  <script src="src/render/leaves.js"></script>
   <script src="src/render/previews.js"></script>
   <script src="src/render/writing.js"></script>
   <script src="src/render/wallart.js"></script>
@@ -492,6 +513,8 @@
   <script src="src/ecs/systems/crowd.js"></script>
   <script src="src/ecs/systems/boats.js"></script>
   <script src="src/ecs/systems/paintings.js"></script>
+  <script src="src/ecs/systems/coins.js"></script>
+  <script src="src/ecs/systems/actions.js"></script>
   <script src="src/ecs/systems/markers.js"></script>
   <script src="src/ecs/systems/entrances.js"></script>
   <script src="src/ecs/systems/travel.js"></script>
@@ -510,16 +533,23 @@
   <script src="src/ecs/systems/props.js"></script>
   <script src="src/ecs/systems/propedit.js"></script>
   <script src="src/ecs/systems/recordedit.js"></script>
+  <script src="src/ui/screen.js"></script>
   <script src="src/ui/widgets.js"></script>
   <script src="src/ui/quality.js"></script>
+  <script src="src/ui/progress.js"></script>
   <script src="src/ui/citymap.js"></script>
+  <script src="src/ui/ringmap.js"></script>
   <script src="src/ui/start.js"></script>
   <script src="src/ui/explore.js"></script>
   <script src="src/ui/keybar.js"></script>
   <script src="src/ui/barpanel.js"></script>
   <script src="src/ui/skypanel.js"></script>
   <script src="src/ui/soundpanel.js"></script>
+  <script src="src/ui/explorepanel.js"></script>
+  <script src="src/ui/coins.js"></script>
   <script src="src/ui/shot.js"></script>
+  <script src="src/ui/photo.js"></script>
+  <script src="src/ui/speechlog.js"></script>
   <script src="src/ui/iconlegend.js"></script>
   <script src="src/ui/gradelegend.js"></script>
   <script src="src/ui/settings.js"></script>
@@ -536,8 +566,8 @@
   <script src="src/editor/mapstyle.js"></script>
   <script src="src/overlaymap.js"></script>
   <script src="src/core/game.js"></script>
+  <script src="src/ui/actions.js"></script>
   <script src="src/ui/gamesgate.js"></script>
-  <script src="src/ui/doorprompt.js"></script>
   <script src="src/ui/circus-gate.js"></script>
   <script src="src/ui/arena-gate.js"></script>
   <script src="src/ui/theatre-gate.js"></script>

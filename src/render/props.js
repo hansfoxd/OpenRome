@@ -53,6 +53,7 @@
       render.onView = (cam) => this._see(cam);
       this._dirty = true;
       this._ray = new THREE.Raycaster();
+      if (plan.ties) plan.ties.ground = terrain; // also while the ground is shaped by hand
       this.refresh();
     }
 
@@ -76,6 +77,7 @@
 
     /** Files all records again, after some were added, removed or changed. */
     refresh() {
+      if (this.plan.ties) this.plan.ties.settle();
       const old = this.entries;
       this.entries = new Map();
       const was = this.cells;
@@ -146,6 +148,13 @@
       m4.makeBasis(X.multiplyScalar(k), Y.multiplyScalar(k), Z.multiplyScalar(k)).setPosition(x, y, z);
       m4.toArray(e.m);
       e.x = x; e.y = y; e.z = z;
+    }
+
+    /** Something else was moved, turned or raised: the props that are tied to it go with it. `live`: while it is dragged. */
+    follow(live) {
+      const moved = this.plan.ties ? this.plan.ties.settle() : [];
+      if (!moved.length) return;
+      if (live) for (const rec of moved) this.moved(rec); else this.refresh();
     }
 
     /** `rec` was changed in place, and nothing else: only its own copy is moved. For dragging. */
@@ -224,7 +233,7 @@
       this._relit = false;
       const list = [], add = (e) => {
         const { fire, light } = e.kind.about;
-        if (!fire || Math.hypot(e.x - cam.x, e.y - cam.y, e.z - cam.z) > settings.lamps) return;
+        if (!fire || Math.hypot(e.x - cam.x, e.y - cam.y, e.z - cam.z) > Math.min(e.rec.within || 1e9, settings.lamps)) return;
         const k = e.rec.scale || 1, [x, y, z] = this._flame(e), n = Math.hypot(e.m[8], e.m[10]) || 1;
         // on a wall: the way it looks, and how far the flame is from it
         const wall = e.kind.about.mount === 'wall' ? [-e.m[8] / n, -e.m[10] / n, -fire[2] * k] : null;
@@ -284,7 +293,7 @@
         const shown = Math.hypot(d, h) < far;
         for (const e of c.list) {
           e.slot = -1;
-          const r = shown ? e.kind.reach * this.reach * Math.max(1, e.rec.scale || 1) : 0;
+          const r = shown ? Math.min(e.rec.within || 1e9, e.kind.reach * this.reach * Math.max(1, e.rec.scale || 1)) : 0;
           const dx = e.x - cam.x, dy = e.y - cam.y, dz = e.z - cam.z;
           if (dx * dx + dy * dy + dz * dz < r * r) e.kind.near.push(e);
         }

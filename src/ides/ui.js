@@ -2,7 +2,7 @@
 (function (Rome) {
   'use strict';
   const C = (Rome.ides = Rome.ides || {});
-  const HIDDEN = ['explore', 'crosshair', 'target', 'coords', 'hint', 'pins', 'markers', 'speech', 'copied', 'door-prompt', 'empty', 'legends', 'hud', 'pending'];
+  const HIDDEN = ['explore', 'crosshair', 'target', 'coords', 'hint', 'pins', 'markers', 'speech', 'copied', 'action', 'empty', 'legends', 'hud', 'pending'];
   const PICTURE = 'data/paintings/camuccini-death-of-caesar.jpg';
   const WORDS_FOR = 14; // s that the text stays before it folds to its title
 

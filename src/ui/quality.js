@@ -8,19 +8,28 @@
  * `max` is not one of them: the switch for screenshots (ecs/systems/maxrender.js) puts it in force on top of the preset, and
  * its `reach` is how far the sun's sharp shadows go, `sight` how far one sees and `clear` how thick the air is against the weather's own.
  * It is never kept.
+ *   effects the costly effects of the picture, each of which can also be switched by itself (`EFFECTS`, the settings)
  * `High` is how the game looked before the presets existed. The choice is kept in localStorage.
  */
 (function (Rome) {
   'use strict';
 
   const presets = {
-    low:    { title: 'Low',    pixels: 1,   shadows: 0,    lamps: 6, lod: { near: 140, mid: 420 },  crowd: { pop: 0.25, reach: 0.7 } },
-    medium: { title: 'Medium', pixels: 1,   shadows: 2048, lamps: 10, lod: { near: 210, mid: 580 },  crowd: { pop: 0.55, reach: 0.85 } },
-    high:   { title: 'High',   pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 280, mid: 750 },  crowd: { pop: 1,    reach: 1 } },
-    ultra:  { title: 'Ultra',  pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 380, mid: 1000 }, crowd: { pop: 1,    reach: 1.25 } },
+    low:    { title: 'Low',    pixels: 1,   shadows: 0,    lamps: 6, lod: { near: 140, mid: 420 },  crowd: { pop: 0.25, reach: 0.7 }, effects: false },
+    medium: { title: 'Medium', pixels: 1,   shadows: 2048, lamps: 10, lod: { near: 210, mid: 580 },  crowd: { pop: 0.55, reach: 0.85 }, effects: false },
+    high:   { title: 'High',   pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 280, mid: 750 },  crowd: { pop: 1,    reach: 1 }, effects: true },
+    ultra:  { title: 'Ultra',  pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 380, mid: 1000 }, crowd: { pop: 1,    reach: 1.25 }, effects: true },
   };
   const order = ['low', 'medium', 'high', 'ultra'];
   const KEY = 'rome.settings';
+  /** The effects a person can switch by themselves; without a choice of theirs the preset says (`effects`). */
+  const EFFECTS = {
+    leaves: { title: 'Leaves on trees', note: 'near trees have real leaves, and dappled shade' },
+    mirrors: { title: 'Reflections', note: 'the city mirrored in the river, basins and wet paving' },
+    shading: { title: 'Soft shading', note: 'shade where things meet, and light thrown back by walls' },
+    beams: { title: 'Sunbeams', note: 'light and shade in the dust and smoke of the air' },
+  };
+  const asked = new URLSearchParams(window.location.search).get('effects'); // ?effects=leaves,beams: only these, for this visit (?effects= for none)
 
   function load() {
     try { return JSON.parse(window.localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
@@ -30,12 +39,36 @@
     presets,
     order,
     current: 'high',
+    EFFECTS,
 
     /** What was kept from the last visit: { quality, fps }. */
     saved: load(),
     save(patch) {
       Object.assign(quality.saved, patch);
       try { window.localStorage.setItem(KEY, JSON.stringify(quality.saved)); } catch (e) { /* private mode: not kept */ }
+    },
+
+    /** Whether effect `name` is on. */
+    effect(name) {
+      if (asked !== null) return asked.split(',').includes(name);
+      const own = quality.saved.effects && quality.saved.effects[name];
+      return own === undefined ? presets[quality.current].effects : own;
+    },
+
+    /** Switches effect `name` by the person's wish, whatever the preset, and keeps that. */
+    setEffect(game, name, on) {
+      quality.save({ effects: Object.assign({}, quality.saved.effects, { [name]: on }) });
+      quality.useEffects(game);
+    },
+
+    /** Puts the effects in force. */
+    useEffects(game) {
+      const L = Rome.leaves, leaves = quality.effect('leaves');
+      if (game.render.post) for (const name of ['mirrors', 'shading', 'beams']) game.render.post.effects[name] = quality.effect(name);
+      if (!L || L.on === leaves) return;
+      L.on = leaves;
+      const s = game.streaming; // the chunks near by are drawn again, with their crowns or without
+      if (s) s.refresh(Array.from(s.levels.keys()).filter((key) => s.levels.get(key) === 'near'));
     },
 
     /** The values of max render: a clear day on which one sees to the edge of the map, people and props further out, further shadows. */
@@ -51,6 +84,7 @@
       if (game.maxRender) game.maxRender.set(false);
       quality.current = name;
       quality.use(game, p);
+      quality.useEffects(game);
       quality.save({ quality: name });
     },
 
@@ -71,5 +105,6 @@
     },
   };
 
+  if (presets[quality.saved.quality]) quality.current = quality.saved.quality;
   Rome.quality = quality;
 })(window.Rome);

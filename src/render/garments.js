@@ -222,6 +222,8 @@
     /** For children at play (world/play.js): three nuts and one on top, before one who sits on the ground; the other half of a hoop, and the stick that drives it. */
     nuts: row([...[[0.05, 0.8], [-0.05, 0.8], [0, 0.88]].map(([x, z]) => block('load', 0.82, 0.89, [0.06, 0.06], [0.07, 0.07], { x, z })), block('load', 0.89, 0.96, [0.07, 0.07], [0.05, 0.05], { z: 0.83 })], { left: 0.5, right: 0.95 }),
     hoop: row([HOOP.corner(-1, 1), HOOP.corner(1, -1), HOOP.corner(1, 1), block('wood', 0.86, 0.9, [0.025, 0.42], [0.025, 0.42], { x: -0.2, z: 0.42 })], { right: 0.75 }),
+    /** A plank of a ship on the shoulder, the wreck painted on it: sea, hull and sail (world/streetscenes.js). */
+    'wreck board': row([block('wood', 0.98, 1.86, [0.42, 0.035], [0.36, 0.035], { x: -0.3, z: 0.2, dz: -0.1 }), block('green', 1.12, 1.34, [0.33, 0.012], [0.33, 0.012], { x: -0.3, z: 0.215, dz: -0.028 }), block('shoe', 1.32, 1.42, [0.1, 0.012], [0.24, 0.012], { x: -0.3, z: 0.192, dz: -0.012 }), block('white', 1.44, 1.7, [0.2, 0.012], [0.06, 0.012], { x: -0.28, z: 0.178, dz: -0.03 })], { right: 1.0 }),
     // drawn into the flat figures only, whose picture is 2 m high (render/crowd.js)
     'short standard': row([block('wood', 0.3, 1.98, [0.05, 0.05], [0.05, 0.05], { x: -0.3, z: 0.24 }), block('red', 1.3, 1.92, [0.5, 0.03], [0.5, 0.03], { x: -0.3, z: 0.27 }), block('bronze', 1.92, 1.97, [0.58, 0.05], [0.58, 0.05], { x: -0.3, z: 0.25 })], { right: 0.55 }),
   };

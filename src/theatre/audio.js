@@ -98,7 +98,7 @@
       if (this.now() == null) return; const t = this.ctx.currentTime, loud = Math.max(0, level - 0.3);
       this.murmur.g.gain.setTargetAtTime(0.12 + level * 0.4, t, 0.4); this.roar.g.gain.setTargetAtTime(Math.pow(loud / 0.7, 1.3), t, 0.25);
       this.clapT -= dt * (level > 0.14 ? 8 + level * 70 : 0); let n = 0;
-      while (this.clapT < 0 && n++ < 6) { this.clapT += 1; this._shot(this.hands, t + Math.random() * 0.05, 0.05 + Math.random() * 0.1 * level, 0.7 + Math.random() * 0.8); }
+      while (this.clapT < 0 && n++ < 6) { this.clapT += 1; this._shot(this.hands, t + Math.random() * 0.05, 0.03 + Math.random() * 0.05 * level, 0.5 + Math.random() * 0.6); }
       if (this.clapT < 0) this.clapT = 0;
     }
   }

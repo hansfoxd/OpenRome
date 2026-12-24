@@ -39,7 +39,7 @@
       const phase = (Rome.crowdgen.hash(rec.id) % 6283) / 1000, dress = DRESS[rec.dress] || DRESS.tunic, size = rec.size || 1;
       this.look = [at(WOOL, rec.tunic, 1), at(WOOL, rec.cloak, -1), at(SKIN, rec.skin, 1) + 3 * at(HAIR, rec.hair, 0), size];
       this.dress = Rome.wardrobe.ofRecord(rec) || undefined;
-      this.misc = [phase, rec.carries === 'load' ? 1 : 0, this.dress ? 0 : dress[0], dress[1]];
+      this.misc = [phase, rec.carries === 'load' ? 1 : 0, this.dress ? 0 : dress[0], rec.sits ? 8 : dress[1]]; // 8: seated (render/crowd.js)
       this.lantern = rec.carries === 'lantern'; // no `rank`: their own hours say when they are out
       const lines = Rome.speech.parse(rec.lines), words = Rome.schema.describe('characters', rec);
       const said = { key: '', urgent: false, lines };
@@ -77,7 +77,7 @@
 
     /** The paving where it is loaded (near the player), else the ground under it. */
     _ground(x, z) {
-      const h = this.terrain.heightAt(x, z), floor = Rome.game && Rome.game.collision ? Rome.game.collision.groundAt(x, z, h + 1.1) : -Infinity; // a street on a slope lies up to a metre over the ground under its middle
+      const h = this.terrain.heightAt(x, z) + (this.rec.above || 0), floor = Rome.game && Rome.game.collision ? Rome.game.collision.groundAt(x, z, h + (this.rec.sits ? 0.3 : 1.1)) : -Infinity; // a street on a slope lies up to a metre over the ground under its middle
       return floor > h - 0.3 ? floor + 0.01 : h + 0.03;
     }
 
@@ -92,12 +92,12 @@
       let fx = Math.sin(h), fz = -Math.cos(h);
       const cam = Rome.game && Rome.game.render && Rome.game.render.camera.position;
       const to = this.towards; // whom they talk to (world/bathtalk.js)
-      if (to) {
+      if (to && !this.rec.sits) {
         const dx = to[0] - x, dz = to[2] - z, d = Math.hypot(dx, dz) || 1;
         fx = dx / d; fz = dz / d;
       } else if (cam) {
         const dx = cam.x - x, dz = cam.z - z, d = Math.hypot(dx, dz);
-        if (d > 0.3 && d < settings.notice) { fx = dx / d; fz = dz / d; }
+        if (d > 0.3 && d < settings.notice && !this.rec.sits) { fx = dx / d; fz = dz / d; }
       }
       const y = this._ground(x, z);
       if (this.misc[2] < 0.5) this.misc[2] = Rome.bathers.shade([x, y, z, t, x, y, z, 0]); // under a roof

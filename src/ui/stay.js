@@ -13,7 +13,7 @@
 
   const PLACE = 'rome.place', ONCE = 'rome.start.skip';
   const WIDE = 1600; // px: the most the picture is wide
-  const MOVED = ['tours', 'paintings', 'ides']; // modes that move the player about; `was` in them is how the walk was left
+  const MOVED = ['tours', 'paintings', 'ides', 'photo']; // modes that move the player about; `was` in them is how the walk was left
 
   let kept = null; // the place this page was loaded with
   let again = false; // the page was loaded again: there is nothing to ask
@@ -61,7 +61,7 @@
     const light = was && was.hour !== undefined ? was : (shows && shows.wasSky) || { hour: sky.hour, day: sky.day, clock: sky.clock, hold: sky._hold };
     return {
       x: at.x, y: at.y, z: at.z, yaw: at.yaw, pitch: at.pitch, flying, slowWalk: !!p.slowWalk, slowFlight: !!(was && was.slow !== undefined ? was.slow : p.slowFlight),
-      hour: light.hour, day: light.day, clock: light.clock, hold: !!light.hold, weather: (was && was.weather) || sky.weather, paused: Rome.clock.paused,
+      hour: light.hour, day: light.day, clock: light.clock, hold: !!light.hold, weather: (was && was.weather) || sky.weather, paused: was && was.paused !== undefined ? was.paused : Rome.clock.paused,
       icons: game.markers.enabled, grades: game.overlay.active, tab: edits.active ? edits.active.name : '', stood: edits.active ? edits.stood : null,
       picture: Rome.gamesDoors.some((d) => d.active()) || mode ? '' : picture(), // a game or a painting is not what one comes back to
     };
@@ -79,7 +79,7 @@
 
     /** Puts the player where they were. False if there is no such place, or it is not in the part of the city that is loaded. */
     place(g) {
-      if (!kept || !g.plan.walkable(kept.x, kept.z)) return false;
+      if (!kept || ![kept.x, kept.y, kept.z, kept.yaw, kept.pitch].every(Number.isFinite) || !g.plan.walkable(kept.x, kept.z)) return false;
       const t = g.world.get(g.player, 'Transform'), p = g.world.get(g.player, 'PlayerControlled'), body = g.world.get(g.player, 'Body');
       const { x, z, yaw, pitch, flying } = kept;
       // The ground may have been raised since; under a building it is cut away, and the floor there may well be lower.

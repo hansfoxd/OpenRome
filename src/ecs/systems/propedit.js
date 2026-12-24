@@ -27,6 +27,7 @@
   const NEAR = 1.2; // m from a prop that still picks it
   const OVER = 2.3; // m over the floor that a hanging lamp is hung at
   const LEAST_CHAIN = 0.1; // m
+  const OFFERED = 12; // objects that a prop can be tied to, in the list
 
   const wrap = (deg) => ((deg % 360) + 360) % 360;
 
@@ -47,6 +48,7 @@
       this.scale = 1;
       this.burns = ''; // when the next lamp burns: 'dark', or day and night
       this.over = OVER; // m over the floor of the next one that hangs
+      this.tie = false; // the next one is tied to the building it is set down in
       this._hit = null; // what is under the pointer (`surfaceAlong` of render/props.js)
       this._spin = null; // the turn in the history that further turns are added to, and when it was last
       this._spinAt = 0;
@@ -179,6 +181,7 @@
       this.heading = rec.headingDeg || 0;
       this.scale = rec.scale || 1;
       this.burns = rec.burns || '';
+      this.tie = !!rec.on;
       if (k.mount === 'ceiling') this.over = this._overFloor(rec);
       this.session.tell();
     }
@@ -190,10 +193,31 @@
       this._pending = false;
       this._stale = !force && !!this.drag;
       this._key = '';
-      if (this._stale) { this.field.moved(this.record); return; }
+      if (this._stale) { this.field.moved(this.record); this.field.follow(true); return; }
       this.field.refresh();
       this.session.tell();
     }
+
+    /** After any change of a prop it is written down how the object it is tied to stands. */
+    changed(kind, id) {
+      const rec = id ? this.plan.get('props', id) : this.record;
+      if (rec) this.plan.ties.stamp(rec);
+      super.changed(kind, id);
+    }
+
+    /** What `rec` can be tied to, the nearest first, as choices; worked out when it is asked for somewhere else. */
+    _objects(rec) {
+      const key = rec.id + rec.position + rec.on;
+      if (this._near && this._near.key === key) return this._near.list;
+      const list = this.plan.ties.near(rec.position[0], rec.position[1], rec).slice(0, OFFERED).map((o) => [o.id, this.nameOfAny(o) + (o.d ? ', ' + Math.max(1, Math.round(o.d)) + ' m away' : '')]);
+      const now = rec.on && !list.some((o) => o[0] === rec.on) ? this.plan.ties.find(rec.on) : null;
+      if (now) list.unshift([rec.on, this.nameOfAny(now)]);
+      else if (rec.on && !list.some((o) => o[0] === rec.on)) list.unshift([rec.on, rec.on + ', which is gone']);
+      this._near = { key, list };
+      return list;
+    }
+
+    nameOfAny({ kind, rec }) { return kind === 'props' ? this.nameOf(kind, rec) : super.nameOf(kind, rec); }
 
     // ---------------------------------------------------------------- setting down
 
@@ -261,6 +285,8 @@
       this._dress();
       this.message = '';
       this.session.note(this, 'props', rec.id, null);
+      const house = this.tie && this.plan.ties.house(p[0], p[1]);
+      if (house) rec.on = house.id;
       this.plan.addRecord('props', rec);
       this.changed('props', rec.id);
       this.redraw(true);
@@ -535,8 +561,11 @@
         { label: 'Heading', keys: ', .', number: r ? r.headingDeg || 0 : this.heading, unit: '°', set: (v) => this._heading(v) });
       list.push(
         { label: 'Size', keys: '- =', step: 0.1, value: r ? r.scale || 1 : this.scale, text: Math.round((r ? r.scale || 1 : this.scale) * 100) + ' %', set: (v) => this._scale(v) });
+      if (!r) list.push({ label: 'Tie each next one', options: [[0, 'To nothing'], [1, 'To the building it is in']], value: this.tie ? 1 : 0, set: (v) => { this.tie = !!v; this.session.tell(); } });
       if (!r && !k.mount) list.push({ label: 'Turn each next one', options: [[0, 'The same'], [10, 'A little'], [180, 'Any way']], value: this.vary, set: (v) => { this.vary = v; this._extra = this._chance(); this.session.tell(); } });
       if (r) {
+        list.push({ label: 'Tied to', options: [['', 'Nothing']].concat(this._objects(r)), menu: true, value: r.on || '', set: (v) => this.change((rec) => { if (v) rec.on = v; else delete rec.on; }) });
+        if (r.on) list.push({ note: 'It moves, turns and rises with it.' });
         if (k.mount !== 'ceiling') list.push({ label: 'Height above the ground', number: r.lift || 0, unit: 'm', set: (v) => this.change((rec) => { if (v) rec.lift = this.round(v); else delete rec.lift; }) });
         list.push(
           { label: 'Another like it', button: 'Take a copy', set: () => this.startDraft() });

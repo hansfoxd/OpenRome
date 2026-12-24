@@ -4,7 +4,8 @@
  * reads them instead of working them out. From the repository root:
  *
  *     node tools/plots.js                    after a change to a quarter, a street or a monument: what still fits stays as it is
- *     node tools/plots.js --anew nb-0001 …   lays these quarters out from nothing (`--anew all`: every one)
+ *     node tools/plots.js --anew nb-0001 …   lays these quarters out from nothing (`--anew all`: every one);
+ *                                            within FORUM_CLEAR of the Forum Romanum what stands there stays
  *     node tools/plots.js --fill nb-0001 …   keeps every lane and lot there and builds on the ground that is bare (`--fill all`);
  *                                            not in a quarter of great houses, nor within FORUM_CLEAR of the Forum Romanum
  *
@@ -26,6 +27,7 @@ for (const m of page.matchAll(/<script src="(src\/[^"]+)"/g)) if (wanted.test(m[
 const Rome = ctx.Rome;
 
 const FORUM_CLEAR = 60; // m
+const LANE_LEAST = 290; // cm
 const named = (flag) => { // the ids after a flag, up to the next one
   const at = process.argv.indexOf(flag), rest = at < 0 ? [] : process.argv.slice(at + 1), end = rest.findIndex((a) => a.startsWith('--'));
   return end < 0 ? rest : rest.slice(0, end);
@@ -33,10 +35,19 @@ const named = (flag) => { // the ids after a flag, up to the next one
 const anew = named('--anew'), fill = named('--fill');
 const was = Rome.data.get('plots') || {};
 const base = {};
-for (const id of Object.keys(was)) if (!anew.includes(id) && !anew.includes('all')) base[id] = was[id];
+const { nearForum } = require('./coverage.js');
+for (const id of Object.keys(was)) {
+  if (!anew.includes(id) && !anew.includes('all')) { base[id] = was[id]; continue; }
+  const zone = Rome.data.get('neighbourhoods').find((z) => z.id === id), old = zone && Rome.plots.unpack(zone, was[id]);
+  const stay = old ? was[id].lots.filter((q, k) => old.lots[k].ring.some((p) => nearForum(Rome, p[0], p[1], FORUM_CLEAR))) : [];
+  if (!stay.length) continue;
+  // its lanes stay too, those out of the Forum's reach as wide as a new one is at the least, and the rest is built on again
+  const lanes = was[id].lanes.map((l, k) => (l[3] >= LANE_LEAST || old.lanes[k].points.some((p) => nearForum(Rome, p[0], p[1], FORUM_CLEAR)) ? l : Object.assign([...l], { 3: LANE_LEAST + Math.round(l[3] / 10) })));
+  base[id] = Object.assign({}, was[id], { lots: stay, lanes });
+  fill.push(id);
+}
 Rome.data.define('plots', base);
 if (fill.length) {
-  const { nearForum } = require('./coverage.js');
   const green = new Set(Rome.data.get('neighbourhoods').filter((z) => (Rome.blocks.VARIANTS[z.density] || {}).green).map((z) => z.id)); // what is bare there is garden
   Rome.blocks.fill = (id) => ((fill.includes(id) || fill.includes('all')) && !green.has(id) ? (x, z) => !nearForum(Rome, x, z, FORUM_CLEAR) : null); // read by world/blocks.js
 }

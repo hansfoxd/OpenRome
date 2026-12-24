@@ -99,6 +99,12 @@
       return system;
     }
 
+    /** Takes a system out again; one that is not there is no matter (a mode that failed while it opened). */
+    removeSystem(system) {
+      const i = this.systems.indexOf(system);
+      if (i >= 0) this.systems.splice(i, 1);
+    }
+
     update(dt) {
       for (const s of this.systems) {
         if (s.enabled !== false) s.update(dt, this);

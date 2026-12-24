@@ -2,11 +2,11 @@
 /**
  * Headless checks of the guided tours (src/tours/model.js, data/city/tours.js), no browser. From the repository root:
  *
- *     node tools/tours_check.js
+ *     node tools/tours_check.js              the tours of the city
+ *     node tools/tours_check.js x.json       only the tour in this file (tools/tour.js)
  *
  * Flies every tour of the city in steps of a twentieth of a second and checks that the view never leaps, turns or races, that every text stays
- * long enough to be read, that texts do not overlap, and that monuments, props and sounds exist. Limits are in
- * the design. Walls are checked by the editor, which knows them. Exit status 1 if a check fails.
+ * long enough to be read, that texts do not overlap, and that monuments, props and sounds exist. Walls are checked by the editor, which knows them. Exit status 1 if a check fails.
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
@@ -39,7 +39,7 @@ const marks = new Map(Rome.data.get('landmarks').map((r) => [r.id, r])), sounds 
   if (f.cutBetween(11.9, 12) !== f.keys[3]) bad('a cut is not found');
 }
 
-for (const raw of Rome.data.get('tours')) {
+for (const raw of process.argv[2] ? [JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))] : Rome.data.get('tours')) {
   const t = M.clean(raw), name = t.name, f = new Rome.tours.Flight(M.onTrack(t, 'camera'), (i) => { // about where the game puts it; the height of the ground is not known here
     const r = i.on && marks.get(i.on);
     return i.at || (r ? [r.position[0], i.pos[1], r.position[1]] : null);

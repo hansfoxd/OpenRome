@@ -80,9 +80,9 @@
     },
 
     controls: {
-      tali: [['Hold Space or the mouse button', 'shake the cup'], ['Let go', 'throw'], ['Esc', 'pause'], ['J', 'leave the table']],
-      tesserae: [['Hold Space or the mouse button', 'shake the cup'], ['Let go', 'throw'], ['D', 'double before your throw'], ['M or Y', 'match a double, or yield'], ['Esc', 'pause'], ['J', 'leave the table']],
-      lines: [['Hold Space or the mouse button', 'shake the cup, let go to throw'], ['Click a piece, then a lit letter', 'move it'], ['Left and Right, then Enter', 'the same by keyboard'], ['U', 'take the whole turn back, while dice are left'], ['Esc', 'pause'], ['J', 'leave the table']],
+      tali: [['Hold Space or the mouse button', 'shake the cup'], ['Let go', 'throw'], ['Esc', 'pause'], ['Backspace', 'leave the table']],
+      tesserae: [['Hold Space or the mouse button', 'shake the cup'], ['Let go', 'throw'], ['D', 'double before your throw'], ['M or Y', 'match a double, or yield'], ['Esc', 'pause'], ['Backspace', 'leave the table']],
+      lines: [['Hold Space or the mouse button', 'shake the cup, let go to throw'], ['Click a piece, then a lit letter', 'move it'], ['Left and Right, then Enter', 'the same by keyboard'], ['U', 'take the whole turn back, while dice are left'], ['Esc', 'pause'], ['Backspace', 'leave the table']],
     },
   };
 })(window.Rome);

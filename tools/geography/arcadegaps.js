@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Counts the ends of covered walks (the arcades of the design and K38) that are open where they should be closed, with
+ * Counts the ends of covered walks (arcades) that are open where they should be closed, with
  * the game's own code (no browser). Run it after a change to the arcades of src/world/blocks.js or monumental.js. From
  * the repository root:
  *

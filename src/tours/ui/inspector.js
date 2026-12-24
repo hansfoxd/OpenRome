@@ -242,7 +242,8 @@
       about.rows = 3;
       const length = this._number(null, () => {}, 1, 1, 's'), input = length.el.firstChild;
       input.addEventListener('change', () => ed.stretch(+input.value));
-      s.append(about, field('by', 'input', 'Made by'), this._row('Whole length', length, () => M.lengthOf(ed.tour), 'changing it stretches everything'));
+      s.append(about, field('by', 'input', 'Made by'), this._row('Whole length', length, () => M.lengthOf(ed.tour), 'changing it stretches everything'),
+        this._row('People talk', ui.toggle((on) => ed.change((t) => { if (on) t.speech = true; else delete t.speech; })), () => !!ed.tour.speech, 'what the people of the city say, over their heads within 26 m of the camera; to be seen with Watch'));
       this.checks = ui.section('To look at');
       this.checks.append(ui.el('div'));
       const how = ui.section('How to');

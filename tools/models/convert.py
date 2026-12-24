@@ -12,7 +12,7 @@ part, named <id>_<name>[_L<level>] or <id>_<part>[_<cm>], no node transforms
 every face given a material pal_<key> where <key> is in src/render/palette.js.
 Anything else stops the conversion with a message.
 
-Mesh check and repair (see "Modelling checklist" in the design). Every
+Mesh check and repair. Every
 object is welded by position and its triangles are checked, per connected
 shell, for: consistent winding (each edge used once in each direction), outward
 orientation (a closed shell with negative volume is inside out), open edges,

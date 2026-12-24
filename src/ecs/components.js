@@ -13,9 +13,9 @@
     Transform: make({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }),
     Velocity: make({ x: 0, y: 0, z: 0 }),
     /** `flyThrough`: flight passes through solid things (settings, "Collision when flying" off). `slowFlight`, `slowWalk`: flight, and the walk, go slowly (Z switches the one that applies). `headMove`: the view rises and falls with the steps on foot (settings). */
-    PlayerControlled: make({ walkSpeed: 1.9, runSpeed: 6, sprintSpeed: 11, flySpeed: 40, flying: false, flyThrough: false, slowFlight: false, slowWalk: false, headMove: false, lookSensitivity: 0.0022 }),
-    /** The entity the camera sits on: the player. `zoom`: how many times larger things look than with the plain view (the right button, held). */
-    CameraTarget: make({ eyeHeight: 1.6, roll: 0, zoom: 1 }),
+    PlayerControlled: make({ walkSpeed: 1.9, runSpeed: 6, sprintSpeed: 11, flySpeed: 40, flying: false, flyThrough: false, slowFlight: false, slowWalk: false, headMove: false, streetLight: false, lookSensitivity: 0.0022 }),
+    /** The entity the camera sits on: the player. `zoom`: how many times larger things look than with the plain view (the right button, held); `lens`: the same as chosen in the photo mode, which `zoom` goes to. */
+    CameraTarget: make({ eyeHeight: 1.6, roll: 0, zoom: 1, lens: 1 }),
     /**
      * The walking body of a player: a vertical capsule of `radius` and
      * `curHeight` (between `crouchHeight` and `height`) that climbs anything

@@ -1,7 +1,7 @@
 /**
  * The painted emblems of the ways in to the games (ui/gamesgate.js): a medallion with a gold rim, and on it a gladiator's
  * helmet before crossed swords, a race horse before a chariot wheel, the two masks of the stage, a pair of dice,
- * and a dagger in a wreath of laurel for a moment of history (ui/ides-gate.js). The other icons are flat
+ * a dagger in a wreath of laurel for a moment of history (ui/ides-gate.js), and a framed picture for a painting (ecs/systems/paintings.js). The other icons are flat
  * glyphs (render/icons.js), which draws these too. An emblem is a list of layers, painted one over the other on a 64 by 64 grid:
  * [colour, SVG path, place, line width]. The colour is a key of the palette without its `icon`. `place` is [x, y, scale, degrees] of the
  * path's origin, if it is not drawn in the grid itself. With a line width the path is drawn as a line instead of filled.
@@ -82,6 +82,18 @@
     shows: [
       ...mask([41.5, 27, 0.98, 12], 'Gold', 'GoldDark', 'Mane', 'M-8.5-1.5C-7-4.5-4-5.8-1.5-5.8-1.8-2.5-5-.3-8.5-1.5zM8.5-1.5C7-4.5 4-5.8 1.5-5.8 1.8-2.5 5-.3 8.5-1.5z', 'M-6.5 11.5C-6.5 5.5-3.5 3 0 3S6.5 5.5 6.5 11.5C3 9-3 9-6.5 11.5z'),
       ...mask([23.5, 35.5, 1.08, -10], 'Ivory', 'IvoryMid', 'Crest', 'M-8.5-2C-7.5-6-2.8-6-1.6-2-3.8-3.4-6.3-3.4-8.5-2zM8.5-2C7.5-6 2.8-6 1.6-2 3.8-3.4 6.3-3.4 8.5-2z', 'M-8.5 3C-3.5 5 3.5 5 8.5 3 8 10 4.5 13 0 13S-8 10-8.5 3z'),
+    ],
+    painting: [
+      ['Gold', 'M20 16 32 7.5 44 16', null, 1.7],
+      ['Gold', dot(32, 7.8, 2.1)],
+      ['Gold', 'M9.5 15H54.5V51H9.5z'],
+      ['GoldLight', 'M9.5 15H54.5L49.5 20H14.5V46L9.5 51z'],
+      ['GoldDark', 'M54.5 15V51H9.5L14.5 46H49.5V20z'],
+      ['Dice', 'M14.5 20H49.5V46H14.5z'],
+      ['GoldLight', dot(43, 26, 3)],
+      ['Painting', 'M14.5 37 21 32 28 36 37 30.5 49.5 37.5V46H14.5z'],
+      ['Mane', 'M14.5 41.5C24 39 40 39 49.5 41.5V46H14.5z'],
+      ['Ivory', 'M18.5 31 27 25.5 35.5 31zM19.5 32h15v1.8h-15zM20.3 33.8h2.4V41h-2.4zM25.8 33.8h2.4V41h-2.4zM31.3 33.8h2.4V41h-2.4z'],
     ],
     history: [
       ...laurel,

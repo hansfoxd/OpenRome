@@ -190,8 +190,8 @@
 
     key(e) {
       if (this.hand && this.hand.key(e)) return true;
-      if (e.repeat) return ['Escape', 'KeyJ', 'KeyB', 'Space'].includes(e.code);
-      if (e.code === 'Escape' || e.code === 'KeyJ') this.mode.leave();
+      if (e.repeat) return ['Escape', 'Backspace', 'KeyB', 'Space'].includes(e.code);
+      if (e.code === 'Escape' || e.code === 'Backspace') this.mode.leave();
       else if (e.code === 'KeyB') this.mode.gallery();
       else if (e.code === 'KeyN') this.name();
       else if (e.code === 'ArrowLeft') this.next(-1);

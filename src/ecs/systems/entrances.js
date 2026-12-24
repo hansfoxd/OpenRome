@@ -1,6 +1,6 @@
 /**
  * EntranceSystem: the stand with the icon at the way in to each game mode (ui/gamesgate.js), the test of whether the player
- * stands at it, the place in the view of the Play button that shows then, and the return to it when the games end. An entrance is a point in the model frame of a landmark, so it
+ * stands at it, which offers the game (actions.js), and the return to it when the games end. An entrance is a point in the model frame of a landmark, so it
  * moves with the building. These icons are apart from the monument icons (markers.js, Y), which start switched off, but their kinds can be left out in the same legend.
  */
 (function (Rome) {
@@ -8,8 +8,6 @@
 
   const RANGE = 300; // m from the view; no stand beyond this
   const ROOM_RANGE = 40; // m; for a door with a `lift`, in a room
-  const MIN_PX = 32; // the medallion is never smaller on the screen: from afar the whole stand is drawn larger, its foot on the ground
-  const GAIN = 1.3; // brightness of the icon before the film curve, which darkens white a little
   const BESIDE = [2, 2]; // m from the entrance towards the building and to its side, where the stand is
   const LOOK = 1; // s between two looks at the ground it is on
   const REACH = 7; // m from the entrance on the ground plan
@@ -68,17 +66,17 @@
       }
       const free = doors.length > 0 && Rome.ui.gamesOpen(this.game);
       for (const door of doors) this._draw(door, free);
-      const near = free ? doors.find((door) => this.at(door)) : null;
-      Rome.ui.gamesPlay(near || null, near && this._button(near));
     }
 
-    /** Where the Play button hangs, under the medallion of the stand, in pixels of the view; null behind the eye. */
-    _button(door) {
-      const g = door.stand && door.stand.group;
-      if (!g) return null;
-      this.render.camera.updateMatrixWorld();
-      return this.render.toScreen(g.position.x, g.position.y + Rome.gameStand.UNDER * g.scale.y, g.position.z);
+    /** The games whose entrance the player is at. */
+    actions() {
+      return (Rome.gamesDoors || []).filter((door) => this.at(door)).map((door) => {
+        const sign = door.stand && door.stand.group.visible ? Rome.gameStand.sign(door.stand) : { at: this._over(door) }; // its icon can be left out in the legend
+        return Object.assign({ id: door.record + door.at, rank: 0, verb: door.verb, line: door.title + ' \u00b7 ' + door.place, open: door.open }, sign);
+      });
     }
+
+    _over(door) { const p = this.spot(door); return [p.x, p.y + 1.7, p.z]; }
 
     /** Where the stand of an entrance is: beside it, before the building; in a room, at the very place. `size` is 1 for one of full height. */
     _foot(door) {
@@ -96,22 +94,12 @@
     }
 
     _draw(door, free) {
-      const { make, R } = Rome.gameStand, cam = this.render.camera;
       let p = null;
       if (free && this.game.markers.wants(door.glyph)) p = door.where && this.time < door.where.until ? door.where : (door.where = this._foot(door));
-      const d = p && this._v.set(p.x, p.y, p.z).distanceTo(cam.position);
-      if (!p || d > (door.lift ? ROOM_RANGE : RANGE)) { if (door.stand) door.stand.group.visible = false; return; }
-      if (!door.stand) this.game.factories.gamesIcon((door.stand = make(door.glyph)).group);
-      const { group, face } = door.stand;
-      group.visible = true;
-      group.position.copy(this._v);
-      group.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z); // the medallion to the viewer
-      group.scale.setScalar(Math.max(p.size, (this.render.metresPerPixel(d) * MIN_PX) / (2 * R)));
-      group.updateMatrix();
-      group.updateMatrixWorld(true);
-      // The post chain brightens the scene by the hour: undo that, so the icon looks the same by day and by night.
-      const post = this.render.post;
-      face.color.setScalar(post ? (GAIN * 0.6) / post.finalMat.uniforms.uExposure.value : 1);
+      const on = !!p && this._v.set(p.x, p.y, p.z).distanceTo(this.render.camera.position) < (door.lift ? ROOM_RANGE : RANGE);
+      if (on && !door.stand) this.game.factories.gamesIcon((door.stand = Rome.gameStand.make(door.glyph)).group);
+      if (door.stand) door.stand.group.visible = on;
+      if (on) Rome.gameStand.place(door.stand, p, p.size, this.render);
     }
   }
 

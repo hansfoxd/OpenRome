@@ -35,7 +35,7 @@
   const G = 1; // m, layout and claim raster
   const TRIGGER = 26; // m from every street and lane beyond which a lane is cut (times blocks.lanes)
   const MAX_LANES = 40; // per block
-  const LANE = { alley: { share: 0.6, width: [2.4, 3.0] }, vicus: { share: 0.4, width: [3.6, 4.5] } };
+  const LANE = { alley: { share: 0.6, width: [2.9, 3.5] }, vicus: { share: 0.4, width: [4.2, 5.2] } };
   const TURN = 8; // degrees either way a lane is turned off the block's axis
   const DEAD_END = 0.25, DEAD_STOP = [0.6, 0.75], DEAD_COURT = [6, 9];
   const DOGLEG = 1 / 3, DOGLEG_OFF = [2, 4], DOGLEG_MIN = 30; // share of lanes over DOGLEG_MIN long that jog sideways
@@ -62,13 +62,15 @@
   const MIN_FRONT = 5, MIN_RISE_FRONT = 4.5, MIN_DEPTH = 5, RISE = 0.8;
   const GROW = 25; // m a lot may grow backwards into the ground behind it
   const COURT_AREA = 150, TINY = 6; // m2
+  const PLOT_LEAST = 90, HOLE = 12; // m2: the least ground that whole blocks are cut from, and the least hole they go round
+  const PLOT_VACANT = 0.6; // a plot in a whole block is this much less often left empty: it is a large one
   /**
    * Ground the rows of houses leave over is built on from inside: into a patch wider than twice BARE a passage of PASSAGE m runs
    * from the nearest street or lane to its middle and on to its far side, with houses along it, up to ROUNDS times over.
    * It keeps ROOM m from what stands there. What no passage reaches becomes a walled garden, GARDEN m across at the most; its lot
    * has a front of its own, whose name ends in GREEN.
    */
-  const BARE = 7, PASSAGE = [2.4, 3], ROOM = 2, ROUNDS = 6, GARDEN = 40, GREEN = 'garden';
+  const BARE = 7, PASSAGE = [2.9, 3.4], ROOM = 2, ROUNDS = 6, GARDEN = 40, GREEN = 'garden';
   const BEHIND = /\.P\d+n*\./; // a front on such a passage; behind a monumental street the blocks along it are central ones (K34)
   const CLASS_CODE = { none: 0, main: 1, side: 2, alley: 3, court: 4 };
   const CLASS_NAME = ['none', 'main', 'side', 'alley', 'court'];
@@ -112,10 +114,10 @@
    */
   const VARIANTS = {
     dense: { keys: { cover: 0.98, storeys: 1.45, shops: 1.4, lanes: 0.8, grain: 1.2, life: 1.8, quality: 0.8 },
-      types: { court_insula: 4, insula: 4, shophouse: 0.35, house: 0.05, domus: 0.2, workshop: 0.3, tabernae: 0.3 }, alley: 0.8, grow: 12, minFloors: 3, narrowInsula: 60,
+      types: { court_insula: 4, insula: 4, shophouse: 0.35, house: 0.05, domus: 0.2, workshop: 0.3, tabernae: 0.3 }, alley: 0.6, grow: 12, minFloors: 3, narrowInsula: 60, whole: [220, 380, 520, 700], climb: 1.8,
       classes: { narrow: 0.12, middle: 0.46, wide: 0.34, great: 0.08 }, rise: 1.4, split: 'middle' }, // fronts of 10 to 15 m, as at Ostia and on the Marble Plan
     ordinary: { keys: { cover: 0.93, storeys: 1.1, shops: 1, lanes: 1, grain: 1, life: 1, quality: 1 },
-      types: { shophouse: 1.2, insula: 3, court_insula: 2.5, house: 0.15, tabernae: 0.35, workshop: 0.45 }, alley: 0.6, grow: 25, minFloors: 2, narrowInsula: 45 },
+      types: { shophouse: 1.2, insula: 3, court_insula: 2.5, house: 0.15, tabernae: 0.35, workshop: 0.45 }, alley: 0.45, grow: 25, minFloors: 2, narrowInsula: 45, whole: [150, 240, 340, 480, 640], climb: 1.6 },
     sparse: { keys: { cover: 0.8, storeys: 0.6, shops: 0.5, lanes: 1.3, grain: 1.2, life: 0.7, quality: 1.05 },
       types: { house: 3, workshop: 2, domus: 1.5, shophouse: 1, tabernae: 0.6, insula: 0.25, court_insula: 0 }, alley: 0.5, grow: 35,
       vacant: { burnt: 1, site: 1, garden: 4, yard: 2 } },
@@ -891,7 +893,138 @@
       return best;
     };
 
+    // whole blocks (plan/parcels.js) come after the rows along streets with arcades of their own, and before those that fill what is left
+    if (fresh && zs.some((z, k) => variant[k] && variant[k].whole)) {
+      for (const L of lines) if (L.arc || L.arcade) cutLine(L);
+      wholeBlocks();
+    }
     lines.forEach(cutLine);
+    /** Cuts every patch of open ground in a quarter of whole blocks into plots that reach from street to street and share their walls. */
+    function wholeBlocks() {
+      // the frontage lines beside each cell, so that the edge of a plot finds its street
+      const beside2 = new Map(), points = [];
+      for (const L of lines) for (let k = 0; k < L.P.length; k++) {
+        let c0 = -1;
+        for (const d of [0.4, 1.2, 2, 2.8]) {
+          const c = probe(L.P[k][0], L.P[k][1], L.N[k][0], L.N[k][1], d);
+          if (c === c0 || c < 0 || !free[c]) continue;
+          c0 = c;
+          const l = beside2.get(c);
+          if (l) l.push(points.length); else beside2.set(c, [points.length]);
+        }
+        points.push([L, k]);
+      }
+      /** The point of a frontage line next to (x, z) whose ground lies along the normal n, or null. */
+      const lineBy = (x, z, n) => {
+        let best = null, bd = 3.2 * 3.2;
+        const i = Math.floor(x / G) - grid.i0, j = Math.floor(z / G) - grid.j0;
+        for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) for (const q of beside2.get(a + b * W) || []) {
+          const [L, k] = points[q], d = (L.P[k][0] - x) ** 2 + (L.P[k][1] - z) ** 2;
+          if (d < bd && L.N[k][0] * n[0] + L.N[k][1] * n[1] > 0.7) { bd = d; best = points[q]; }
+        }
+        return best;
+      };
+      const along = (a, b, fn) => { // every metre of an edge, half a metre inside it
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(l)), n = [-(b[1] - a[1]) / (l || 1), (b[0] - a[0]) / (l || 1)];
+        for (let k = 0; k < m; k++) { const t = (k + 0.5) / m; fn(lineBy(lerp(a[0], b[0], t) + n[0] * 0.5, lerp(a[1], b[1], t) + n[1] * 0.5, n), l / m); }
+      };
+      const door = (a, b) => { let s = 0; along(a, b, (q, l) => { if (q) s += l; }); return s; };
+      const rise = (a, b) => (opts.height ? Math.abs(opts.height(a[0], a[1]) - opts.height(b[0], b[1])) : 0);
+      const rest = new Int8Array(n);
+      for (let round = 0; round < 2; round++) { // the second goes into what the first left over
+        for (let c = 0; c < n; c++) rest[c] = spare(c) && !kept[c] && variant[zone[c]] && variant[zone[c]].whole ? 0 : -1;
+        for (const p of patches(rest, W, N)) if (p.cells * G * G >= PLOT_LEAST) wholeBlock(p);
+      }
+      function wholeBlock(p) {
+        const z = zone[p.anchor], V = variant[z], mine = new Set(), box = [Infinity, Infinity, -1, -1];
+        for (let k = 0; k < p.runs.length; k += 2) for (let c = p.runs[k]; c < p.runs[k + 1]; c++) {
+          if (zone[c] !== z) continue;
+          const i = c % W, j = (c - i) / W;
+          mine.add(c);
+          box[0] = Math.min(box[0], i); box[1] = Math.min(box[1], j); box[2] = Math.max(box[2], i); box[3] = Math.max(box[3], j);
+        }
+        const r = rng(h2(zoneSeed[z], p.anchor, 43)), rings = Rome.parcels.trace((i, j) => i >= 0 && i < W && mine.has(i + j * W), box);
+        const holes = rings.slice(1).filter((h) => -Rome.parcels.area(h) > HOLE);
+        if (holes.length) { // round a hole: a straight wall through it takes the block apart
+          const h = holes[0], x = h.reduce((s, q) => s + q[0], 0) / h.length, y = h.reduce((s, q) => s + q[1], 0) / h.length, [ux, uz] = blocks[block[p.anchor]].axis;
+          const parts = new Int8Array(n).fill(-1);
+          for (const c of mine) { const i = c % W; parts[c] = (i + 0.5 - x) * -uz + ((c - i) / W + 0.5 - y) * ux < 0 ? 0 : 1; }
+          for (const q of patches(parts, W, N)) if (q.cells * G * G >= PLOT_LEAST) wholeBlock(q);
+          return;
+        }
+        for (const raw of rings) {
+          if (Rome.parcels.area(raw) < PLOT_LEAST) continue;
+          const ring = Rome.parcels.straighten(raw.map(([i, j]) => [(grid.i0 + i) * G, (grid.j0 + j) * G]));
+          if (!ring) continue;
+          const mid = ring[0], size = () => { const w = V.whole[Math.floor(r() * V.whole.length)]; return w * lerp(0.8, 1.25, r()) * mod(mid[0], mid[1], 'grain', z); };
+          for (const q of Rome.parcels.cut(ring, { r, size, door, rise, climb: V.climb })) plot(q, z);
+        }
+      }
+      /** One plot { p: four corners, cut: 1 for a wall it shares } as a lot: its front is the edge on the widest street. */
+      function plot(q, z) {
+        let p = q.p;
+        for (let tries = 0; ; tries++) { // the outline is only good to half a metre: an edge that runs into a street or a monument gives way
+          const bad = [0, 0, 0, 0];
+          let any = 0;
+          scan(grid, p, (i, j) => {
+            const c = i + j * W;
+            if (okCell(c, z)) return;
+            any++;
+            let k0 = -1, d0 = Infinity;
+            for (let k = 0; k < 4; k++) { const d = Rome.geom.distToSegment(cx(i), cz(j), p[k], p[(k + 1) % 4]).d + (q.cut[k] ? 0.7 : 0); if (d < d0) { d0 = d; k0 = k; } }
+            bad[k0]++;
+          });
+          if (!any) break;
+          if (tries > 28) return;
+          const k = bad.indexOf(Math.max(...bad));
+          p = Rome.parcels.moveIn(p, k, 0.15);
+          if (!p) return;
+        }
+        if (Math.min(...Rome.parcels.spans(p)) < Rome.parcels.LEAST - 1) return;
+        let front = -1, best = 0, streets = 0;
+        const at4 = [];
+        for (let k = 0; k < 4; k++) {
+          const on = new Map(), a = p[k], b = p[(k + 1) % 4];
+          let first = null, gap = 0;
+          along(a, b, (e, l) => { if (e) on.set(e[0], (on.get(e[0]) || 0) + l); });
+          let L = null;
+          for (const [o, l] of on) if (!L || l > on.get(L)) L = o;
+          if (!L || on.get(L) < 3) continue;
+          streets++;
+          for (let i = 0; i < L.P.length; i++) { // the stretch of the line before it
+            const t = ((L.P[i][0] - a[0]) * (b[0] - a[0]) + (L.P[i][1] - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2);
+            if (t < 0 || t > 1) continue;
+            const d = Math.hypot(L.P[i][0] - lerp(a[0], b[0], t), L.P[i][1] - lerp(a[1], b[1], t));
+            if (d > 4) continue;
+            if (first === null) first = L.U[i];
+            gap = Math.max(gap, d);
+          }
+          if (first === null) continue;
+          at4[k] = { L, first, gap };
+          const s = Math.min(16, on.get(L)) * (L.width + 2);
+          if (s > best) { best = s; front = k; }
+        }
+        if (front < 0) return;
+        const [A, B, C, D] = [0, 1, 2, 3].map((k) => p[(front + k) % 4]), { L, first, gap } = at4[front];
+        const w = Math.hypot(B[0] - A[0], B[1] - A[1]), m = [-(B[1] - A[1]) / w, (B[0] - A[0]) / w], a = Math.hypot(D[0] - A[0], D[1] - A[1]), b = Math.hypot(C[0] - B[0], C[1] - B[1]);
+        const depth = Math.round((((D[0] - A[0]) * m[0] + (D[1] - A[1]) * m[1] + (C[0] - B[0]) * m[0] + (C[1] - B[1]) * m[1]) / 2) * 100) / 100;
+        let u = Math.round(first * 100) / 100;
+        const name = () => zs[z].id + '.' + L.id + '.' + Math.round(u);
+        while (usedIds.has(name())) u += 1;
+        const least = Math.min(w, depth), lot = {
+          index: lots.length, id: own(name()), zone: zs[z].id, zoneIndex: z, block: -1, ring: [A, B, C, D],
+          front: { id: L.id, cls: CLASS_NAME[L.code], width: L.width, line: L.order === 0 ? 'street' : 'lane', arc: false, avenue: false, arcade: false, lane: L.lane },
+          span: [u, u + w], frontage: w, depth, built: depth, gap, push: 0, sizeClass: least < 9 ? 'narrow' : least < 14 ? 'middle' : least < 21 ? 'wide' : 'great',
+          // the sides run to the back corners, which need not lie equally deep: `dirs` is what turns depth into length along each
+          sides: [[(D[0] - A[0]) / a, (D[1] - A[1]) / a], [(C[0] - B[0]) / b, (C[1] - B[1]) / b]], dirs: [depth / a, depth / b],
+          seed: h2(zoneSeed[z], hashStr(L.id), Math.round(u * 10)), runIndex: 0, corner: streets > 1, plot: true,
+        };
+        const ci = cellOf((A[0] + B[0]) / 2 + m[0] * 2, (A[1] + B[1]) / 2 + m[1] * 2);
+        lot.block = ci >= 0 ? block[ci] : -1;
+        lots.push(lot);
+        claimLot(lot);
+      }
+    }
     function cutLine(L) {
       // runs of the line with free ground beside it
       const runs = [];
@@ -1089,7 +1222,7 @@
     yield;
     // every lot grows backwards a metre at a time, all in turn, into the free ground behind it
     const byWall = wallTest(), beyond = []; // runs of ground beyond a wall, which is not the quarter's
-    grow(lots.filter((l) => !l.kept));
+    grow(lots.filter((l) => !l.kept && !l.plot));
     if (fresh) fillBare();
     function grow(growing) {
       for (let step = 0; step < 40 && growing.length; step++) {
@@ -1276,7 +1409,7 @@
         lot.type = 'vacant';
         lot.vacant = V && V.industrial ? 'yard' : 'garden';
         lot.storeys = 0;
-      } else if (r() > (lot.front.arcade ? 1 : m('cover'))) {
+      } else if (r() > (lot.front.arcade ? 1 : lot.plot ? 1 - (1 - m('cover')) * PLOT_VACANT : m('cover'))) {
         const q = 0.5 * m('quality');
         const w = {};
         for (const k in VACANT) w[k] = V && V.vacant ? V.vacant[k] || 0 : lerp(VACANT[k][0], VACANT[k][1], Math.min(1, Math.max(0, q)));
@@ -1300,7 +1433,7 @@
           weights[t] = w;
         }
         // a court needs depth for four wings round at least 5 m
-        if (lot.depth < (V && V.minFloors ? 17 : 22) || lot.frontage < (V && V.minFloors ? 15 : 20)) weights.court_insula = 0;
+        if (lot.plot ? Math.min(...Rome.parcels.spans(lot.ring)) < 16.5 : lot.depth < (V && V.minFloors ? 17 : 22) || lot.frontage < (V && V.minFloors ? 15 : 20)) weights.court_insula = 0;
         if (lot.depth < 16 || lot.frontage < 12) weights.domus = Math.min(weights.domus, 2);
         // an atrium and a peristyle need room: 17 across (two wings of 7 round a court of 3 at the least), 22 deep
         if (lot.depth < 22 || lot.frontage < 17) weights.domus_grand = 0;

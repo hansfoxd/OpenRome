@@ -47,6 +47,8 @@
       this.cleared = Rome.GroundPaint ? new Rome.GroundPaint(this, 'clearings', Rome.schema.CLEAR_TYPES) : null;
       /** Where the ground was raised or lowered by hand (plan/groundshape.js); `terrain` has the heights with it. */
       this.shaped = Rome.GroundShape && this.terrain ? new Rome.GroundShape(this) : null;
+      /** Which props go with which objects (plan/ties.js). */
+      this.ties = Rome.Ties ? new Rome.Ties(this) : null;
       this._index();
     }
 
@@ -174,14 +176,22 @@
      * and works the fill out. Call once, before the terrain builds its cover.
      */
     useGround(ground) {
-      this.ground = ground;
+      this._stand(ground);
       this._indexAll();
     }
 
     /** `useGround` in steps, for the loading screen: run the iterator to the end; it yields a label before each step. */
     *useGroundSteps(ground) {
-      this.ground = ground;
+      this._stand(ground);
       yield* this._indexAllSteps();
+    }
+
+    /** The ground is there: props that belong to an object go where that is now, before anything makes room for them. */
+    _stand(ground) {
+      this.ground = ground;
+      if (!this.ties) return;
+      this.ties.ground = ground;
+      this.ties.settle();
     }
 
     /**

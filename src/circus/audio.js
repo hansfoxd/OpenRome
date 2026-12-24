@@ -47,7 +47,7 @@
     _gasp(level) {
       const ctx = this.ctx, t = ctx.currentTime;
       const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1300, t + 0.36);
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(350, t); f.frequency.linearRampToValueAtTime(800, t + 0.36);
       const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.27); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
       s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + 0.95);
     }
@@ -59,7 +59,7 @@
       if (type === 'trumpet') this._rec('horn', 1);
       else if (type === 'mappa') this._rec('signal', 1);
       else if (type === 'whip' || type === 'contact') this._rec(type, v);
-      else if (type === 'crash') { this._rec('crash', v); for (const at of [0.1, 0.27, 0.5, 0.8]) this._rec('debris', v * (1 - at * 0.8), at + Math.random() * 0.08); this._gasp(0.22 * (near === false ? 0.6 : 1)); }
+      else if (type === 'crash') { this._rec('crash', v); for (const at of [0.1, 0.27, 0.5, 0.8]) this._rec('debris', v * (1 - at * 0.8), at + Math.random() * 0.08); this._gasp(0.09 * (near === false ? 0.6 : 1)); }
       else if (type === 'finish') { this._rec('signal', 1); this._rec('cheer', 1); }
       this._far = false;
     }

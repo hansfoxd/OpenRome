@@ -89,7 +89,9 @@
     const items = inOrder(raw.items.map(cleanItem).filter(Boolean)), used = new Set();
     let next = items.reduce((m, i) => Math.max(m, num(i.n) ? i.n : 0), 0) + 1;
     for (const i of items) { if (!num(i.n) || used.has(i.n)) i.n = next++; used.add(i.n); }
-    return { id: typeof raw.id === 'string' ? raw.id : '', name: String(raw.name || '').trim().slice(0, 80) || 'Tour without a name', about: String(raw.about || '').trim().slice(0, 600), by: String(raw.by || '').trim().slice(0, 80), items };
+    const tour = { id: typeof raw.id === 'string' ? raw.id : '', name: String(raw.name || '').trim().slice(0, 80) || 'Tour without a name', about: String(raw.about || '').trim().slice(0, 600), by: String(raw.by || '').trim().slice(0, 80), items };
+    if (raw.speech === true) tour.speech = true; // the people of the city are heard while it runs; most tours have it not
+    return tour;
   }
 
   const nextNumber = (tour) => tour.items.reduce((m, i) => Math.max(m, i.n), 0) + 1;

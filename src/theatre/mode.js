@@ -14,7 +14,7 @@
   'use strict';
   const C = (Rome.theatre = Rome.theatre || {});
   const R = C.rules;
-  const SWITCH_OFF = ['Camera', 'Crosshair', 'Markers'];
+  const REST = ['Camera']; // of the walk, with those that rest in every mode (ui/screen.js)
   const LISTEN = [['keydown', '_kd'], ['keyup', '_ku'], ['mousedown', '_md'], ['mouseup', '_mu'], ['mousemove', '_mm'], ['contextmenu', '_cm']];
   let remembered = { role: 'spectator', story: 'mars', level: 'tiro', rank: 'citizen', sens: 1, awning: true };
 
@@ -24,8 +24,8 @@
 
   class Mode {
     constructor(game) {
-      this.game = game; this.state = 'new'; this.down = new Set(); this.pressed = new Set(); this.t = 0; this.lx = 0; this.ly = 0; this.zoom = false; this.drag = false; this.held = false;
-      this.saved = []; this.opts = Object.assign({}, remembered); this.clock = null; this.lockTries = 0;
+      this.game = game; this.give = () => {}; this.state = 'new'; this.down = new Set(); this.pressed = new Set(); this.t = 0; this.lx = 0; this.ly = 0; this.zoom = false; this.drag = false; this.held = false;
+      this.opts = Object.assign({}, remembered); this.clock = null; this.lockTries = 0;
     }
 
     enter() {
@@ -37,7 +37,7 @@
       g.input.release(); g.input.onRelease = () => { this.down.clear(); this.zoom = false; this.held = false; };
       if (document.pointerLockElement) document.exitPointerLock();
       document.body.classList.add('theatre-mode');
-      for (const s of g.world.systems) if (SWITCH_OFF.includes(s.name)) { this.saved.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(g, 'theatre', REST);
       const sky = g.sky || Rome.sky; this.sky = sky && sky.setHour ? sky : null;
       if (this.sky) { this.wasSky = { hour: sky.hour, day: sky.day, clock: sky.clock, hold: sky._hold }; sky.hour = R.hour; sky.clock = 0; }
       this.system = { name: 'Theatre', order: 690, update: (dt) => this.update(dt) };
@@ -85,8 +85,8 @@
       for (const [n, f] of LISTEN) window.removeEventListener(n, this[f], true);
       document.removeEventListener('pointerlockchange', this._pl); document.removeEventListener('pointerlockerror', this._pe);
       if (document.pointerLockElement) document.exitPointerLock();
-      g.world.systems.splice(g.world.systems.indexOf(this.system), 1);
-      for (const [s, was] of this.saved) { if (was === undefined) delete s.enabled; else s.enabled = was; }
+      g.world.removeSystem(this.system);
+      this.give();
       if (this.sky) { this.sky.hour = this.wasSky.hour; this.sky.day = this.wasSky.day; this.sky.clock = this.wasSky.clock; this.sky._hold = this.wasSky.hold; }
       document.body.classList.remove('theatre-mode');
       this.audio.stop(); this.stage.restoreCamera(); this.stage.dispose(); this.ui.destroy();

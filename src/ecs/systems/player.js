@@ -67,7 +67,7 @@
           }
         }
 
-        const zoom = !input.editing && input.isDown('Mouse2') ? ZOOM : 1;
+        const zoom = !input.editing && input.isDown('Mouse2') ? ZOOM : eye.lens;
         eye.zoom += (zoom - eye.zoom) * (1 - Math.exp(-dt * ZOOM_EASE));
         if (Math.abs(zoom - eye.zoom) < 0.005) eye.zoom = zoom;
         const look = player.lookSensitivity / eye.zoom; // so the picture slides under the hand as fast as without the zoom
@@ -202,7 +202,7 @@
     _stride(dt, player, body, v, wishX, wishZ) {
       const speed = Math.hypot(wishX, wishZ);
       if (speed < 1e-4) {
-        const now = Math.hypot(v.x, v.z), k = now > body.brake * dt ? 1 - (body.brake * dt) / now : 0;
+        const now = Math.hypot(v.x, v.z), k = now > 0 && now > body.brake * dt ? 1 - (body.brake * dt) / now : 0;
         v.x *= k;
         v.z *= k;
         return;

@@ -66,6 +66,7 @@
       this.onRelease = null; // the games keep keys of their own (arena/mode.js, circus/mode.js)
       this._beat = null; // the key that repeats: { code, at }
       this._leaves = false; // this press of Escape leaves full screen
+      this._caught = false; // the capture has been announced: a move before that can be the browser putting the cursor in the middle
       this._state = ''; // who has the keys and the mouse, as of the last frame
 
       // Before anybody else sees the key, and before a panel that it closes is gone.
@@ -137,7 +138,7 @@
           this._modifiers(e);
           for (const [code, bit] of BUTTONS) if (!(e.buttons & bit)) this.down.delete(code);
         }
-        if (!this.locked && !(this.pointing && this.down.has('Mouse2'))) return;
+        if (this.locked ? !this._caught : !(this.pointing && this.down.has('Mouse2'))) return;
         this.lookX += e.movementX;
         this.lookY += e.movementY;
       });
@@ -149,6 +150,7 @@
         this._roll(e);
       }, { passive: false });
       document.addEventListener('pointerlockchange', () => {
+        this._caught = this.locked;
         this.release();
         if (this.onLockChange) this.onLockChange(this.locked);
       });

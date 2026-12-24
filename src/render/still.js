@@ -98,7 +98,8 @@
     /** Puts the average on the screen; false if there is none fit to be seen. */
     show() {
       if (this.count < FIRST) return false;
-      this.render.post.finish(this._sum);
+      const post = this.render.post;
+      post.finish(post.lit(this._sum, this.render.camera, true));
       return true;
     }
 

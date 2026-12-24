@@ -3,7 +3,7 @@
     blender --background --factory-startup --python models/K23_compitum_build.py
     python3 tools/models/convert.py --strict --allow-open models/K23_compitum.glb
 
-Sized from the measured podium in the spec, never named for any shrine (grade D).
+Sized from the measured podium, never named for any shrine (grade D).
   K23_aedicula  podium 2.80 by 2.38, 1.40 high, with base and cap mouldings of one 0.15 step; four steps of
                 0.35 rise (the top one 3 cm under the cap, so no two faces share a plane); cella 2.0 by 1.0,
                 2.2 high, open at the front; two 10-sided columns 0.30 across; entablature 0.3 and a pediment

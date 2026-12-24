@@ -1,13 +1,14 @@
 /**
  * DoorSystem: the doors and gates near the camera (world/doors.js). It looks twice a second which
- * there are, swings those that are opened or shut, keeps their leaves solid, and says which one the player stands at (`near`,
- * shown by ui/doorprompt.js). V opens or shuts that one. A door stands as its house leaves it, by the hour; what the player did
+ * there are, swings those that are opened or shut, keeps their leaves solid, and says which one the player stands at (`near`).
+ * V opens or shuts that one, and so does the button for what one can do here (actions.js). A door stands as its house leaves it, by the hour; what the player did
  * holds until they are settings.forget away.
  */
 (function (Rome) {
   'use strict';
 
   const KEY = 'KeyV';
+  const HANDLE = 1.3; // m over the floor where the button hangs
   const settings = {
     shown: 300, houses: 150, // m from the camera within which the doors of landmarks and of houses are drawn
     solid: 60, // m within which they stop a body
@@ -110,6 +111,22 @@
       return best;
     }
 
+    /** Opens the door the player stands at, or shuts it. */
+    use() {
+      const s = this.near && !this.near.blocked && this.all.get(this.near.d.id);
+      if (!s) return;
+      s.asked = !s.goal;
+      this._send(s, +s.asked);
+    }
+
+    /** The door one stands at, as something to do. */
+    actions() {
+      if (!this.near) return [];
+      const { d, open, blocked } = this.near, what = d.noun === 'door' && d.leaves > 1 && d.kind === 'landmarks' ? 'doors' : d.noun, it = what === 'doors' ? 'them' : 'it';
+      const line = blocked ? 'Step out of the doorway to shut ' + it : (open ? 'Shut' : 'Open') + ' the ' + what + ' of ' + d.of;
+      return [{ id: 'door:' + d.id, rank: 2, verb: '', line, small: true, idle: blocked, at: [d.x, d.y + HANDLE, d.z], open: () => this.use() }];
+    }
+
     update(dt, world) {
       const eye = world.first(['CameraTarget', 'Transform']), player = world.first(PLAYER);
       if (!eye) return;
@@ -118,10 +135,7 @@
       if (this._since >= 0.5) { this._since = 0; this._look(eye[2]); }
       const s = this._body && Rome.ui.gamesOpen(this.game) ? this._reach(this._body) : null;
       this.near = s && { d: s.d, open: !!s.goal, blocked: !!s.goal && this._inTheWay(s.d, this._body) };
-      if (s && !this.near.blocked && this.input.wasPressed(KEY)) {
-        s.asked = !s.goal;
-        this._send(s, +s.asked);
-      }
+      if (this.input.wasPressed(KEY)) this.use();
       for (const m of this.all.values()) {
         if (m.open === m.goal) continue;
         const step = dt / (0.9 + m.d.h * 0.13); // heavier ones are slower

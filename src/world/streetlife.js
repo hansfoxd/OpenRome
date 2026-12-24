@@ -5,6 +5,7 @@
  *   fountains  the lacus of kit K13. The street-edge fill sets a few in its pockets; here the built streets get theirs, about
  *              one every 80 m, by the crossings first. Beside the street where the free ground is deep enough, else astride the kerb of a
  *              vicus no cart route uses, as at Pompeii. Its water, sound and people come by themselves (world/emitters.js, errands.js).
+ *              What overflows trickles along the gutter to the nearest drain, or to one of its own (`overflow`).
  *   carts      a muck cart on free ground beside a street, with somebody who gathers droppings round it (world/errands.js).
  *
  * The Forum Romanum and what lies within 30 m of it get neither.
@@ -119,6 +120,40 @@
       }
     }
     cands.sort((a, b) => a.rank - b.rank);
+    const inlets = (plan.derivedSources && plan.derivedSources.drains && plan.derivedSources.drains.at) || [];
+    /**
+     * The way the overflow takes from a basin at sample c.i, whose street side is `v` m off the axis: over the footway if it stands
+     * behind it, then down the gutter to a drain. { way: [[x, y, z], ...], drain: triangles or null }, or null where it cannot run.
+     */
+    const overflow = (c, v, r) => {
+      const { e, i, k, s } = c, S = e.samples, H = Rome.roads.heights(e, ground), fall = H[Math.min(i + 3, S.length - 1)] - H[Math.max(i - 3, 0)];
+      if (s.carriage < 1.5 || Rome.roadkinds.of(e.kind).unpaved) return null;
+      for (const dir of fall < 0 ? [1, -1] : [-1, 1]) {
+        const there = inlets.find((q) => q.e === e && q.side === k && (q.i - i) * dir >= 1 && (q.i - i) * dir <= 7), n = there ? (there.i - i) * dir : 2 + Math.floor(r() * 3);
+        const g = (q) => q.carriage - Rome.drains.D.fromKerb, spot = (q, h, t) => [q.x + q.nx * t * k, h, q.z + q.nz * t * k];
+        let ok = true;
+        for (let j = 0; j <= n + 1; j++) {
+          const a = i + j * dir, q = S[a];
+          if (a < 3 || a > S.length - 4 || q.flush || q.carriage < 1.5 || Math.abs(H[a] - H[a - dir]) > 0.13 || (H[a] - H[i]) > 0.06 || forum(q.x, q.z)) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const up = 0.02, way = [], q1 = S[i + n * dir];
+        if (v > s.carriage) {
+          const high = s.foot > 0 ? 0.2 : 0;
+          way.push(spot(s, c.h + high + up, v - 0.02), spot(s, c.h + high + up, s.carriage - 0.012));
+          if (high) way.push(spot(s, c.h + up, s.carriage - 0.015));
+        } else way.push(spot(s, c.h + up, v - 0.03));
+        for (let j = 1; j < n * 2; j++) { // a point a metre, wandering a little
+          const f = i + (j / 2) * dir, a = S[Math.floor(f)], b = S[Math.ceil(f)], m = f % 1 ? 0.5 : 0, h = H[Math.floor(f)] * (1 - m) + H[Math.ceil(f)] * m, first = v < s.carriage && j === 1;
+          const t = (first ? (v + g(a)) / 2 : g(a) + 0.08) + (r() - 0.5) * 0.12;
+          way.push([a.x + (b.x - a.x) * m + (a.nx * (1 - m) + b.nx * m) * t * k, h + up, a.z + (b.z - a.z) * m + (a.nz * (1 - m) + b.nz * m) * t * k]);
+        }
+        const end = spot(q1, H[i + n * dir] + 0.015, g(q1));
+        way.push([end[0] - q1.tx * dir * 0.3, end[1] + 0.002, end[2] - q1.tz * dir * 0.3]);
+        return { way, drain: there ? null : Rome.drains.inlet(end, [q1.tx, q1.tz], [q1.nx, q1.nz]) };
+      }
+      return null;
+    };
     const own = new Dots(40), put = (id, it, x, z, what, half) => {
       pieces.push({ id, col: plan.chunkCol(x), row: plan.chunkRow(z), record: { id }, items: [it], sig: (seedAt(x, z) ^ Math.round(it.o[1] * 100)) >>> 0 });
       standins.set(id, Object.assign({ id, kind: 'streetlife', category: 'infrastructure', grade: 'D', sourceIds: [] }, what));
@@ -142,8 +177,9 @@
       if (mouths.near(x, z, 3.4)) continue;
       const ay = [s.nx * k, s.nz * k], ax = [-ay[1], ay[0]], poor = c.poor || rng(seedAt(x, z))() < 0.35;
       own.add(x, z);
-      put('lacus@' + Math.round(x) + ',' + Math.round(z), { m: 'K13_lacus', p: poor ? 'tufa' : 'lacus', o: [x, y, z], ax, ay }, x, z,
-        { title: 'Street fountain', description: 'A stone basin (lacus) with running water from the aqueducts. Most people had no water at home and filled their jars here.' }, HALF);
+      const carving = Rome.wallart.PICTURES[Rome.wallart.fountain(x, z)];
+      put('lacus@' + Math.round(x) + ',' + Math.round(z), { m: 'K13_lacus', p: poor ? 'tufa' : 'lacus', o: [x, y, z], ax, ay, run: overflow(c, v - HALF[1], rng(seedAt(x, z) + 1)) }, x, z,
+        { title: carving.title, description: 'A stone basin (lacus) with running water from the aqueducts. Most people had no water at home and filled their jars here.' }, HALF);
     }
     const parked = new Dots(100);
     spots.sort((a, b) => a.rank - b.rank);
@@ -157,6 +193,26 @@
         { title: 'Muck cart', description: 'Dung was worth money to the gardeners outside the city. Carts that took it away were allowed in the streets by day.' }, [0.95, 2.3]);
     }
     return out;
+  }
+
+  /** The overflow of a fountain: a wet band on the paving, the water in it, and the drain where that has none. */
+  function trickle(mb, run, surf, grade) {
+    const W = run.way, stone = surf('basalt_street'), wet = stone.map((v) => v * 0.38), water = stone.map((v, i) => v * 0.13 + surf('water')[i] * 0.16), solid = mb.solid;
+    wet.tex = stone.tex;
+    mb.solid = false;
+    for (const [paint, half, lift] of [[wet, 0.17, 0], [water, 0.045, 0.008]]) {
+      const edge = W.map((p, i) => {
+        const a = W[Math.max(0, i - 1)], b = W[Math.min(W.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, w = half * (0.75 + 0.5 * (((i * 7) % 5) / 4)), nx = (-(b[2] - a[2]) / l) * w, nz = ((b[0] - a[0]) / l) * w;
+        return [[p[0] + nx, p[1] + lift, p[2] + nz], [p[0] - nx, p[1] + lift, p[2] - nz]];
+      });
+      for (let i = 0; i + 1 < edge.length; i++) {
+        const [a, b] = edge[i], [d, c] = edge[i + 1], p = W[i], q = W[i + 1], down = p[1] - q[1] > 0.1, n = down ? [q[0] - p[0], 0.02, q[2] - p[2]] : [0, 1, 0];
+        mb.tri(a, b, c, ...n, paint, grade);
+        mb.tri(a, c, d, ...n, paint, grade);
+      }
+    }
+    for (const it of run.drain || []) mb.tri(it.v[0], it.v[1], it.v[2], it.n[0], it.n[1], it.n[2], surf(it.k), grade);
+    mb.solid = solid;
   }
 
   function draw(mb, piece, terrain, surf, grade) {
@@ -190,6 +246,7 @@
         continue;
       }
       Rome.emitters.lacus(mb, it, surf, grade);
+      if (it.run) trickle(mb, it.run, surf, grade);
       mb.solid = true;
       for (const part of parts) {
         const base = surf(part.key), p = part.positions, ix = part.indices, ao = part.ao;

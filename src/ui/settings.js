@@ -12,17 +12,18 @@
   const KEYS = [
     ['Mouse', 'look'], ['Right button', 'zoom in (hold)'], ['W A S D', 'move'], ['Shift', 'sprint / faster'], ['Z', 'slow walking / slow flying on, off'], ['Space', 'jump / up (flying)'], ['E', 'up (flying)'], ['Q', 'down (flying)'],
     ['C', 'crouch (walking, hold)'], ['F', 'fly / walk'], ['V', 'open / shut the door or gate you stand at'], ['T', 'time and weather, in a small panel (in the builder: an hour forward)'], ['Shift+T', 'an hour back'],
-    ['Backspace', 'pause time, people and weather'], ['0', 'clock: stopped, running, fast'], ['1 2 3 4', 'clear, hazy, overcast, rain (in the builder: its tabs)'], ['I', 'research notes of the monument aimed at'], ['Y', 'icons over monuments, paintings and your markers'], ['Ctrl+Y', 'free the mouse to choose which icons to show'],
-    ['P', 'sound: how loud the effects and the music are, or mute; pauses a game'], ['M', 'map; right-click it to set a travel marker'], ['L', 'travel: search every place and go there'], ['U', 'guided tours: fly along one, or make your own'], ['B', 'paintings of Rome, each seen from where its painter stood'], ['X', 'save a screenshot, without anything of the interface'], ['O', 'these settings'], ['H', 'key bar: all keys, or the main ones'], ['K', 'copy the name aimed at'], ['G', 'evidence colours: how sure each thing is'], ['Enter', 'play the game whose icon you stand at (or click its button)'], ['J', 'leave a game; at a painting pin, open the painting'], ['Tab', 'open / close the builder'], ['F5', 'reload the game and stay where you are'], ['Esc', 'release the mouse; pressed again, leave full screen'],
+    ['Backspace', 'pause time, people and weather; in a game: leave it'], ['0', 'clock: stopped, running, fast'], ['1 2 3 4', 'clear, hazy, overcast, rain (in the builder: its tabs)'], ['I', 'research notes of the monument aimed at'], ['Y', 'icons over monuments, paintings and your markers'], ['Ctrl+Y', 'free the mouse to choose which icons to show'],
+    ['P', 'sound: how loud the effects and the music are, or mute; pauses a game'], ['M', 'map; right-click it to set a travel marker'], ['R', 'explore: a menu of travel, tours, paintings and coins'], ['L', 'travel: search every place and go there'], ['U', 'guided tours: fly along one, or make your own'], ['B', 'paintings of Rome, each seen from where its painter stood'], ['X', 'photo mode: a free camera, with the hour and the weather to choose; X there saves the picture'], ['N', 'the lost coins: which you have found, and riddles for the others'], ['O', 'these settings'], ['H', 'key bar: all keys, or the main ones'], ['K', 'copy the name aimed at'], ['G', 'evidence colours: how sure each thing is'], ['Enter', 'do what the button before you says: play a game, see a painting, open a door (or click the button or its icon)'], ['Tab', 'open / close the builder'], ['F5', 'reload the game and stay where you are'], ['Esc', 'release the mouse; pressed again, leave full screen'],
   ];
 
   class SettingsPanel {
-    /** `root` is the empty #settings element. `explore` is the ExploreHud (for the frame rate), `keybar` the KeyBar. */
-    constructor(root, game, explore, keybar, options) {
+    /** `root` is the empty #settings element. `explore` is the ExploreHud (for the frame rate), `keybar` the KeyBar, `log` the SpeechLog. */
+    constructor(root, game, explore, keybar, log, options) {
       this.root = root;
       this.game = game;
       this.explore = explore;
       this.keybar = keybar;
+      this.log = log;
       this.options = options || {};
       this.open = false;
       this._build();
@@ -38,6 +39,7 @@
       game.markers.onChoose = () => { Rome.quality.save({ iconsOff: [...game.markers.off] }); this.sync(); };
       this.explore.setFps(saved.fps !== false);
       this.keybar.setWanted(saved.shortcuts !== false);
+      this.log.setOn(saved.speechLog === true);
       this.sync();
     }
 
@@ -61,9 +63,11 @@
       this.fps = ui.toggle((on) => { this.explore.setFps(on); Rome.quality.save({ fps: on }); this.sync(); });
       view.append(ui.row('Show frame rate', this.fps.el));
       this.shortcuts = ui.toggle((on) => { this.keybar.setWanted(on); Rome.quality.save({ shortcuts: on }); this.sync(); });
-      view.append(ui.row('Show key bar', this.shortcuts.el, 'the keys at the bottom of the screen; H shows all of them, or the main ones'));
+      view.append(ui.row('Show key bar', this.shortcuts.el, 'at the bottom of the screen; H shows all of it, or the main keys. How to move is under Keyboard controls, below'));
       this.place = ui.toggle((on) => { this.explore.setPlace(on); Rome.quality.save({ place: on }); this.sync(); });
       view.append(ui.row('Show area name', this.place.el, 'where you are, under the clock'));
+      this.said = ui.toggle((on) => { this.log.setOn(on); Rome.quality.save({ speechLog: on }); this.sync(); });
+      view.append(ui.row('Log of what people say', this.said.el, 'the last lines said near you, at the left'));
       this.coords = ui.toggle((on) => { this.explore.setCoords(on); Rome.quality.save({ coords: on }); this.sync(); });
       view.append(ui.row('Show coordinates', this.coords.el, 'position and aim, for screenshots'));
       this.cap = ui.toggle((on) => { g.maxFps = on ? 60 : 0; Rome.quality.save({ cap60: on }); this.sync(); });
@@ -80,8 +84,13 @@
       gfx.append(ui.row('Quality', this.quality.el));
       this.qualityNote = ui.el('p', 'ui-note');
       gfx.append(this.qualityNote);
+      this.effects = {}; // the costly effects of the picture, each with a switch
+      for (const [name, e] of Object.entries(Rome.quality.EFFECTS)) {
+        this.effects[name] = ui.toggle((on) => { Rome.quality.setEffect(g, name, on); this.sync(); });
+        gfx.append(ui.row(e.title, this.effects[name].el, e.note));
+      }
       this.max = ui.toggle((on) => { g.maxRender.set(on); this.sync(); });
-      gfx.append(ui.row('Max render', this.max.el, 'for screenshots only: slow; X saves the picture'));
+      gfx.append(ui.row('Max render', this.max.el, 'for pictures only: slow; the photo mode, X, has it too'));
       this.maxNote = ui.el('p', 'ui-note');
       gfx.append(this.maxNote);
       body.append(gfx);
@@ -193,6 +202,7 @@
       this.head.set(!!p && p.headMove);
       this.fps.set(this.explore.showFps);
       this.shortcuts.set(this.keybar.wanted);
+      this.said.set(this.log.on);
       this.cap.set(!!g.maxFps);
       this.place.set(this.explore.placeOn);
       this.coords.set(this.explore.coordsOn);
@@ -205,6 +215,7 @@
       const preset = q.presets[q.current];
       this.qualityNote.textContent = (preset.shadows ? 'Shadows ' + preset.shadows + ' px' : 'No sun shadows') + ' · detail to ' + preset.lod.near + ' / ' + preset.lod.mid
         + ' m · up to ' + Math.round(7000 * preset.crowd.pop) + ' people · ' + (preset.pixels > 1 ? 'full' : 'standard') + ' resolution';
+      for (const name in this.effects) this.effects[name].set(q.effect(name));
       this.max.set(g.maxRender.on);
       this.maxNote.textContent = g.maxRender.words || g.maxRender.why
         || (g.maxRender.on ? 'Hold the view still: the picture gets better for a few seconds each time.' : 'Clear air, the city in full detail and true light. Hold the view still and it is worked out over a few seconds.');

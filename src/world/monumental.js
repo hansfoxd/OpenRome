@@ -344,7 +344,13 @@
   function shop(E, b, F, D, x0, x1, fy, top, kind, o) {
     const look = b.look, key = o.key || look.back, xm = (x0 + x1) / 2, bw = x1 - x0;
     const hw = Math.max(0.8, Math.min(SHOP.half, (bw - 1.1) / 2)), h = { x0: xm - hw, x1: xm + hw, y0: fy, y1: fy + SHOP.h, noSill: true };
-    const deep = Math.min(SHOP.room, o.deep), roomOk = D.rooms && deep > 1.5 && kind !== 'shut';
+    let deep = Math.min(SHOP.room, o.deep);
+    if (D.rooms && deep > 1.5 && kind !== 'shut') { // a room stays inside the house and out of the others; where there is no place for one the shop is shut
+      const { free, quad, taken } = b.rooms, fits = () => free(F, x0 + 0.2, x1 - 0.2, deep);
+      while (deep > K.ROOM_LEAST && !fits()) deep -= 0.25;
+      if (fits()) taken.push(quad(F, x0 + 0.2, x1 - 0.2, SHOP.reveal, SHOP.reveal + deep)); else kind = 'shut';
+    }
+    const roomOk = D.rooms && deep > 1.5 && kind !== 'shut';
     const bands = o.dado ? [[fy - 0.01, fy + 1.3, o.dado]] : null, mid = Math.min(top, fy + SHOP.ceiling);
     panel(E, F, x0, x1, fy, mid, key, [h], bands);
     const r = rng(h2(b.seed, o.id, 419)), dark = kind === 'shut' ? { room: 0, shutter: SL.MARK.none } : SL.afterDark(kind, r(), r());
@@ -681,6 +687,7 @@
     const H = (x, z) => terrain.heightAt(x, z), look = b.look, front = b.shells[0];
     E.owner = b.lot.id;
     E.solid = true;
+    b.rooms = K.roomsOf(b);
     const tr = rng(h2(b.seed, 77, 5));
     E.bv = (tr() - 0.5) * 4 + 1; E.bw = Math.round((tr() - 0.5) * 2); E.stain = null;
     E.btint = E.tint = 0;

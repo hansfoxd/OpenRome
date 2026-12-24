@@ -5,7 +5,7 @@
     python3 tools/models/convert.py --strict --allow-open models/K09_insula.glb
 
 Frame: origin at the opening's left foot on the wall line (the wall face is the plane Y = 0), +X along the wall,
-+Y out of the wall, Z up. The generator cuts the hole to the sizes in the spec (shop 3.0 by 2.9, stair door
++Y out of the wall, Z up. The generator cuts the hole to these sizes (shop 3.0 by 2.9, stair door
 1.1 by 2.3, house door 1.2 by 2.4, entrance 1.6 by 2.6, `std` window 0.9 by 1.3, `small` 0.6 by 0.8) with a
 reveal 0.25 deep. Fittings stand 0.03 to 0.05 off the wall face, never on it; where one meets the top of the
 hole it reaches 0.05 down past it, and planks run 0.03 into the jambs, so no face lies on a reveal.

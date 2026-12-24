@@ -7,7 +7,7 @@
  *     node tools/check.js --budget   also tools/perf.js --budget: no chunk over its triangle budget at its level of detail (slow: builds every chunk)
  *
  *  - no two records of a kind have the same id;
- *  - props set down by hand (data/city/props.js) are of known types and within the limits of plan/propkinds.js;
+ *  - props set down by hand (data/city/props.js) are of known types and within the limits of plan/propkinds.js, and what they are tied to is there;
  *  - the road kinds table (plan/roadkinds.js) names the same kinds as ROAD_KINDS in plan/schema.js;
  *  - every street's kind is in the table;
  *  - world/occupancy.js: every plan kind that stands on the ground is listed, and the terrain's cover
@@ -35,10 +35,11 @@ ctx.window = ctx; ctx.location = { search: '' };
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), { filename: f });
 load('vendor/three.min.js'); load('src/rome.js');
 for (const d of ['data/city', 'data/models']) for (const f of fs.readdirSync(path.join(ROOT, d)).sort()) if (f.endsWith('.js')) load(d + '/' + f);
-for (const f of ['geo/frames', 'geo/geometry', 'plan/propkinds', 'plan/schema', 'plan/roadkinds', 'plan/roadnet', 'plan/edgefill', 'plan/derived', 'plan/regions', 'plan/blocks', 'plan/plots', 'plan/districts', 'plan/groundpaint', 'plan/groundshape', 'plan/mapgrid', 'plan/cityplan', 'world/terrain', 'world/models',
-  'world/roads', 'world/foundations', 'world/squares', 'world/occupancy', 'world/surfaces', 'world/emitters', 'world/shoplife', 'world/wallart', 'world/compita', 'world/devotion', 'render/openings', 'render/textures', 'render/palette', 'world/propkit', 'world/props/home', 'world/quays', 'world/river', 'world/canals', 'world/lanes', 'world/blocks', 'world/camps', 'world/monumental', 'world/worksites', 'world/surrounds', 'world/yards', 'world/vegetation']) load('src/' + f + '.js');
+for (const f of ['geo/frames', 'geo/geometry', 'plan/propkinds', 'plan/schema', 'plan/roadkinds', 'plan/roadnet', 'plan/edgefill', 'plan/derived', 'plan/regions', 'plan/parcels', 'plan/blocks', 'plan/plots', 'plan/districts', 'plan/groundpaint', 'plan/groundshape', 'plan/mapgrid', 'plan/ties', 'plan/cityplan', 'world/terrain', 'world/models',
+  'world/footways', 'world/roads', 'world/foundations', 'world/squares', 'world/occupancy', 'world/surfaces', 'world/emitters', 'world/shoplife', 'world/wallart', 'world/compita', 'world/devotion', 'render/openings', 'render/textures', 'render/palette', 'world/propkit', 'world/props/home', 'world/quays', 'world/river', 'world/canals', 'world/lanes', 'world/blocks', 'world/camps', 'world/monumental', 'world/worksites', 'world/surrounds', 'world/yards', 'world/vegetation']) load('src/' + f + '.js');
 const Rome = ctx.Rome;
 const plan = new Rome.CityPlan(Rome.data.snapshot());
+const raw = new Map(plan.records('props').map((r) => [r.id, Array.isArray(r.onAt)])); // before the plan fills in what is missing
 const terrain = new Rome.Terrain(plan);
 plan.useGround(terrain);
 
@@ -76,6 +77,9 @@ for (const [kind, layer] of [['groundpaint', plan.paint], ['clearings', plan.cle
   for (const r of props) {
     check(K.get(r.type), 'prop ' + r.id + ' has unknown type ' + r.type);
     if (Rome.schema.isPoint(r.position)) { const k = plan.chunkCol(r.position[0]) + ',' + plan.chunkRow(r.position[1]); cells[k] = (cells[k] || 0) + 1; }
+    if (!r.on) { check(!r.onAt, 'prop ' + r.id + ' has `onAt` and is tied to nothing'); continue; }
+    check(plan.ties.find(r.on) && plan.ties.can(r, r.on), 'prop ' + r.id + ' is tied to ' + r.on + ', which is not there or is tied to the prop');
+    check(raw.get(r.id), 'prop ' + r.id + ' is tied to ' + r.on + ' without `onAt`: call plan.ties.stamp');
   }
   check(props.length <= K.LIMIT.city, props.length + ' props in the city, more than ' + K.LIMIT.city);
   for (const k of Object.keys(cells)) check(cells[k] <= K.LIMIT.chunk, cells[k] + ' props in chunk ' + k + ', more than ' + K.LIMIT.chunk);
@@ -189,7 +193,7 @@ const apronAt = (x, z) => {
     for (const p of props) {
       if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) continue;
       const l = claims.layerAt(p.x, p.z);
-      if (p.market && l === 'square' && Rome.occupancy.isMarket(rec)) continue; // stalls on a market square stand on it by design (K26)
+      if (p.market && l === 'square' && plan.records('footprints').some((f) => Rome.occupancy.isMarket(f) && Rome.geom.pointInRing(p.x, p.z, plan.squareRings.get(f.id).ring))) continue; // stalls on a market square stand on it by design (K26), also when the square beside it is looked at
       if (l === 'street' || l === 'square') { prop++; say(prop, p.src + ' ' + p.part + ' at ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1) + ' on a ' + l); }
     }
     slivers += bySquare; worst = Math.max(worst, bySquare); overlaps += over; onSquare += prop;

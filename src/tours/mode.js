@@ -7,7 +7,7 @@
 (function (Rome) {
   'use strict';
   const C = (Rome.tours = Rome.tours || {});
-  const QUIET = ['Crosshair', 'Markers', 'Entrances', 'UserMarks', 'Travel', 'Speech']; // systems of the walk that rest meanwhile
+  const REST = ['Entrances', 'UserMarks', 'Travel', 'Speech']; // systems of the walk that rest meanwhile, with those of ui/screen.js
   const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   const EDIT_SPEED = 14; // m/s of flight in the editor; Shift is four times that
 
@@ -40,9 +40,9 @@
       this.was = {
         at: { x: t.x, y: t.y, z: t.z, yaw: t.yaw, pitch: t.pitch }, flying: player.flying, speed: player.flySpeed, through: player.flyThrough, slow: player.slowFlight, zoom: eye.zoom, grounded: body.grounded,
         hour: sky.hour, day: sky.day, clock: sky.clock, hold: sky._hold, weather: sky.weather, say: sky.onChange,
-        covered: g.input.covered, editing: g.input.editing, free: g.input.freeMouse, systems: [],
+        covered: g.input.covered, editing: g.input.editing, free: g.input.freeMouse,
       };
-      for (const s of g.world.systems) if (QUIET.includes(s.name)) { this.was.systems.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(g, 'tours', REST);
       sky.onChange = null; // the tour's own weather is not announced
       g.input.release();
     }
@@ -73,6 +73,13 @@
       player.flySpeed = on ? EDIT_SPEED : this.was.speed;
       player.flyThrough = on || this.was.through;
       player.slowFlight = false;
+    }
+
+    /** Whether the bubbles over the people of the city (ecs/systems/speech.js) show. `leave` puts the system back as it was. */
+    speech(on) {
+      const s = this.game.world.systems.find((q) => q.name === 'Speech');
+      if (s) s.enabled = on;
+      document.body.classList.toggle('tour-speech', on);
     }
 
     // ---------------------------------------------------------------- the screens
@@ -131,8 +138,8 @@
       Object.assign(player, { flySpeed: w.speed, flyThrough: w.through, slowFlight: w.slow });
       body.stepOffset = body.eyeSpeed = 0;
       if (here) this.land(); else this.back();
-      for (const [s, on] of w.systems) { if (on === undefined) delete s.enabled; else s.enabled = on; }
-      for (const s of this.systems) g.world.systems.splice(g.world.systems.indexOf(s), 1);
+      this.give();
+      for (const s of this.systems) g.world.removeSystem(s);
       g.sky.onChange = w.say;
       Object.assign(input, { editing: w.editing, freeMouse: w.free, covered: w.covered });
       input.release();

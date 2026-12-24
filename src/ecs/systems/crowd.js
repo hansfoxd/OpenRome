@@ -118,6 +118,7 @@
       Rome.rhythm.scan(plan, this.terrain, crowd, this.vehicles, cam, this.render.camera.getWorldDirection(this._ahead), now); // who is going where at this hour
       Rome.processions.scan(plan, this.terrain, crowd, this.animals, cam, this.render.camera, now); // a funeral, a wedding or a sacrifice, and litters
       Rome.play.scan(plan, this.terrain, crowd, cam, this._ahead, now); // children at play
+      Rome.streetscenes.scan(plan, this.terrain, crowd, this.animals, cam, this._ahead, now); // a school, a beggar, people at a notice
       Rome.troops.scan(plan, this.terrain, crowd, cam, now, this.reach);
       Rome.garrison.scan(plan, this.terrain, crowd, cam, now, this.reach);
       Rome.farmwork.scan(plan, this.terrain, crowd, cam, now, this.reach); // the people in the fields

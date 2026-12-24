@@ -3,7 +3,8 @@
  * bathtalk.js, streettalk.js). A few at a time, for speakers near the camera that it can see. The text (a "bubble" here)
  * is in Latin, in carved capitals, or in runes, with the English over it in smaller type. Aim at the speaker (the
  * crosshair, or the cursor when the mouse is free) and the line stays for as long as the aim is held, and the card names
- * the speaker. Hidden while a tool, a panel, the map or a game mode has the screen.
+ * the speaker. Hidden while a tool, a panel, the map or a game mode has the screen, and in a guided
+ * tour that does not ask for it.
  */
 (function (Rome) {
   'use strict';
@@ -31,8 +32,8 @@
     look: 0.25,
     /** Pixels round a figure that still count as aiming at it. */
     pad: 12,
-    /** What is on the screen while walking; a bubble moves off these. */
-    panels: ['target', 'side', 'chip', 'place', 'gear', 'notices', 'coords', 'hint', 'keybar'],
+    /** What is on the screen while walking, and the words of a guided tour; a bubble moves off these. */
+    panels: ['target', 'side', 'chip', 'place', 'gear', 'notices', 'coords', 'speechlog', 'hint', 'keybar', 'tour-words'],
     /** Pixels kept clear at the top (the compass) and at the sides. */
     top: 64,
     side: 8,
@@ -56,6 +57,7 @@
       this._pointer = null;
       this.panels = []; // where the panels on the screen are: [left, top, right, bottom]
       this._shown = false;
+      this.onSaid = null; // fn(voice, line, person): somebody in hearing begins a line, on the screen or not (ui/speechlog.js)
       this.root = document.createElement('div');
       this.root.id = 'speech';
       this.pool = [];
@@ -73,7 +75,7 @@
 
     update(dt, world) {
       const game = this.game;
-      if (game.edits.still || Rome.ui.busyElsewhere(game) || (Rome.gamesDoors || []).some((d) => d.active())) {
+      if (game.edits.still || Rome.ui.busyElsewhere(game) || Rome.screen.holder) {
         if (this._shown) this._hide();
         return;
       }
@@ -224,6 +226,7 @@
       } else if (now < say.next && !aimed) return;
       const line = said.lines[say.i++ % said.lines.length];
       say.line = line;
+      if (this.onSaid) this.onSaid(v, line, s.person);
       say.read = false;
       say.turn = !!other; // said in a conversation: the other has the word after it
       say.until = now + settings.hold + settings.perLetter * (line.la.length + line.en.length / 2);

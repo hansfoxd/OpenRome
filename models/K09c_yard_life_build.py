@@ -1,6 +1,5 @@
 """K09c yard life: what fills the walled yards and courts of an ordinary quarter (kitchen gardens, animals, a well,
-workshop spill-over, household clutter, a lararium) and the peristyle gardens of the better houses. Spec:
-the design (Yards). Every size is an estimate (grade D).
+workshop spill-over, household clutter, a lararium) and the peristyle gardens of the better houses. Every size is an estimate (grade D).
 
     blender --background --factory-startup --python models/K09c_yard_life_build.py
     python3 tools/models/convert.py --strict --allow-open models/K09c_yard_life.glb

@@ -62,12 +62,12 @@
   }
 
   // ------------------------------------------------------------------ lacus (K13) running water
-  /** Estimates from the design, in metres: heights above the basin's foot, `out` along the basin's +Y. */
+  /** Estimates, in metres: heights above the basin's foot, `out` along the basin's +Y. */
   const L = {
     mouth: 1.12, // the spout's mouth
     water: 0.75, // the water face (rim 0.85, 0.10 below)
     face: 0.425, // inner face of the spout block (plain basin); the wall variant's spout panel is at 0
-    head: { w: 0.34, h: 0.30, depth: 0.14, y0: 0.95, mouthW: 0.09, mouthH: 0.07, mouthLen: 0.06, eye: 0.06 },
+    carving: { w: 0.4, y0: 1.0, depth: 0.055, wallDepth: 0.15, pipe: 0.07, bore: 0.07 }, // the slab with the carving, which covers the bronze panel of the model, and the pipe
   };
 
   /** A box in the frame of a lacus: a0..a1 along, o0..o1 out, y0..y1 up. `skip` leaves out the face at 'o0' or 'o1'. */
@@ -86,45 +86,29 @@
   }
 
   /**
-   * A placed lacus (an item of world/edgefill.js: { m: 'K13_lacus', p, o, ax, ay }): its jet, and for some a
-   * carved head (a stone mask with a bronze mouth) standing proud of the spout block. The model's own mask
-   * panel is a colour change; this is the relief version of it. Three looks come out of one placement: the
-   * plain slab (about 6 in 10), the head, and for the wall basin either.
+   * A placed lacus (an item of world/edgefill.js: { m: 'K13_lacus', p, o, ax, ay }): the carving over its spout, a slab with a
+   * picture of tones that darken it (`fountain` in world/wallart.js), the bronze pipe, and its jet. 20 triangles.
    */
   function lacus(mb, it, surf, grade) {
     const wall = it.p === 'wall';
     if (mb.spot) mb.spot({ t: 'fountain', x: it.o[0], y: it.o[1], z: it.o[2], ax: it.ax, ay: it.ay, wall });
     const F = { o: it.o, ax: it.ax, ay: it.ay };
-    const head = hash(Math.round(it.o[0] * 10), Math.round(it.o[2] * 10), 7) < (wall ? 0.5 : 0.4);
-    const H = L.head;
-    const s = wall ? 1 : -1; // the water lies towards -out in a free basin, towards +out in a wall basin
-    const base = wall ? 0 : L.face; // out coordinate of the face the spout stands on
-    const lip = base + s * (head ? H.depth + H.mouthLen : 0);
-    if (head) {
-      const key = it.p === 'tufa' ? 'tufa' : 'travertine';
-      const o0 = s > 0 ? base : base - H.depth, o1 = s > 0 ? base + H.depth : base;
-      const solid = mb.solid;
-      mb.solid = false;
-      box(mb, F, -H.w / 2, H.w / 2, o0, o1, H.y0, H.y0 + H.h, surf(key), grade, s > 0 ? 'o0' : 'o1');
-      const m0 = s > 0 ? base + H.depth : base - H.depth - H.mouthLen, m1 = s > 0 ? base + H.depth + H.mouthLen : base - H.depth;
-      const my = L.mouth - H.mouthH / 2;
-      box(mb, F, -H.mouthW / 2, H.mouthW / 2, m0, m1, my, my + H.mouthH, surf('bronze'), grade, s > 0 ? 'o0' : 'o1');
-      // two eyes, a colour change on the face of the head
-      const eo = s > 0 ? base + H.depth + 0.01 : base - H.depth - 0.01;
-      for (const a of [-0.075, 0.075]) {
-        const y = H.y0 + H.h - 0.1;
-        const P = (aa, yy) => [F.o[0] + F.ax[0] * aa + F.ay[0] * eo, F.o[1] + yy, F.o[2] + F.ax[1] * aa + F.ay[1] * eo];
-        const n = [F.ay[0] * s, 0, F.ay[1] * s];
-        const e = H.eye / 2;
-        mb.tri(P(a - e, y - e), P(a + e, y - e), P(a + e, y + e), n[0], 0, n[2], surf('shadow'), grade);
-        mb.tri(P(a - e, y - e), P(a + e, y + e), P(a - e, y + e), n[0], 0, n[2], surf('shadow'), grade);
-      }
-      mb.solid = solid;
+    const strong = hash(Math.round(it.o[0] * 10), Math.round(it.o[2] * 10), 7) < 0.45;
+    const C = L.carving, s = wall ? 1 : -1; // the water lies towards -out in a free basin, towards +out in a wall basin
+    const base = wall ? 0 : L.face, front = base + s * (wall ? C.wallDepth : C.depth), lip = front + s * C.pipe, solid = mb.solid;
+    mb.solid = false;
+    box(mb, F, -C.w / 2, C.w / 2, Math.min(base, front), Math.max(base, front), C.y0, C.y0 + C.w, surf(it.p === 'tufa' ? 'tufa' : 'travertine'), grade, s > 0 ? 'o0' : 'o1');
+    const my = L.mouth - C.bore / 2;
+    box(mb, F, -C.bore / 2, C.bore / 2, Math.min(front, lip), Math.max(front, lip), my, my + C.bore, surf('bronze'), grade, s > 0 ? 'o0' : 'o1');
+    if (mb.text && Rome.wallart) {
+      const o = front + s * 0.008;
+      mb.text(Rome.wallart.entry(Rome.wallart.fountain(it.o[0], it.o[2]), [it.o[0] + it.ay[0] * o, it.o[1] + C.y0 + C.w / 2, it.o[2] + it.ay[1] * o], [it.ay[0] * s, it.ay[1] * s], C.w));
     }
+    mb.solid = solid;
     const x = it.o[0] + it.ay[0] * lip, z = it.o[2] + it.ay[1] * lip;
     mb.emit({
       t: 'jet', x, y: it.o[1] + L.mouth, z, dx: it.ay[0] * s, dz: it.ay[1] * s,
-      v: head ? 1.3 : 0.8, drop: L.mouth - L.water, n: head ? 12 : 9, size: head ? 0.075 : 0.06,
+      v: strong ? 1.3 : 0.8, drop: L.mouth - L.water, n: strong ? 12 : 9, size: strong ? 0.075 : 0.06,
     });
   }
 
@@ -298,6 +282,7 @@
     'lm-0073_thermae_agrippae': [[-40.9, 12.5, 31], [-40.9, 12.5, 42]],
     'lm-0075_thermae_neronis': [[-23.2, 13.5, 37], [-28.4, 13.5, 37], [23.2, 13.5, 37], [28.4, 13.5, 37]],
     M31_baths_of_trajan: [[-29, 16.6, -18.7], [-35.5, 16.6, -18.7], [29, 16.6, -18.7], [35.5, 16.6, -18.7]],
+    'lm-0146_thermae_suranae': [[28.9, 13.3, 26], [28.9, 13.3, 18]],
   };
   /**
    * The altars that burn before the temples, [x, y up, z] of the middle of their top in the model's frame. A temple whose model has no
@@ -318,6 +303,7 @@
     'lm-0204_aedes_salutis': [[0, 1.15, -12.6]],
     'lm-0205_aedes_florae': [[0, 1.1, -11.4]],
     'lm-0206_aedes_semonis_sanci': [[0, 2.9, 4.6]],
+    'lm-0219_area_capitolina': [[0, 2.85, 1.9]],
   };
   const VESTA = /aedes_vestae$/;
   const TEMPLE = /^(Templum|Aedes)\b/;

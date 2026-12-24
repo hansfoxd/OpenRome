@@ -7,6 +7,8 @@
  *   the room          `room(kind, tier, rnd)`     what its walls look like: { wall, band, pics }, or null for a plain one
  *                     `hang(E, F, art, o)`        puts the pictures on them
  *   in the street     `portrait(E, F, u, y, w, r)` the emperor or his family, on a wall (world/devotion.js)
+ *                     `snakes(E, F, u, y, w)`      two snakes at an altar, on a blank wall of a lane
+ *                     `fountain(x, z)`             the carving over the spout of a street fountain (world/emitters.js)
  *
  * A picture is handed on like a text of world/writing.js (`E.text`, an entry of kind 'p'), so it comes and goes with its
  * chunk and the crosshair can name it. render/wallart.js draws them all from one small texture. In the chunk there is at
@@ -15,9 +17,11 @@
 (function (Rome) {
   'use strict';
 
-  const SIGN = [0.46, 0.552], SCENE = [1.8, 1.125], SHRINE = [1.05, 1.05], MOTIF = [1.28, 1.0]; // m, est
+  const SIGN = [0.46, 0.552], SCENE = [1.8, 1.125], SHRINE = [1.05, 1.05], MOTIF = [1.28, 1.0], FRIEZE = [1.9, 0.9], RELIEF = [0.4, 0.4]; // m, est; the snakes of Pompeii V 6, 19 have a field of 2.10 by 1.00
   const P = (size, title, about, tag) => ({ k: 'p', w: size[0], h: size[1], title, about, tag });
   const goods = (what) => P(SIGN, 'Painted shop sign', what, 'Inferred');
+
+  const carved = (name, what) => P(RELIEF, 'Fountain of the ' + name, 'Its water comes out under ' + what + ', carved in the stone. At Pompeii nearly every street fountain had a carving of its own, and people could tell the way by them; in Rome there were fountains called after Ganymede and Prometheus.', '');
 
   /** Every picture there is, by the name that render/wallart.js draws it under. `tag` '': after a painting that is known. */
   const PICTURES = {
@@ -59,6 +63,11 @@
     dolphin: P(MOTIF, 'Wall painting', 'A dolphin in a frame of thin red lines on white, the cheap and quick fashion of the day.', 'Inferred'),
     flowers: P(MOTIF, 'Wall painting', 'A garland in a frame of thin red lines on white, the cheap and quick fashion of the day.', 'Inferred'),
     mask: P(MOTIF, 'Wall painting', 'A theatre mask in a frame of thin red lines on white, the cheap and quick fashion of the day.', 'Inferred'),
+    snakes: P(FRIEZE, 'Painted snakes', 'Two snakes come to an altar with eggs and a pine cone on it: this spot is sacred, so nobody may relieve himself here. Walls in the lanes of Pompeii have such pairs, and the poet Persius jokes that in Rome two painted snakes send boys elsewhere.', ''),
+    // over the spouts of the street fountains (world/emitters.js)
+    bull: carved('Bull', 'the head of a bull'), lion: carved('Lion', 'the head of a lion'), cockerel: carved('Cockerel', 'a cockerel'), eagle: carved('Eagle', 'an eagle that has caught a hare'),
+    hermes: carved('Mercury', 'Mercury with his winged hat'), gorgon: carved('Gorgon', 'the head of a Gorgon, which turned evil away'), silenus: carved('Silenus', 'old Silenus, the companion of Bacchus'),
+    comedy: carved('Mask', 'a mask of comedy'), abundance: carved('Horn of Plenty', 'a horn of plenty with fruit'), dove: carved('Dove', 'a dove, the bird of Venus'), rosette: carved('Rosette', 'a rosette'),
   };
   for (const k in PICTURES) PICTURES[k].pic = k;
 
@@ -81,6 +90,7 @@
   const ALLEY = 0.6; // of the signs of a street, in an alley
   const GOD = 0.25, CHARM = 0.1; // of the signs of a trade that has a thing to show
   const SECOND = 0.45, SHRINES = { bar: 0.5, shop: 0.12 }; // of the painted bars, a second picture; and a shrine
+  const SNAKES = 0.07; // of the blank bays in lanes and side streets
   const LOYAL = 0.3; // of the shops and bars, a portrait of the emperor or his family
   const BANDS = [['painted_red', 3], ['painted_red_faded', 3], ['stucco_ochre', 1.5], ['painted_black', 1]];
 
@@ -89,6 +99,19 @@
     let left = r() * list.reduce((a, e) => a + e[1], 0);
     for (const e of list) { left -= e[1]; if (left <= 0) return e[0]; }
     return list[0][0];
+  }
+
+  const FOUNTAINS = Object.keys(PICTURES).filter((k) => PICTURES[k].w === RELIEF[0]);
+  /** The carving of the street fountain at (x, z). */
+  const fountain = (x, z) => FOUNTAINS[Math.floor(Rome.footways.roll((Math.imul(Math.round(x * 2), 374761393) ^ Math.imul(Math.round(z * 2), 668265263)) | 0, 9) * FOUNTAINS.length)];
+
+  /** The painted snakes on a blank wall of a lane or a side street: their middle at u on face F, `y` over its foot, at most `w` wide. */
+  function snakes(E, F, u, y, w) {
+    const t = entry('snakes', F.P(u, y, 0.03), F.o, Math.min(w, FRIEZE[0])), solid = E.solid;
+    E.solid = false;
+    E.quad(F.P(u - t.w / 2, y - t.h / 2, 0.02), F.P(u + t.w / 2, y - t.h / 2, 0.02), F.P(u + t.w / 2, y + t.h / 2, 0.02), F.P(u - t.w / 2, y + t.h / 2, 0.02), F.n, 'stucco_white');
+    E.solid = solid;
+    E.text(t);
   }
 
   /** The picture beside the door of a shop of `kind`. */
@@ -198,5 +221,5 @@
   /** The crosshair's record of a picture (world/writing.js `recordOf`). */
   const recordOf = (id, e) => ({ id, title: e.title, category: 'street life', grade: 'D', tag: e.tag, description: e.about });
 
-  Rome.wallart = { PICTURES, EMBLEMS, SHARE, emblem, sign, board, portrait, room, hang, recordOf };
+  Rome.wallart = { SNAKES, FOUNTAINS, fountain, snakes, entry, PICTURES, EMBLEMS, SHARE, emblem, sign, board, portrait, room, hang, recordOf };
 })(window.Rome);

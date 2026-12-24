@@ -5,7 +5,7 @@
 
 The paving is a generator (src/world/edgefill.js); these are the props it sets down by seed.
 Origin on the ground. Wall-backed parts (bench, door step, amphorae): origin on the wall line, +Y out,
-centred on X. Every size but the bench's is an estimate, as in the spec. Bottoms below ground are open.
+centred on X. Every size but the bench's is an estimate. Bottoms below ground are open.
   K19_bench_0200       masonry bench 2.0 by 0.4, 0.4 high, stretched along X 1 to 4 m.
   K19_guard_stone      10-sided post 0.3 across, 0.6 high, rounded top.
   K19_door_step        0.9 by 0.45, 0.2 high.

@@ -69,6 +69,11 @@
       men: { senator: 5, knight: 9, citizen: 26, mourner: 1, merchant: 12, townsman: 24, scholar: 5, 'house slave': 9, porter: 2, craftsman: 2, traveller: 2, easterner: 2, northerner: 1, 'soldier off duty': 2, beggar: 1, 'priest of Isis': 0.5 },
       women: { matron: 7, lady: 5, townswoman: 6, 'slave woman': 4, widow: 1 }, children: { boy: 3, 'boy of rank': 3, girl: 2 },
     },
+    senate: { men: { senator: 1 }, women: { matron: 1 }, children: { 'boy of rank': 1 } }, // a meeting in the Curia
+    court: { // the judges, the parties and those who come to hear them
+      men: { senator: 3, knight: 14, citizen: 46, mourner: 1, merchant: 5, townsman: 12, scholar: 6, 'house slave': 4 },
+      women: { matron: 5, lady: 3, townswoman: 3, widow: 2 }, children: { boy: 2, girl: 1 },
+    },
     rich: {
       men: { senator: 3, knight: 5, citizen: 7, merchant: 12, townsman: 24, scholar: 4, 'house slave': 22, porter: 4, craftsman: 5, labourer: 2, traveller: 2, easterner: 1, 'soldier off duty': 1 },
       women: { matron: 6, lady: 7, townswoman: 5, 'slave woman': 7, widow: 1 }, children: { boy: 3, 'boy of rank': 3, girl: 4 },

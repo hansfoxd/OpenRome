@@ -31,6 +31,9 @@
   const KERB = 0.2; // footway rise, and K19's own kerb
   const RISE = { walk: 0.3, terrace: 1.2, subs: 4.0 };
   const LACUS_GAP = 120, SHRINE_GAP = 200, TREE_GAP = 300;
+  /** A shrine against a house, m: half the wall it takes (the painted panel and a margin), how far from the crossing it may stand, how much of the wall may bend away
+   *  behind it, how far the floor may fall across it, and half the wall the large one takes. */
+  const SHRINE = { half: 0.95, from: 1.2, reach: 14, flat: 0.1, fall: 0.25, large: 1.6 };
   const OVERRIDE_REACH = 10;
   const SHRINE_LAMP = { altar: [0.3, 1.2, 0.5], aedicula: [0, 1.45, 2.3] }; // where a K23 part has its lamp: along, up, out (m)
   const AWNING = 1.2; // how far K20's awning reaches in front of a shop
@@ -442,9 +445,11 @@
     if (kit === 'square') square(out, F, bays, blockedAt, rand, ctx, furniture, D);
     else if (kit === 'margin' || kit === 'tabernae' || kit === 'portico') {
       const front = out.rowDepth || 0;
-      if (kit === 'margin') props(out, F, bays, blockedAt, rand, market ? 'market' : variant, doors, D);
+      const altar = variant === 'apron' ? null : shrine(out, F, bays, ctx, host, wFlat - front, furniture, run); // before the props, which keep clear of it
+      const kept = altar === null ? blockedAt : (u, v) => Math.abs(u - altar) < SHRINE.half + 1.1 || blockedAt(u, v);
+      if (kit === 'margin') props(out, F, bays, kept, rand, market ? 'market' : variant, doors, D);
       else guards(out, F, bays);
-      if (variant !== 'apron') furnish(out, F, bays, blockedAt, ctx, host, wFlat - front, furniture, run);
+      if (variant !== 'apron') fountain(out, F, bays, kept, ctx, host, wFlat - front, furniture, run);
     }
     return out;
   }
@@ -458,10 +463,13 @@
       if (u < startMouth || u > F.L - endMouth) return true;
       for (const d of doors) if (Math.abs(u - d) < DOOR_HALF) return true;
       const p = F.at(u, v === undefined ? F.w(u) / 2 : v);
-      for (const q of ctx.passages) if (Math.hypot(q[0] - p[0], q[1] - p[1]) < PASSAGE_CLEAR + q[2]) return true;
-      for (const a of ctx.aqueducts) if (distLine(a.points, p) < AQ_CLEAR + a.half) return true;
-      return false;
+      return barred(ctx, p);
     };
+  }
+
+  /** Whether p is in the way through a gate or passage, or under an aqueduct. */
+  function barred(ctx, p) {
+    return ctx.passages.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < PASSAGE_CLEAR + q[2]) || ctx.aqueducts.some((a) => distLine(a.points, p) < AQ_CLEAR + a.half);
   }
 
   /** Floor height at (u, v): the level of a raised bay behind its wall, else the profile; never under the ground. */
@@ -814,6 +822,7 @@
         const cuts = bayCuts(group[0], group[1] - 0.3, 3.6, 2);
         if (cuts.length < 2) continue;
         any = true;
+        (out.rows = out.rows || []).push([cuts[0][0], cuts[cuts.length - 1][1] + 0.3]);
         const frames = cuts.map(([ua, ub]) => Object.assign(faceFrame(F, ua, ub), { ua, ub, y: rowBase(F, bays, ua, ub, depth) }));
         for (const f of frames) {
           out.model(m, timber ? 'timber_bay_0360' : 'bay_0360', [f.o[0], f.y, f.o[1]], f.ax, [f.l / 3.6, depth / 3.0, 1]);
@@ -1013,36 +1022,84 @@
     return wall('barrels', 1.3, true);
   }
 
-  /**
-   * Fountain and shrine of a margin: a wall lacus beside a monument in 3 to 5.5 m, a free one in 5.5 to 8;
-   * a K23 altar where a narrow run ends at a junction of three or more legs.
-   */
-  function furnish(out, F, bays, blockedAt, ctx, host, room, furniture, run) {
-    if (furniture === 'none') return;
+  /** Fountain of a margin: a wall lacus beside a monument in 3 to 5.5 m, a free one in 5.5 to 8. */
+  function fountain(out, F, bays, blockedAt, ctx, host, room, furniture, run) {
     const mid = F.L / 2;
     const p = F.at(mid, F.w(mid) / 2);
-    const wantLacus = furniture === 'lacus' || (!furniture && host.cls === 'monument' && room >= 3);
-    if (wantLacus && !near(ctx.lacus, p, LACUS_GAP) && !blockedAt(mid, F.w(mid))) {
-      const owner = out.owner;
-      out.owner = 'fill-auto-' + run.id + '-lacus';
-      if (room < 5.5) wallProp(out, F, bays, 'K13_lacus', 'wall', mid, [1, 1, 1], true);
-      else freeProp(out, F, bays, 'K13_lacus', 'lacus', mid, Math.max(bayAt(bays, mid).v0, 0) + CLEAR + 0.8, true);
-      out.owner = owner;
-      ctx.lacus.push(p);
+    const want = furniture === 'lacus' || (!furniture && host.cls === 'monument' && room >= 3);
+    if (!want || near(ctx.lacus, p, LACUS_GAP) || blockedAt(mid, F.w(mid))) return;
+    const owner = out.owner;
+    out.owner = 'fill-auto-' + run.id + '-lacus';
+    if (room < 5.5) wallProp(out, F, bays, 'K13_lacus', 'wall', mid, [1, 1, 1], true);
+    else freeProp(out, F, bays, 'K13_lacus', 'lacus', mid, Math.max(bayAt(bays, mid).v0, 0) + CLEAR + 0.8, true);
+    out.owner = owner;
+    ctx.lacus.push(p);
+  }
+
+  /** The walls that something can be set against on `host`: [{ a, c, o, gaps }], as `streetWalls` of world/blocks.js gives them for a house of a quarter. */
+  function wallsOf(ctx, host) {
+    if (!ctx.houses) {
+      const blocks = ctx.plan.derivedSources && ctx.plan.derivedSources.blocks;
+      ctx.houses = new Map(((blocks && blocks.buildings) || []).filter((b) => !b.vacant).map((b) => [b.lot.id, b]));
     }
-    const wantShrine = furniture === 'shrine' || (!furniture && host.cls === 'building' && room < 3);
-    if (!wantShrine) return;
-    for (const [node, u] of [[run.startNode, 2.2], [run.endNode, F.L - 2.2]]) {
-      if (!node || node.streets < 3 || u < 0 || u > F.L) continue;
-      const q = F.at(u, F.w(u));
-      if (near(ctx.shrines, q, SHRINE_GAP) || F.w(u) - bayAt(bays, u).v0 < 0.9) continue;
-      const owner = out.owner;
-      out.owner = 'fill-auto-' + run.id + '-shrine';
-      wallProp(out, F, bays, 'K23_compitum', 'altar', u, [1, 1, 1], true);
-      out.owner = owner;
-      ctx.shrines.push(q);
-      break;
+    const house = ctx.houses.get(host.record.id), ring = host.record.polygon;
+    if (house) return house.mon ? [] : Rome.blockfill.streetWalls(house); // the avenue fronts have no wall to spare
+    if (!Array.isArray(ring)) return [];
+    const sg = Rome.geom.signedArea(ring) > 0 ? 1 : -1;
+    return ring.map((a, i) => {
+      const c = ring[(i + 1) % ring.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+      const door = (host.record.doorEdges || []).includes(i);
+      return { a, c, o: [((c[1] - a[1]) / l) * sg, (-(c[0] - a[0]) / l) * sg], gaps: door ? [[l / 2 - DOOR_HALF, l / 2 + DOOR_HALF]] : [] };
+    });
+  }
+
+  /**
+   * The place on one of `walls` behind the strip at u where `half` m to both sides is plain wall: { p, o }, on the wall with its outward normal, or null.
+   * With `spare`, the middle of a shop that the house can do without.
+   */
+  function plainWall(F, walls, u, half, spare) {
+    const q = F.at(u, F.w(u)), back = F.out(u);
+    for (const w of walls) {
+      const l = Math.hypot(w.c[0] - w.a[0], w.c[1] - w.a[1]) || 1, e = [(w.c[0] - w.a[0]) / l, (w.c[1] - w.a[1]) / l];
+      if (w.o[0] * back[0] + w.o[1] * back[1] > -0.8) continue; // of another street
+      const v = [q[0] - w.a[0], q[1] - w.a[1]], x = v[0] * e[0] + v[1] * e[1];
+      if (Math.abs(v[0] * w.o[0] + v[1] * w.o[1]) > 0.6 || x < half + SHRINE.flat || x > l - half - SHRINE.flat) continue;
+      const given = spare && w.gaps.find((g) => g[2] !== null && g[2] !== undefined && Math.abs(g[2] - x) < 0.11), at = given ? given[2] : x;
+      if ((spare && !given) || w.gaps.some((g) => g !== given && g[1] > at - half && g[0] < at + half)) return null;
+      return { p: [w.a[0] + e[0] * at, w.a[1] + e[1] * at], o: w.o };
     }
+    return null;
+  }
+
+  /**
+   * A K23 altar where a narrow run ends at a junction of three or more legs: at the first stretch of plain wall from the crossing, clear of doors, shops, windows
+   * and the rows of lean-to shops; else in the place of a shop there, which world/blocks.js then leaves out. Returns where it stands along the run, or null.
+   */
+  function shrine(out, F, bays, ctx, host, room, furniture, run) {
+    if (furniture === 'none') return null;
+    if (!(furniture === 'shrine' || (!furniture && host.cls === 'building' && room < 3))) return null;
+    let walls = null;
+    for (const spare of [false, true]) for (const [node, start, dir] of [[run.startNode, 0, 1], [run.endNode, F.L, -1]]) {
+      if (!node || node.streets < 3) continue;
+      const corner = F.at(start, F.w(start));
+      if (near(ctx.shrines, corner, SHRINE_GAP)) continue;
+      walls = walls || wallsOf(ctx, host);
+      for (let d = SHRINE.from; d <= Math.min(SHRINE.reach, F.L - SHRINE.from); d += 0.2) {
+        const u = start + d * dir, w = F.w(u);
+        if (w - bayAt(bays, u).v0 < 0.9 || (out.rows || []).some(([a, c]) => u > a - SHRINE.half && u < c + SHRINE.half)) continue;
+        const at = plainWall(F, walls, u, SHRINE.half, spare);
+        if (!at || barred(ctx, at.p)) continue;
+        const ys = [-0.5, 0, 0.5].map((s) => floorAt(F, bays, clamp(u + s, 0, F.L), Math.max(0, w - 0.3), false));
+        if (Math.max(...ys) - Math.min(...ys) > SHRINE.fall) continue;
+        const owner = out.owner;
+        out.owner = 'fill-auto-' + run.id + '-shrine';
+        out.model('K23_compitum', 'altar', [at.p[0] + at.o[0] * 0.02, ys[1] - 0.02, at.p[1] + at.o[1] * 0.02], [-at.o[1], at.o[0]], [1, 1, 1], true);
+        out.owner = owner;
+        ctx.shrines.push(at.p);
+        return u;
+      }
+    }
+    return null;
   }
 
   /** K22 on a wide or wedge-shaped run: the floor is already laid; one focal fitting, benches, guard stones. */
@@ -1070,7 +1127,7 @@
     } else if (focal === 'shrine') {
       out.owner = 'fill-auto-' + run.id + '-shrine';
       const u = run.startNode && run.startNode.streets >= 3 ? Math.min(F.L / 2, 4) : Math.max(F.L / 2, F.L - 4);
-      const big = area >= 30 && F.w(u) - v0 - CLEAR >= 4;
+      const big = area >= 30 && F.w(u) - v0 - CLEAR >= 4 && !!plainWall(F, wallsOf(ctx, run.host), u, SHRINE.large); // never before a door or a shop
       if (big) {
         // origin at the podium's back edge, 0.2 off the wall, steps to the street
         const p = F.at(u, F.w(u) - 0.2);

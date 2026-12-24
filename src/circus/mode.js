@@ -11,17 +11,16 @@
 (function (Rome) {
   'use strict';
   const C = (Rome.circus = Rome.circus || {});
-  const SWITCH_OFF = ['Camera', 'Crosshair', 'Markers'];
+  const REST = ['Camera']; // of the walk, with those that rest in every mode (ui/screen.js)
   const CAREER = 'rome-circus-career';
   let remembered = { faction: null, laps: 7, difficulty: 1, role: 'driver' };
 
   class Mode {
     constructor(game) {
-      this.game = game;
+      this.game = game; this.give = () => {};
       this.state = 'new';           // team, grid, race, results
       this.down = new Set(); this.pressed = new Set();
       this.acc = 0; this.t = 0; this.paused = false; this.steerIn = 0;
-      this.saved = [];
       this.opts = Object.assign({}, remembered);
     }
 
@@ -58,7 +57,7 @@
       g.input.onRelease = () => { this.down.clear(); this.rmb = false; };
       if (document.pointerLockElement) document.exitPointerLock();
       document.body.classList.add('circus-mode');
-      for (const s of g.world.systems) if (SWITCH_OFF.includes(s.name)) { this.saved.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(g, 'circus', REST);
       this.system = { name: 'Circus', order: 690, update: (dt) => this.update(dt) };
       g.world.addSystem(this.system);
       this.audio.start(true);
@@ -80,8 +79,8 @@
       window.removeEventListener('keydown', this._kd, true);
       window.removeEventListener('keyup', this._ku, true);
       window.removeEventListener('mousedown', this._md, true); window.removeEventListener('mouseup', this._mu, true); window.removeEventListener('contextmenu', this._cm, true);
-      g.world.systems.splice(g.world.systems.indexOf(this.system), 1);
-      for (const [s, was] of this.saved) { if (was === undefined) delete s.enabled; else s.enabled = was; }
+      g.world.removeSystem(this.system);
+      this.give();
       document.body.classList.remove('circus-mode');
       this.audio.stop();
       this.stage.restoreCamera();

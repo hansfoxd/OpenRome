@@ -137,7 +137,7 @@
       this.keys.Numpad1 = this.keys.Digit1; this.keys.Numpad2 = this.keys.Digit2; this.keys.Numpad3 = this.keys.Digit3; this.keys.Numpad4 = this.keys.Digit4;
       this.keys.NumpadEnter = this.keys.Enter;
       act.appendChild(back); act.appendChild(go);
-      s.appendChild(el('div', 'keys', '<kbd>1</kbd> to <kbd>4</kbd> choose a faction · <kbd>Tab</kbd> drive or watch · <kbd>Enter</kbd> start · <kbd>Backspace</kbd> or <kbd>J</kbd> back to the city.<br>Driving: <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> whip · <kbd>S</kbd> check the team · <kbd>Q</kbd> <kbd>E</kbd> lean into the turn · <kbd>F</kbd> cut the reins after a wreck · <kbd>C</kbd> camera (first person, chase, stands) · mouse: look round in first person · <kbd>Esc</kbd> pause · <kbd>J</kbd> twice, leave. In the stands: mouse or arrows look, <kbd>A</kbd> <kbd>D</kbd> move along the row, <kbd>Z</kbd> or the right mouse button zoom, <kbd>C</kbd> follow the leader.<br>'
+      s.appendChild(el('div', 'keys', '<kbd>1</kbd> to <kbd>4</kbd> choose a faction · <kbd>Tab</kbd> drive or watch · <kbd>Enter</kbd> start · <kbd>Backspace</kbd> back to the city.<br>Driving: <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> whip · <kbd>S</kbd> check the team · <kbd>Q</kbd> <kbd>E</kbd> lean into the turn · <kbd>F</kbd> cut the reins after a wreck · <kbd>C</kbd> camera (first person, chase, stands) · mouse: look round in first person · <kbd>Esc</kbd> pause · <kbd>Backspace</kbd> twice, leave. In the stands: mouse or arrows look, <kbd>A</kbd> <kbd>D</kbd> move along the row, <kbd>Z</kbd> or the right mouse button zoom, <kbd>C</kbd> follow the leader.<br>'
         + 'Keep to your lane until the white line, then take the turn at the meta as tight as the horses allow, but not tighter: a wheel that lifts means a naufragium.<br>Use the whip as you come out of a turn, when its bar glows gold. Used too soon or in the turn it only tires the horses. Ride close behind another chariot to rest them, and save some strength for the last laps.'));
       this.root.appendChild(s);
     }
@@ -197,7 +197,7 @@
       for (const [t, f, cls] of [['Resume (Esc)', onResume, 'go'], ['Run it again (R)', onRestart, 'plain'], ['Leave the games (Backspace)', onLeave, 'plain']]) {
         const b = el('button', cls, t); b.addEventListener('click', f); r.appendChild(b);
       }
-      p.appendChild(el('div', 'keys', 'Esc or Enter resumes · R runs it again · Backspace or J leaves'));
+      p.appendChild(el('div', 'keys', 'Esc or Enter resumes · R runs it again · Backspace leaves'));
       this.root.appendChild(p);
     }
 

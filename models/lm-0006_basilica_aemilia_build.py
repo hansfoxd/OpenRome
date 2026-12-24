@@ -2,7 +2,8 @@
 
     blender --background --factory-startup --python models/lm-0006_basilica_aemilia_build.py
 
-Builds lm-0006_basilica_aemilia_L0 and _L1 in collection `export`, saves the .blend and exports the .glb.
+Builds lm-0006_basilica_aemilia_L0, _L1, _inside (the bankers' tables and the shops) and _rooms (for the shading) in collection
+`export`, saves the .blend and exports the .glb, with _inside.json (lamps, people).
 Origin: centre of the whole footprint (steps included) on the ground (Z = 0 is the Forum pavement; hall floor at +1.2).
 The hall itself is centred 5.8 m behind the origin (-Y), see YO.
 +Y is the front and points south-west on the plan (heading 208), towards the Forum and the Via Sacra:
@@ -10,10 +11,13 @@ the two-storey arcade of the tabernae is at +Y, the rear wall (towards the Templ
 Nerva) at -Y. +X runs north-west along the hall (Curia and Argiletum), -X south-east (Temple of Antoninus
 and Faustina).
 """
-import bpy, bmesh, math, os
+import bpy, bmesh, math, os, sys
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
+sys.path.insert(0, HERE)
+import lm_cella as CE
+import lm_inside as I
 NAME = 'lm-0006_basilica_aemilia'
 
 # ---------------------------------------------------------------- dimensions
@@ -43,7 +47,8 @@ ARC_TOP1 = 8.4               # lower arcade storey top
 ARC_TOP2 = 12.6              # upper arcade top, cornice to 13.2
 
 PALETTE = {'tufa': 0x9c8a68, 'brick': 0xa8654a, 'travertine': 0xddd2bc, 'marble': 0xeeeae0,
-           'marble_cipollino': 0x8fa58c, 'tile': 0xb06a48}
+           'marble_cipollino': 0x8fa58c, 'tile': 0xb06a48,
+           'timber': 0x7b5b3d, 'bronze_dark': 0x6e5530, 'bronze_gilt': 0xd4af4e, 'cloth': 0xcdbf9d, 'painted_red': 0xa3402e}
 
 
 class Sink:
@@ -273,6 +278,144 @@ def build_L0():
     return s
 
 
+def rooms(s):
+    """The hall for the shading, clear of the roofs, its clerestory, and the shops. The portico is left out: it is open to the Forum."""
+    CE.box(s, -HALL_X - 0.05, HALL_X + 0.05, YR1 - 0.05, YF0 + 0.05, ZF + 0.05, 14.42, CE.ROOM)
+    CE.box(s, -HALL_X - 0.04, HALL_X + 0.04, NAVE_Y0 + 0.6, NAVE_Y1 - 0.6, 14.5, CLER, CE.ROOM)
+    for i in range(BAYS):
+        CE.box(s, bay_cx(i) - 2.55, bay_cx(i) + 2.55, YF1 - 0.05, YT1 - 0.75, ZF + 0.02, 7.95, CE.ROOM)
+
+
+# What is sold in each of the twelve shops, from the south-east end; the three passages between them have none (est; bankers had
+# their tables along this side of the Forum, the rest are trades known round it).
+SHOPS = {0: 'bank', 2: 'cloth', 3: 'bank', 4: 'perfume', 5: 'books', 6: 'bank', 8: 'bank', 9: 'jewels', 10: 'silver', 11: 'bank', 12: 'cloth', 14: 'bank'}
+
+
+def goods(s, kind, x0, x1, y0, y1, z, step=0.34):
+    """Wares along a shelf or a counter, by the kind of shop."""
+    n, y = max(1, int((x1 - x0) / step)), (y0 + y1) / 2
+    for i in range(n):
+        x, k = x0 + (i + 0.5) * (x1 - x0) / n, (i * 7 + int(z * 10)) % 5
+        if kind == 'bank':                                       # heaps of coin, and tablets
+            if k < 3:
+                CE.drum(s, x, y, 0.075, 0.05, z - 0.01, z + 0.05 + 0.02 * k, 'bronze_gilt' if k == 1 else 'bronze_dark', 6)
+            else:
+                CE.box(s, x - 0.11, x + 0.11, y - 0.09, y + 0.09, z - 0.01, z + 0.05, 'timber')
+        elif kind == 'perfume':                                  # flasks
+            h = 0.12 + 0.05 * k
+            CE.drum(s, x, y, 0.05, 0.075, z - 0.01, z + h * 0.6, 'marble' if k % 2 else 'cloth', 6)
+            CE.drum(s, x, y, 0.03, 0.045, z + h * 0.55, z + h, 'marble' if k % 2 else 'cloth', 6)
+        elif kind == 'books':                                    # rolls, their ends to the front
+            CE.box(s, x - 0.13, x + 0.13, y0 + 0.02, y1 - 0.02, z - 0.01, z + 0.08, 'cloth')
+            CE.box(s, x - 0.08, x + 0.08, y0 + 0.03, y1 - 0.03, z + 0.07, z + 0.15, 'painted_red' if k == 2 else 'cloth')
+        elif kind == 'cloth':                                    # folded stuffs
+            CE.box(s, x - 0.14, x + 0.14, y0 + 0.02, y1 - 0.02, z - 0.01, z + 0.1 + 0.04 * k, 'painted_red' if k in (1, 4) else 'cloth')
+        elif kind == 'silver':                                   # cups and jugs
+            CE.drum(s, x, y, 0.04, 0.09, z - 0.01, z + 0.1 + 0.03 * k, 'marble' if k % 2 else 'bronze_gilt', 8)
+        else:                                                    # trays of rings and pearls
+            CE.box(s, x - 0.12, x + 0.12, y - 0.1, y + 0.1, z - 0.01, z + 0.03, 'painted_red')
+            CE.box(s, x - 0.05, x + 0.05, y - 0.03, y + 0.03, z + 0.02, z + 0.06, 'bronze_gilt' if k % 2 else 'marble')
+
+
+def shop(s, hall, i, kind):
+    """One taberna: a floor, a loft of boards overhead, a counter with room to pass at its east end, shelves at the back, a lamp."""
+    xc, z = bay_cx(i), ZF + 0.03
+    CE.box(s, xc - 2.46, xc + 2.46, 16.02, YT1 - 0.75, ZF - 0.05, z, 'timber')
+    CE.box(s, xc - 2.6, xc + 2.6, 15.95, YT1 - 0.72, ZF + 4.0, ZF + 4.12, 'timber')
+    CE.box(s, xc - 2.2, xc + 1.3, 18.5, 19.1, z - 0.01, z + 0.92, 'timber')                      # the counter
+    CE.box(s, xc - 2.26, xc + 1.36, 18.44, 19.16, z + 0.9, z + 0.97, 'marble')
+    goods(s, kind, xc - 2.0, xc + 0.9, 18.6, 19.0, z + 0.97)
+    if kind == 'bank':
+        I.chest(s, xc - 1.9, xc - 0.7, 16.2, 16.9, z)
+        I.chest(s, xc + 0.3, xc + 1.3, 16.2, 16.9, z, 0.55)
+        levels = (1.5,)
+    else:
+        levels = (0.5, 1.1, 1.7, 2.3)
+    for h in levels:
+        CE.box(s, xc - 2.35, xc + 2.35, 16.05, 16.42, z + h - 0.05, z + h, 'timber')
+        goods(s, kind, xc - 2.25, xc + 2.25, 16.08, 16.4, z + h, 0.42)
+    hall.lamp(xc - 1.95, 18.8, z + 1.16, 1.8)
+    CE.drum(s, xc - 1.95, 18.8, 0.09, 0.05, z + 0.96, z + 1.1, 'bronze_dark', 6)
+    hall.node('B%d' % i, xc + 0.6, 20.3, z, 'P%d' % i)
+    hall.node('C%d' % i, xc + 1.9, 20.0, z, 'B%d' % i)
+    hall.node('K%d' % i, xc + 1.9, 17.8, z, 'C%d' % i)
+    hall.spot('stand', 'K%d' % i, xc - 0.5, 17.8, z, 0, 'shop', keep=1)
+    hall.spot('stand', 'B%d' % i, xc - 0.4, 19.75, z, 180, 'shop')
+    hall.spot('stand', 'B%d' % i, xc - 1.3, 19.8, z, 170, 'shop')
+
+
+def exchange(s):
+    """The hall and the shops at work, all est: bankers behind tables in the nave, an auction at the west end, lamps on stands
+    between the columns, benches, and people doing business. Returns the lamps and the people."""
+    z = ZF + 0.16
+    hall = I.Hall(off=(0.0, -YO))
+    gap = lambda k: COL_X0 + COL_PITCH * (k + 0.5)                 # between two columns
+    # the ways: the portico, the shops and passages off it, the front aisle, the nave
+    hall.node('SW', bay_cx(1), 31.2, -0.6, door=True)
+    hall.node('S0', 0, 31.2, -0.6, door=True)
+    hall.node('SE', bay_cx(13), 31.2, -0.6, door=True)
+    for i in range(BAYS):
+        hall.node('P%d' % i, bay_cx(i), 23.8, ZF + 0.02, *(['P%d' % (i - 1)] if i else []))
+    for i, a in ((1, 'SW'), (7, 'S0'), (13, 'SE')):
+        x = bay_cx(i)
+        hall.node('T%d' % i, x, 28.2, ZF, a, 'P%d' % i)
+        hall.node('Q%d' % i, x, 15.2, ZF + 0.05, 'P%d' % i)
+        hall.node('A%d' % i, x, 11.9, z, 'Q%d' % i)
+    marks = (1, 3, 5, 7, 9, 11, 13)
+    for n, k in enumerate(marks):
+        hall.node('F%d' % k, gap(k), 11.9, z, *(['F%d' % marks[n - 1]] if n else []))
+        hall.node('N%d' % k, gap(k), 4.6, z, 'F%d' % k, *(['N%d' % marks[n - 1]] if n else []))
+        hall.node('R%d' % k, gap(k), -6.0, z, 'N%d' % k)
+    hall.links += [['A1', 'F1'], ['A7', 'F7'], ['A13', 'F13']]
+    for i, kind in SHOPS.items():
+        shop(s, hall, i, kind)
+        hall.spot('stand', 'P%d' % i, bay_cx(i) + 1.7, 22.3, ZF + 0.02, 200, 'business')
+    # bankers' tables in the nave
+    for k in (4, 6, 8, 10, 12):
+        x = COL_X0 + COL_PITCH * k + 2.375
+        near = 'N%d' % (k + 1 if k + 1 in marks else k - 1)
+        I.table(s, x - 1.1, x + 1.1, -0.6, 0.15, z, top='marble')
+        goods(s, 'bank', x - 0.95, x + 0.95, -0.45, 0.0, z + 0.78)
+        I.chest(s, x - 0.45, x + 0.45, -2.3, -1.75, z, 0.5)
+        hall.spot('stand', near, x, -1.1, z, 0, 'bank', keep=1, via=hall._at(x + 1.7, -0.4, z))
+        for d in (-0.55, 0.55):
+            hall.spot('stand', near, x + d, 0.85, z, 180 - 12 * d, 'bank')
+    # the auction: a block for the crier, and what is under the hammer
+    xa = gap(1) - 1.4
+    CE.box(s, xa - 1.9, xa - 0.7, 2.2, 3.6, z - 0.01, z + 0.5, 'timber')
+    I.table(s, xa - 1.9, xa - 0.9, 4.4, 5.6, z)
+    CE.drum(s, xa - 1.4, 4.8, 0.09, 0.2, z + 0.77, z + 1.15, 'bronze_gilt', 8)
+    CE.drum(s, xa - 1.5, 5.3, 0.12, 0.1, z + 0.77, z + 1.05, 'bronze_dark', 8)
+    I.chest(s, xa - 2.0, xa - 1.0, 0.4, 1.0, z)
+    I.bench(s, xa - 1.9, xa - 1.4, -1.6, -0.2, z)
+    for i in range(12):
+        r, a = 2.6 + 1.0 * (i // 6), math.radians(-55 + 22 * (i % 6) + 9 * (i // 6))
+        hall.spot('stand', 'N1', xa - 1.0 + r * math.cos(a), 2.9 + r * math.sin(a), z, 270 - math.degrees(a), 'auction')
+    # benches between the columns of the nave, on its rear side
+    for k in (3, 5, 7, 9, 11, 13):
+        x = gap(k)
+        I.bench(s, x - 1.2, x + 1.2, -7.7, -7.28, z)
+        for d in (-0.75, 0.0, 0.75):
+            hall.spot('sit', 'R%d' % k, x + d, -7.49, z, 0, 'business')
+    for node, x, y, n in (('F3', gap(3), 12.9, 3), ('F5', gap(5) + 1.2, 12.6, 2), ('F9', gap(9), 12.7, 3), ('F11', gap(11) - 1, 12.6, 2), ('N3', gap(3) + 1.5, 6.2, 3),
+                          ('N7', 0.0, 6.6, 3), ('N11', gap(11), 6.3, 2), ('N13', gap(13), 2.6, 3), ('R5', gap(5), -5.2, 2), ('R11', gap(11), -5.0, 3)):
+        hall.group(node, x, y, z, n, 'business', 0.7, x)
+    # lamps: beside the columns of the nave, and along the front wall
+    for k in range(0, COL_N, 2):
+        hall.stand(s, COL_X0 + k * COL_PITCH, NAVE_Y1 - 1.35, z, 2.0, 2.4)
+        hall.stand(s, COL_X0 + k * COL_PITCH, NAVE_Y0 + 1.35, z, 2.0, 2.4)
+    for k in (2, 5, 9, 12):
+        hall.stand(s, COL_X0 + k * COL_PITCH, 13.9, z, 2.0, 2.2)
+    for x in (-20.0, 0.0, 20.0):
+        hall.stand(s, x, -13.8, z, 2.0, 2.2)
+    people = hall.people('market', ['Visitor', 'Someone doing business in the Basilica Aemilia.'], [6.5, 18.5], [[6.5, 45], [8, 85], [12, 66], [15, 80], [17.5, 40]],
+                         women=0.18, stay=dict(sit=[60, 240], stand=[20, 90]), radius=100, words=dict(
+                             bank=['Man of money', 'A banker, a changer of coin or one of their clients, in the Basilica Aemilia.'],
+                             shop=['Man of the shops', 'Someone selling or buying in the shops of the Basilica Aemilia.'],
+                             auction=['Bidder', 'Someone at the auction in the Basilica Aemilia.']))
+    return hall, people
+
+
 def build_L1():
     s = Sink()
     podium(s)
@@ -334,7 +477,13 @@ def main():
     ref = bpy.data.collections.new('ref')
     sc.collection.children.link(exp)
     sc.collection.children.link(ref)
-    l0 = make_object(NAME + '_L0', build_L0(), exp)
+    near, fit = build_L0(), Sink()
+    rooms(near)
+    make_object(NAME + '_rooms', CE.split_rooms(near), exp)
+    l0 = make_object(NAME + '_L0', near, exp)
+    hall, people = exchange(fit)
+    make_object(NAME + '_inside', fit, exp)                    # loaded by the game when one comes near
+    I.write_json(HERE, NAME, hall, people)
     l1 = make_object(NAME + '_L1', build_L1(), exp)
     out = {}
     for ob in (l0, l1):

@@ -621,6 +621,7 @@
       votives: { title: 'Votive offerings', about: 'Small figures and heads left at a shrine.', known: 'Thousands were found in the Tiber.', make: true, solid: 'box' },
       god_litter: { title: 'Image for a procession', about: 'A gilded god on a carrying frame.', known: 'Images on frames are on reliefs of processions.', make: true, solid: 'box' },
       garland_posts: { title: 'Garlands on posts', about: 'Laurel hung between posts for a feast day.', known: 'Laurel was hung at feasts; the posts are a guess.', make: true, solid: 'none' },
+      wall_garland: { title: 'Garland on a wall', about: 'Laurel hung between two gilded bosses, with red ribbons. Point at a wall.', known: 'Carved in stone on altars and temple walls, in place of the real ones.', make: true, solid: 'none', mount: 'wall' },
       isis_things: { title: 'Things of Isis', about: 'A silver jug, a sistrum and a basket, on a white stand.', known: 'In paintings from Herculaneum.', make: true, solid: 'box' },
       tombstone: { title: 'Tombstone', about: 'A stele with a portrait and an inscription.', known: 'Thousands survive.', make: true, solid: 'box' },
       grave_altar: { title: 'Grave altar', about: 'A tomb in the shape of an altar.', known: 'Hundreds survive in Rome.', make: true, solid: 'box' },

@@ -1,7 +1,6 @@
 """lm-0037 Aedes Herculis Victoris et Portuni: the two small temples of the Forum Boarium by the Tiber port, as in AD 211:
 the round marble temple of Hercules Victor (20 Corinthian columns round a circular cella) and the rectangular Temple of
-Portunus (tufa and travertine under white stucco, a tetrastyle Ionic porch, half-columns on the cella). Spec:
-the design.
+Portunus (tufa and travertine under white stucco, a tetrastyle Ionic porch, half-columns on the cella).
 
     blender --background --factory-startup --python models/lm-0037_aedes_herculis_victoris_et_portuni_build.py
 

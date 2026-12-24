@@ -27,10 +27,11 @@
   const RIVER_REACH = 70;
   /**
    * The talk of the street: people are heard within `reach` m, the near ones most (`Crowd.heard`); up to `few` of them make no crowd; `full` of
-   * them sound as the recording does, more are louder, up to `most` times. (est)
+   * them make a full street. A great many are hardly louder than that, never more than `most` times the recording, but duller, down to `edge` Hz:
+   * a low murmur and not a din. (est)
    */
-  const TALK = { reach: 38, few: 0.6, full: 10, most: 1.8, bend: 1.15 };
-  const GUESTS = { full: 8, most: 1.5 }; // the same for those in a popina, each counting as one
+  const TALK = { reach: 38, few: 0.6, full: 8, most: 0.55, bend: 1.15, edge: 1200 };
+  const GUESTS = { full: 8, most: 1 }; // the same for those in a popina, each counting as one
   const TAVERN_REACH = 18; // m from the middle of a popina
   const STREETS = 45; // m above the ground at which the streets are no longer heard one by one
   const TURN = 2.5, PUSH = 400; // rad/s and m/s2 in flight at which the air swooshes most
@@ -318,11 +319,11 @@
       const right = [Math.cos(t.yaw), Math.sin(t.yaw)], lean = (x, z, wide) => { const l = Math.hypot(x, z); return l < 0.1 ? 0 : ((x * right[0] + z * right[1]) / l) * Math.min(1, l / wide) * 0.7; };
       const folk = this.crowd && low > 0 ? this.crowd.heard(t.x, eye, t.z, TALK.reach, Rome.clock.t) : { n: 0, x: t.x, z: t.z };
       const talk = 1 - Math.exp(-Math.max(0, folk.n - TALK.few) / 5.5); // how lively it is, 0 to 1
-      const voices = Math.min(TALK.most, Math.pow(Math.max(0, folk.n - TALK.few) / (TALK.full - TALK.few), TALK.bend)); // and how loud they are together
+      const many = Math.max(0, folk.n - TALK.few) / (TALK.full - TALK.few), voices = TALK.most * (1 - Math.exp(-Math.pow(many, TALK.bend))); // and how loud they are together
       const hall = this.halls.some((p) => Math.hypot(p[0] - t.x, p[1] - t.z) < MACELLUM);
       const market = work * (hall ? 1 : MARKETS[quarter.id] || 0);
       const street = voices * low * out, hum = HUM.level * dens * day * ramp(agl, HUM.from, 60) * clamp(1 - agl / HUM.gone);
-      const heard = { edge: Math.min(dulled(shut, 900), dulled(agl / 60, HUM.edge)), lean: lean(folk.x - t.x, folk.z - t.z, 15) * low };
+      const heard = { edge: Math.min(dulled(1 - Math.exp(-many), TALK.edge), dulled(shut, 900), dulled(agl / 60, HUM.edge)), lean: lean(folk.x - t.x, folk.z - t.z, 15) * low };
       wanted.set('street', Object.assign({ role: 'bed.street', level: Math.max(street * Math.sqrt(1 - market), hum) }, heard));
       wanted.set('market', Object.assign({ role: 'bed.market', level: street * Math.sqrt(market) }, heard));
 
@@ -382,7 +383,7 @@
 
       // A popina: the talk of its guests all round when one is in it, from its door when one is not, and cups, dice and stools from where they sit.
       for (const h of Rome.bathers ? Rome.bathers.houses.values() : []) {
-        if (!h.tavern || h.quiet) continue;
+        if (!h.tavern || h.quiet || h.hush) continue;
         const dx = h.centre[0] - t.x, dz = h.centre[1] - t.z, d = Math.hypot(dx, dz, agl > 6 ? agl : 0), guests = d < TAVERN_REACH ? h.people.filter((p) => p.settled) : [];
         if (!guests.length) continue;
         const near = roof ? clamp((TAVERN_REACH - d) / 10) : 0.4 * Math.pow(1 - d / TAVERN_REACH, 2), full = Math.min(GUESTS.most, guests.length / GUESTS.full);

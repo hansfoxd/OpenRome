@@ -9,7 +9,7 @@
   'use strict';
   const C = (Rome.ides = Rome.ides || {});
   const RECORD = 'lm-0032';
-  const QUIET = ['Crosshair', 'Markers', 'UserMarks', 'TravelMark', 'Speech']; // systems of the walk that rest meanwhile
+  const REST = ['UserMarks', 'TravelMark', 'Speech']; // systems of the walk that rest meanwhile, with those of ui/screen.js
   const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyP'];
   const PACE = 1.9, FAST = 3.8; // m/s
   const EYES = 1.62; // m over the floor while walking
@@ -25,10 +25,10 @@
       this.ui = new C.Ui();
       const [, player, t, , body, eye] = this._eye();
       this.was = {
-        at: { x: t.x, y: t.y, z: t.z, yaw: t.yaw, pitch: t.pitch }, flying: player.flying, grounded: body.grounded, eyeHeight: eye.eyeHeight, zoom: eye.zoom, systems: [],
+        at: { x: t.x, y: t.y, z: t.z, yaw: t.yaw, pitch: t.pitch }, flying: player.flying, grounded: body.grounded, eyeHeight: eye.eyeHeight, zoom: eye.zoom,
       };
       this.half = Math.tan((game.render.camera.fov * Math.PI) / 360) * eye.zoom; // of the plain view (ecs/systems/player.js)
-      for (const s of game.world.systems) if (QUIET.includes(s.name)) { this.was.systems.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(game, 'ides', REST);
       game.input.release();
       this._key = (e) => this._onKey(e);
       window.addEventListener('keydown', this._key, true);
@@ -110,8 +110,8 @@
     leave() {
       const g = this.game, w = this.was, [, player, t, , body, eye] = this._eye();
       window.removeEventListener('keydown', this._key, true);
-      g.world.systems.splice(g.world.systems.indexOf(this.system), 1);
-      for (const [s, on] of w.systems) { if (on === undefined) delete s.enabled; else s.enabled = on; }
+      g.world.removeSystem(this.system);
+      this.give();
       g.render.camera.clearViewOffset();
       Object.assign(t, w.at);
       player.flying = w.flying;

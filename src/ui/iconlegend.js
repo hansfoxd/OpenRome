@@ -1,9 +1,9 @@
 /**
  * IconLegend: what the icons over the city mean, at the left while they are switched on (Y, ecs/systems/markers.js). It lists
  * the kinds that are on the map now and draws them from render/icons.js as the pins are, so a new kind is in it by itself.
- * Its name is that of the travel menu (plan/places.js) or the one in render/icons.js. The paintings (ecs/systems/paintings.js)
- * and the person's own markers are among them once there are any. Under a line come the pins that do not go with Y: the ways in
- * to the games (ui/gamesgate.js). While the mouse is free (Ctrl+Y or Esc) a click on a kind leaves its icons out or brings them
+ * Its name is that of the travel menu (plan/places.js) or the one in render/icons.js. The person's own markers
+ * are among them once there are any. Under a line come the icons that do not go with Y: the ways in to the games (ui/gamesgate.js)
+ * and the paintings (ecs/systems/paintings.js). While the mouse is free (Ctrl+Y or Esc) a click on a kind leaves its icons out or brings them
  * back; the choice is kept with the settings.
  */
 (function (Rome) {
@@ -25,14 +25,14 @@
     _kinds() {
       const g = this.game, kinds = g.markers.kinds();
       if (g.marks.all.length) kinds.push('marker');
-      if (g.paintings && g.paintings.records().length) kinds.push('painting');
       return kinds;
     }
 
-    /** The kinds of pin that are there without Y. */
+    /** The kinds of icon that are there without Y. */
     _always() {
       const kinds = new Set();
       for (const door of Rome.gamesDoors || []) if (this.game.entrances.spot(door)) kinds.add(door.glyph);
+      if (this.game.paintings.records().length) kinds.add('painting');
       return [...kinds];
     }
 

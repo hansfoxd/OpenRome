@@ -1,8 +1,8 @@
 /**
  * Map-marker icons for the monuments (ecs/systems/markers.js). One flat white glyph per landmark `use`
  * (plan/schema.js LANDMARK_USES) on a coloured pin, drawn once from SVG path data on a 24 by 24 grid into a
- * small canvas, so a frame only copies sprites. Colours come from the palette (icon*). The ways in to the games have a painted
- * medallion on a stand instead (render/emblems.js, render/gamestand.js).
+ * small canvas, so a frame only copies sprites. Colours come from the palette (icon*). The ways in to the games, and the paintings, have a painted
+ * medallion on a stand (render/emblems.js, render/gamestand.js).
  */
 (function (Rome) {
   'use strict';
@@ -22,7 +22,7 @@
     popina: 'M2.5 11.5h19a9.5 8 0 0 1-6 7.4V21h-7v-2.1a9.5 8 0 0 1-6-7.4zM7.8 3c1.7 1.5-.8 2.7.7 4.2.5.6.4 1.4 0 2.3h-1.7c.6-1.6-1.2-2-.8-3.8.2-1.1 1-1.8 1.8-2.7zM12 3c1.7 1.5-.8 2.7.7 4.2.5.6.4 1.4 0 2.3h-1.7c.6-1.6-1.2-2-.8-3.8.2-1.1 1-1.8 1.8-2.7zM16.2 3c1.7 1.5-.8 2.7.7 4.2.5.6.4 1.4 0 2.3h-1.7c.6-1.6-1.2-2-.8-3.8.2-1.1 1-1.8 1.8-2.7z', // steaming bowl: an eating house, not a use but the `icon` of its record
     // not uses of a monument
     marker: 'M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z', // star: the person's own markers (ui/usermarks.js)
-    painting: 'M2 4h20v16H2zM4.5 6.5v11h15v-11zM5.5 16.5l4.5-6 3 3.5 2-2.2 3.5 4.7zM15.5 7.8a1.4 1.4 0 1 0 .1 0z', // framed picture: where a painter stood (ecs/systems/paintings.js)
+    painting: 'M2 4h20v16H2zM4.5 6.5v11h15v-11zM5.5 16.5l4.5-6 3 3.5 2-2.2 3.5 4.7zM15.5 7.8a1.4 1.4 0 1 0 .1 0z', // framed picture: the way to a painting from afar (ecs/systems/paintings.js)
     travel: 'M5 2.5h2.2V22H5zM8.4 3.5H21l-3.6 4.6L21 12.7H8.4z', // flag: the travel marker (ui/travelmark.js)
     special: 'M6 4h12l4 6H2zM2.8 11.5h4.7l3 8.2zM9.2 11.5h5.6L12 20.5zM16.5 11.5h4.7l-7.7 8.2z', // gem: places with more to do (plan/places.js)
     // the other kinds of place in the travel menu (plan/places.js)
@@ -37,7 +37,7 @@
   };
   const FALLBACK = 'civic';
   /** Names in the legend (ui/iconlegend.js) of the icons that are not a kind of place in the travel menu (plan/places.js GROUPS). */
-  const TITLES = { popina: 'Eating houses', games: 'Arena games', races: 'Chariot races', shows: 'Theatre shows', dice: 'Dice games', history: 'Moments of history', painting: 'Paintings of the place' };
+  const TITLES = { popina: 'Eating houses', games: 'Arena games', races: 'Chariot races', shows: 'Theatre shows', dice: 'Dice games', history: 'Moments of history', painting: 'Paintings' };
 
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   const cache = new Map();

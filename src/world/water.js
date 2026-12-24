@@ -17,17 +17,20 @@
     const isPoint = Rome.schema.isPoint;
     const pos = [];
     const owners = [];
-    const uv = [];
+    const uv = [], col = [];
+    const river = new THREE.Color(Rome.palette.river), clear = new THREE.Color(Rome.palette.water);
+    let tint = clear;
     const surface = Rome.textures.of('water');
     const tri = (a, b, c) => {
       pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      for (const p of [a, b, c]) uv.push(p[0] / surface.size, p[2] / surface.size, surface.layer);
+      for (const p of [a, b, c]) { uv.push(p[0] / surface.size, p[2] / surface.size, surface.layer); col.push(tint.r, tint.g, tint.b); }
     };
 
     for (const rec of plan.records('waters')) {
       const ring = rec.polygon;
       if (rec.state !== 'open' || !Array.isArray(ring) || ring.length < 3 || !ring.every(isPoint)) continue;
       owners.push({ from: pos.length / 9, kind: 'waters', id: rec.id });
+      tint = rec.type === 'river' ? river : clear;
       let y = rec.surface;
       if (!Number.isFinite(y)) {
         // No surveyed level: lie just above the lowest ground on the outline.
@@ -50,6 +53,7 @@
       const pts = rec.points;
       if (rec.state !== 'open' || (rec.type === 'canal' && Rome.canals) || !Array.isArray(pts) || pts.length < 2 || !pts.every(isPoint)) continue;
       owners.push({ from: pos.length / 9, kind: 'watercourses', id: rec.id });
+      tint = clear;
       const half = (rec.width || 1) / 2;
       const v = (x, z) => [x, terrain.heightAt(x, z) + LIFT, z];
       for (let i = 0; i < pts.length - 1; i++) {
@@ -70,6 +74,7 @@
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aTex', new THREE.Float32BufferAttribute(uv, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, material);
     mesh.userData.owners = owners;

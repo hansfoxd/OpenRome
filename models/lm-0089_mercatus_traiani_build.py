@@ -8,7 +8,7 @@ round which the hemicycle turns, is (0, 0) and lies CIRCLE_Y in front of the ori
 
 From the forum up the slope: the Great Hemicycle (eleven shops, a corridor with arched windows, a terrace), a hall at each of its ends,
 then the Via Biberatica on a platform 11 m above the forum street, and behind that the Great Hall and the Central Body. The arrangement
-follows the standing remains (sources in the research file); the only measured sizes are the hall's 32 by 8 m, all others are estimates.
+follows the standing remains; the only measured sizes are the hall's 32 by 8 m, all others are estimates.
 """
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
@@ -103,8 +103,8 @@ def hip(s, pts, z, rise, over=0.7):
 
 # ---------------------------------------------------------------- openings
 def opening(f, u, z, w, h, kind, near):
-    """One opening on a wall face, in the frame f (x along the wall, y out of it): the dark rectangle that the game draws a room in
-    (the design), and round it, standing proud, what makes it a window or a shop. Far off only the rectangle is left."""
+    """One opening on a wall face, in the frame f (x along the wall, y out of it): the dark rectangle that the game draws a room in,
+    and round it, standing proud, what makes it a window or a shop. Far off only the rectangle is left."""
     a, b, y = u - w / 2, u + w / 2, 0.06
     f.poly([(a, y, z), (b, y, z), (b, y, z + h), (a, y, z + h)], (0, 1, 0), 'shadow')
     if not near:

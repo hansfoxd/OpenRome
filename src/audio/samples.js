@@ -9,7 +9,7 @@
  *   level  loudness, 1 as in the pack, where all recordings are equally loud; the games need more, their mix is turned down
  *   run    [least, most, s from one to the next]: blows come in runs, of one tool each, that is of names that differ only
  *          in their number (hammerA1, hammerA2). `whole` are the names of recordings that are a run already
- *   cut    s after which the recording fades out; soft: Hz above which it is dulled (both optional)
+ *   cut    s after which the recording fades out; soft: Hz above which it is dulled, also for one that runs on (both optional)
  * Some roles run on (RUNS): their recordings are loops (`loop`), closed by tools/sfx/build_recordings.py.
  *
  * The packs are asked for when the sound starts, at the first click, not with the page; those of the backgrounds and the games
@@ -82,17 +82,21 @@
     return (last[key] = fresh[Math.floor(Math.random() * fresh.length)]);
   }
 
+  /** The way into `dest` through a filter that dulls what is above `hz`. */
+  function dull(ctx, hz, dest) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = hz; f.Q.value = 0.5;
+    f.connect(dest);
+    return f;
+  }
+
   function start(ctx, m, name, dest, at, rate, level) {
     if (ctx.currentTime - at > LATE) return;
     const s = ctx.createBufferSource(), g = ctx.createGain(), t = Math.max(at, ctx.currentTime);
     s.buffer = buffers[name];
     s.playbackRate.value = rate;
     g.gain.value = level;
-    if (m.soft) {
-      const f = ctx.createBiquadFilter();
-      f.type = 'lowpass'; f.frequency.value = m.soft; f.Q.value = 0.5;
-      s.connect(f); f.connect(g);
-    } else s.connect(g);
+    s.connect(m.soft ? dull(ctx, m.soft, g) : g);
     g.connect(dest);
     s.start(t);
     if (m.cut) {
@@ -154,7 +158,7 @@
       L.own = m.rate || 1;
       s.playbackRate.value = L.own * L.k;
       g.gain.value = levelOf(m);
-      s.connect(g); g.connect(dest);
+      s.connect(m.soft ? dull(ctx, m.soft, g) : g); g.connect(dest);
       s.start(0, PAD + Math.random() * long);
       held[L.name] = (held[L.name] || 0) + 1;
     }).catch((err) => { console.error(err.message); });

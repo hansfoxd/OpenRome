@@ -2,8 +2,8 @@
 
     blender --background --factory-startup --python models/lm-0005_curia_iulia_build.py
 
-Builds lm-0005_curia_iulia_L0 and _L1 in collection `export`, saves the .blend and exports the .glb next to
-this script. Origin: centre of plinth plus porch plus stair on the pad level (Z = 0); the facade, porch and
+Builds lm-0005_curia_iulia_L0, _L1, _inside (what a meeting needs) and _rooms (for the shading) in collection `export`, saves the
+.blend and exports the .glb next to this script, with _inside.json (lamps, senators). Origin: centre of plinth plus porch plus stair on the pad level (Z = 0); the facade, porch and
 stair face +Y. Every shell is closed; overlapping shells never share a plane.
 """
 import bpy, bmesh, math, os, sys
@@ -12,10 +12,11 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
 sys.path.insert(0, HERE)
 import lm_cella as CE
+import lm_inside as I
 
 NAME = 'lm-0005_curia_iulia'
 PALETTE = {'stucco_white': 0xeee6d3, 'marble': 0xeeeae0, 'brick': 0xa8654a, 'bronze': 0x9a7a3c,
-           'bronze_dark': 0x6e5530, 'tile': 0xb06a48}
+           'bronze_dark': 0x6e5530, 'tile': 0xb06a48, 'timber': 0x7b5b3d, 'cloth': 0xcdbf9d}
 
 # Numbers are written in the frame of the hall (centre of the hall at y = 0) and moved by YC at the end.
 SKIRT = -1.0                         # plinth reaches 1 m below the pad
@@ -210,6 +211,46 @@ def senate(s):
     s.box(-0.72, 0.72, yb + 4.18, yb + 5.32, z + 1.03, z + 1.2, 'marble')
 
 
+def session(s):
+    """What a meeting of the Senate needs besides (all est): lamps on stands, the clerks' table with their tablets beside the
+    dais, their stools, and the box of scrolls. Returns the lamps and the people: senators on the benches, who come in by the porch."""
+    z, tier = Z_F + 0.06, lambda k: Z_F + 0.06 + 0.24 * (k + 1)
+    hall = I.Hall(off=(0.0, -YC))
+    for sx in (-1, 1):
+        for y in (-8.35, 10.65):                                                          # at the foot of the steps
+            hall.stand(s, sx * 2.45, y, z, 1.9, 2.4)
+        for y in (-7.9, 0.9, 9.7):                                                        # along the walls, on the top step
+            hall.stand(s, sx * 8.85, y, tier(2), 1.8, 2.2)
+    yb = -HY + WALL
+    for sx in (-1, 1):                                                                    # the clerks of the acta, before the dais
+        x = sx * 3.55
+        I.table(s, x - 0.55, x + 0.55, yb + 3.95, yb + 4.45, z)
+        CE.box(s, x - 0.35, x - 0.05, yb + 4.05, yb + 4.3, z + 0.77, z + 0.8, 'cloth')
+        CE.box(s, x + 0.12, x + 0.36, yb + 4.08, yb + 4.3, z + 0.77, z + 0.82, 'bronze_dark')
+    # the ways: in by the porch, down the middle, and to the steps through the gap in the benches
+    foot = STAIR_Y0 + STEPS * TREAD
+    hall.node('S', 0, foot + 1.6, -0.88, door=True)
+    hall.node('S1', 0, foot + 0.2, 0.0, 'S')
+    hall.node('P', 0, STAIR_Y0 - 0.3, Z_F, 'S1')
+    hall.node('D', 0, HY - 0.6, Z_F + 0.08, 'P')
+    for k, y in enumerate((9.0, 5.0, 0.9, -3.5, -6.6)):
+        hall.node('F%d' % k, 0, y, z, 'F%d' % (k - 1) if k else 'D')
+    edge = (AISLE, 4.75, 6.95)
+    for sx, side in ((-1, 'W'), (1, 'E')):
+        for k, e in enumerate(edge):
+            hall.node('%s%d' % (side, k), sx * (e + 0.55), 0.9, tier(k), '%s%d' % (side, k - 1) if k else 'F2')
+            for ya, yb_ in ((-8.1, 0.2), (1.6, 9.9)):
+                n = 8
+                for i in range(n):
+                    y = ya + (yb_ - ya) * (i + 0.5) / n
+                    hall.spot('sit', '%s%d' % (side, k), sx * (e + 1.55), y, tier(k), -90 * sx, 'senate')
+    for sx in (-1, 1):                                                                    # some stand about by the door
+        hall.group('F0', sx * 1.35, 10.2, z, 2, 'senate', 0.6, 0.5)
+    people = hall.people('senate', ['Senator', 'A senator at the meeting in the Senate house.'], [7, 16], [[7, 40], [8, 66], [13, 50], [15, 24]],
+                         stay=dict(sit=[240, 900]), hush=1, radius=90)
+    return hall, people
+
+
 def porch(s):
     for cx in COL_X:
         for sx in (-1, 1):
@@ -285,6 +326,10 @@ def main():
     s0 = build_L0()
     make_object(NAME + '_rooms', CE.split_rooms(s0), exp)      # the hall, for the occlusion bake of convert.py
     l0 = make_object(NAME + '_L0', s0, exp)
+    fit = Sink()
+    hall_, people = session(fit)
+    make_object(NAME + '_inside', fit, exp)                    # loaded by the game when one comes near
+    I.write_json(HERE, NAME, hall_, people)
     l1 = make_object(NAME + '_L1', build_L1(), exp)
     l1.hide_viewport = True
     out = {}

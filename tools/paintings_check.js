@@ -15,7 +15,7 @@ load('src/rome.js');
 load('data/city/paintings.js');
 load('data/city/landmarks.js');
 load('src/paintings/frame.js');
-const C = Rome.paintings, HEAVIEST = 1e6; // bytes, as the design has it for files in the repository
+const C = Rome.paintings, HEAVIEST = 1e6; // bytes
 const LICENCES = ['Public domain', 'CC0'], FITS = ['spot', 'match', 'imagined'];
 const TEXTS = ['title', 'artist', 'year', 'collection', 'place', 'shows', 'differs', 'source'];
 let fail = 0;

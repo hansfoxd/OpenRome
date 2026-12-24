@@ -132,6 +132,9 @@
     brick_pale: ['brick', 1.2],
     daub: ['stucco', 4],
     cocciopesto: ['concrete', 3],
+    footway_grid: ['footway_grid', 1.44], // these three lie along the street (world/footways.js)
+    footway_lattice: ['footway_lattice', 1.44],
+    footway_chips: ['footway_chips', 1.8],
     tile_weathered: ['tile', 3.55],
     tile_dark: ['tile', 3.55],
   };
@@ -182,9 +185,16 @@
             // under cloud the sky is even, so its haze and its cloud are enough of it
             vec3 sky = mix(romeHaze(r), mix(uCloudShade, uCloudLit, 0.3), smoothstep(0.05, 0.6, r.y) * uCloudCover)
               * mix(0.5, 1.0, smoothstep(0.0, 0.35, r.y)); // low down it is the houses that lie in it
-            float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(v, m), 0.0), 5.0);
+            float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(v, m), 0.0), 5.0 - 1.3 * uMirrorOn);
             float film = kind > 3.5 && kind < 7.5 ? 0.55 : kind > 7.5 && kind < 8.5 ? 0.22 : 0.4;
-            float shine = mix(film * wetHere * (1.0 - 0.5 * drawn), 1.0, pool) * fresnel * seenHere * seenHere;
+            float shine = mix(film * wetHere * (1.0 - 0.5 * drawn), 1.0, pool) * fresnel, seen = seenHere * seenHere;
+            if (shine > 0.02) { // the houses themselves, where they are in the picture (render/depthlight.js); in the film between the puddles, blurred by the stone
+              vec3 rough = vec3(romeHash(p.xz * 91.7) - 0.5, 0.0, romeHash(p.zx * 73.3) - 0.5) * 0.03 * (1.0 - pool);
+              vec4 there = romeMirror(p, normalize(r + rough), dist);
+              sky = mix(sky, there.rgb, there.a);
+              seen = mix(seen, 1.4, there.a);
+            }
+            shine = min(shine * seen, 0.9);
             return mix(c * (1.0 - 0.45 * pool), sky, shine);
           }`;
 
@@ -205,7 +215,7 @@
     marble_white: 'marble', marble_veined: 'marble',
     basalt: 'basalt', basalt_great: 'basalt', basalt_small: 'basalt', timber: 'wood', wood: 'wood', bronze: 'metal',
     dirt: 'ground', gravel: 'gravel', sand: 'ground', moss: 'ground',
-    ashlar: 'stone', cliff: 'stone', concrete: 'stone', water: 'water',
+    ashlar: 'stone', cliff: 'stone', concrete: 'stone', water: 'water', footway_grid: 'stone', footway_lattice: 'stone', footway_chips: 'stone',
   };
   const kindTable = new Float32Array(32);
   names.forEach((n, i) => { kindTable[i] = KIND_OF[n] ? KINDS[KIND_OF[n]] : 0; });
@@ -956,6 +966,7 @@
       uKind: { value: kindTable },
       uWearBox: wearBox,
     };
+    if (Rome.DepthLight) Object.assign(uniforms, Rome.DepthLight.mirror);
     const painted = opt.steep || opt.windows; // the ground, and what the chunks lay on it
     const rooms = opt.windows && opt.far; // rooms behind windows and doorways (render/openings.js)
     if (painted) Object.assign(uniforms, paintUniforms());
@@ -1001,6 +1012,7 @@
           uniform float uSteepLayer; uniform float uSteepScale; uniform vec4 uFade; uniform vec2 uFine;
           uniform float uKind[32]; varying vec3 vWN;
           float wetHere = 0.0, seenHere = 1.0; // how wet this point is (uWet, but dry under a roof), and how much of the sky it sees
+          ${Rome.DepthLight ? Rome.DepthLight.GLSL : 'vec4 romeMirror(vec3 p, vec3 r, float dist) { return vec4(0.0); }'}
           ${WET_GLSL}
           uniform vec3 uGround; uniform vec3 uDry; uniform vec3 uGreen; uniform vec3 uWorn; uniform sampler2D uWear; uniform vec4 uWearBox;
           varying vec2 vTexUv; flat varying float vTexLayer; varying float vSteep; varying float vTexDist; varying vec3 vWorld;
@@ -1181,6 +1193,11 @@
               wr.y = abs(wr.y);
               float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(wv, wn), 0.0), 5.0);
               vec3 mirrored = min(romeSky(wr, cameraPosition.y, romeSkyClear(wr), 1.0), vec3(6.0));
+              // What stands on the bank is drawn long and calm, not in shreds: the slopes that tilt it get smaller with the distance.
+              vec3 calm = reflect(-wv, normalize(vec3(-sl.x, 2.0 + vTexDist * 0.12, -sl.y)));
+              calm.y = abs(calm.y);
+              vec4 there = romeMirror(vWorld, calm, vTexDist);
+              mirrored = mix(mirrored, there.rgb, there.a);
               // body colour: clearer, a little green, lighter where seen steeply (the floor shows)
               float steep = max(dot(wv, vec3(0.0, 1.0, 0.0)), 0.0);
               vec3 body = outgoingLight * vec3(0.8, 1.12, 1.02) + diffuseColor.rgb * vec3(0.5, 0.9, 0.8) * (0.25 + 0.35 * steep) * 0.3;
@@ -1215,5 +1232,5 @@
   /** The array itself for a material of one's own (render/previews.js), and whether the pictures are in it yet. */
   const atlas = build, ready = () => decoded || !data;
 
-  Rome.textures = { of, roofUv, install, atlas, ready, time, wind, sharp, plantSway, swayDepth, layerOf, setWear, setPaint, setCover, COVER_OWN, COVER_ALONE, PAINT_LOOKS };
+  Rome.textures = { of, roofUv, install, atlas, ready, time, wind, sharp, plantSway, SWAY, swayDepth, layerOf, setWear, setPaint, setCover, COVER_OWN, COVER_ALONE, PAINT_LOOKS };
 })(window.Rome);

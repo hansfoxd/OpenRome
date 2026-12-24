@@ -2,8 +2,7 @@
 /**
  * Measures the strips of bare ground between street edges and whatever stands
  * beside them (landmark models, building footprints, squares), with the game's
- * own code (no browser). It backs the numbers in the design
- * and is the check to run when streets or buildings move. From the repository root:
+ * own code (no browser). It is the check to run when streets or buildings move. From the repository root:
  *
  *     node tools/geography/edgescan.js [--list]
  *

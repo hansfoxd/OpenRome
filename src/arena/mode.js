@@ -14,7 +14,7 @@
   'use strict';
   const C = (Rome.arena = Rome.arena || {});
   const R = C.rules;
-  const SWITCH_OFF = ['Camera', 'Crosshair', 'Markers'];
+  const REST = ['Camera']; // of the walk, with those that rest in every mode (ui/screen.js)
   let remembered = { role: 'gladiator', type: 'murmillo', difficulty: 'fighter', rules: 'mercy', rank: 'citizen', sens: 1, invert: false, calm: false, velarium: true };
 
   // the prolusio: what the trainer asks for, one thing at a time. ev: the event that counts, by the player ('by') or to them ('who')
@@ -32,10 +32,10 @@
 
   class Mode {
     constructor(game) {
-      this.game = game; this.state = 'new'; this.prev = null;
+      this.game = game; this.give = () => {}; this.state = 'new'; this.prev = null;
       this.down = new Set(); this.pressed = new Set(); this.btn = [false, false, false];
       this.acc = 0; this.t = 0; this.yaw = 0; this.pitch = 0; this.lx = 0; this.ly = 0; this.line = 'high';
-      this.saved = []; this.opts = Object.assign({}, remembered); this.drag = false; this.lockTries = 0; this.shake = 0; this.lockOn = false;
+      this.opts = Object.assign({}, remembered); this.drag = false; this.lockTries = 0; this.shake = 0; this.lockOn = false;
       this.events = []; this.extras = []; this.weapon = 'spear'; this.drawT = 0; this.javCool = 0; this.roll = 0; this.dotFlash = 0;
     }
 
@@ -80,7 +80,7 @@
       g.input.onRelease = () => { this.down.clear(); this.btn = [false, false, false]; };
       if (document.pointerLockElement) document.exitPointerLock();
       document.body.classList.add('arena-mode');
-      for (const s of g.world.systems) if (SWITCH_OFF.includes(s.name)) { this.saved.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(g, 'arena', REST);
       this.system = { name: 'Arena', order: 690, update: (dt) => this.update(dt) };
       g.world.addSystem(this.system);
       this.audio.start(true);
@@ -92,8 +92,8 @@
       for (const [n, f] of [['keydown', this._kd], ['keyup', this._ku], ['mousedown', this._md], ['mouseup', this._mu], ['mousemove', this._mm], ['contextmenu', this._cm]]) window.removeEventListener(n, f, true);
       document.removeEventListener('pointerlockchange', this._pl); document.removeEventListener('pointerlockerror', this._pe);
       if (document.pointerLockElement) document.exitPointerLock();
-      g.world.systems.splice(g.world.systems.indexOf(this.system), 1);
-      for (const [s, was] of this.saved) { if (was === undefined) delete s.enabled; else s.enabled = was; }
+      g.world.removeSystem(this.system);
+      this.give();
       document.body.classList.remove('arena-mode');
       this.audio.stop(); this.stage.restoreCamera(); this.stage.dispose(); this.ui.destroy();
       g.input.onRelease = null; g.input.release();

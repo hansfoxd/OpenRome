@@ -14,14 +14,14 @@
   'use strict';
   const C = (Rome.dice = Rome.dice || {});
   const R = C.rules;
-  const SWITCH_OFF = ['Camera', 'Crosshair', 'Markers'];
+  const REST = ['Camera']; // of the walk, with those that rest in every mode (ui/screen.js)
   const LISTEN = [['keydown', '_kd'], ['keyup', '_ku'], ['mousedown', '_md'], ['mouseup', '_mu'], ['mousemove', '_mm'], ['click', '_cl'], ['contextmenu', '_cm']];
   const HOLD = { settled: false }; // who has the places at the table while one plays (world/bathers.js)
   const remembered = { game: 'tali', stake: 'as', size: 'short', rival: null };
   const pick = (a) => a[Math.floor(Math.random() * a.length)], esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   class Mode {
-    constructor(game, id) { this.game = game; this.recordId = id; this.state = 'new'; this.saved = []; this.timers = []; this.opts = remembered; this.rounds = 0; this.shaking = false; this.hold = 0; this.since = 1; this.wait = null; }
+    constructor(game, id) { this.game = game; this.give = () => {}; this.recordId = id; this.state = 'new'; this.timers = []; this.opts = remembered; this.rounds = 0; this.shaking = false; this.hold = 0; this.since = 1; this.wait = null; }
 
     enter() {
       const g = this.game, rec = g.plan.get('landmarks', this.recordId), raw = rec && Rome.data.get('interior/' + rec.modelId);
@@ -29,13 +29,13 @@
       this.rec = rec; this.house = R.houses[rec.modelId] || R.houses.K49_popina_a; if (!this.house.folk.some((f) => f.id === this.opts.rival)) this.opts.rival = this.house.folk[0].id;
       this.career = this._load(); this.ui = new C.Ui(); this.table = new C.Table(g, rec, this.house); this.audio = new C.DiceAudio(g); this.table.onSound = (k, v) => this.audio.play(k, v);
       this._listen(); g.input.release(); if (document.pointerLockElement) document.exitPointerLock(); document.body.classList.add('dice-mode');
-      for (const s of g.world.systems) if (SWITCH_OFF.includes(s.name)) { this.saved.push([s, s.enabled]); s.enabled = false; }
+      this.give = Rome.screen.take(g, 'dice', REST);
       this.system = { name: 'Dice', order: 690, update: (dt) => this.update(dt) }; g.world.addSystem(this.system);
       this._seats(true); this.audio.start(); this._menu();
     }
     leave() {
       const g = this.game; this.state = 'left'; for (const [n, f] of LISTEN) window.removeEventListener(n, this[f], true);
-      g.world.systems.splice(g.world.systems.indexOf(this.system), 1); for (const [s, was] of this.saved) { if (was === undefined) delete s.enabled; else s.enabled = was; }
+      g.world.removeSystem(this.system); this.give();
       document.body.classList.remove('dice-mode'); this._seats(false); this.audio.stop(); this.table.dispose(); this.ui.destroy(); g.input.release(); C.active = null;
     }
     /** A game is on: leaving takes a second press (ui/gamesgate.js). */

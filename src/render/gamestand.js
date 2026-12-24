@@ -1,12 +1,14 @@
 /**
- * The stand at the way in to a game (ecs/systems/entrances.js): a round post on a stone foot, with the medallion of the game
- * (render/emblems.js) on top. One unit is one metre, the foot at the origin, the medallion to the south (+z).
+ * The stand of an icon in the city, at the way in to a game (ecs/systems/entrances.js) or where a painting is seen
+ * (ecs/systems/paintings.js): a round post on a stone foot, with the medallion (render/emblems.js) on top. One unit is one metre, the foot at the origin, the medallion to the south (+z).
  */
 (function (Rome) {
   'use strict';
 
   const TALL = 2.7, R = 0.48; // m: the whole stand, and the medallion from its middle to its edge
   const UNDER = TALL - 2 * R; // m up to the lower edge of the medallion
+  const MIN_PX = 32; // the medallion is never smaller on the screen: from afar the whole stand is drawn larger, its foot on the ground
+  const GAIN = 1.3; // brightness of the icon before the film curve, which darkens white a little
 
   let shared = null;
   function parts() {
@@ -36,5 +38,22 @@
     return { group, face };
   }
 
-  Rome.gameStand = { make, TALL, R, UNDER };
+  /** Sets a stand down with its foot at `p`, `size` times as tall as it is made, the medallion to the viewer. */
+  function place({ group, face }, p, size, render) {
+    const cam = render.camera, d = group.position.set(p.x, p.y, p.z).distanceTo(cam.position), post = render.post;
+    group.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z);
+    group.scale.setScalar(Math.max(size, (render.metresPerPixel(d) * MIN_PX) / (2 * R)));
+    group.updateMatrix();
+    group.updateMatrixWorld(true);
+    // The post chain brightens the scene by the hour: undo that, so the icon looks the same by day and by night.
+    face.color.setScalar(post ? (GAIN * 0.6) / post.finalMat.uniforms.uExposure.value : 1);
+  }
+
+  /** The lower edge of the medallion of a stand, where its button hangs, and how many metres high it is (ecs/systems/actions.js). */
+  function sign({ group }) {
+    const k = group.scale.y;
+    return { at: [group.position.x, group.position.y + UNDER * k, group.position.z], tall: 2 * R * k };
+  }
+
+  Rome.gameStand = { make, place, sign, TALL };
 })(window.Rome);

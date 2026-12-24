@@ -112,6 +112,7 @@
       this.rows = [];
       this._drawn = false; // a drawing is on its way
       this._mode = null;
+      this._painting = false; // the ground was being painted at the last drawing
       this._picked = null; // the record that the list was last scrolled to
       this._typed = null; // the field that is being written in: the properties wait for it
       this._said = { text: '', at: 0 };
@@ -302,6 +303,7 @@
       if (!this.hidden.delete(side)) this.hidden.add(side);
       this._sizes();
       this._keep();
+      this.render(); // the properties hold what a hidden browser can't
     }
 
     /** The view fills what the panels leave. */
@@ -503,6 +505,7 @@
       else if (tool === 'paint' || tool === 'clear') {
         s.open(M.PaintEdit);
         M.PaintEdit.setTool(tool === 'paint' ? 'groundpaint' : 'clearings');
+        if (tool === 'paint') this.shelf = 'ground'; // also when another page was opened meanwhile
       } else this._draw(M[Object.keys(TOOL_OF).find((k) => TOOL_OF[k] === tool)]);
     }
 
@@ -587,6 +590,9 @@
         this._mode = mode;
         this._stay = false;
       }
+      const painting = this.tool === 'paint';
+      if (painting && !this._painting) this.shelf = 'ground'; // the only place to choose what to paint with
+      this._painting = painting;
       for (const t of this.buttons) {
         if (t.on) t.b.classList.toggle('on', t.on());
         if (t.off) t.b.disabled = t.off();
@@ -613,7 +619,7 @@
       // Beside the pointer: what a right click does there.
       set(this.tip, mode.spotText);
       this.tip.hidden = !mode.spotText;
-      const help = mode.help(), now = JSON.stringify(help);
+      const help = (this.tool === 'paint' ? [['Next ground', '[ ]']] : []).concat(mode.help()), now = JSON.stringify(help);
       if (this.keys.dataset.now !== now) {
         this.keys.dataset.now = now;
         this.keys.replaceChildren(...help.map(([what, k]) => { const e = ui.el('span', null, what); e.append(ui.el('kbd', null, k)); return e; }));
@@ -752,7 +758,7 @@
       if (made !== was) prop.select('props', this.plan.get('props', made.id)); else if (here) { prop.message = message; s.tell(); }
     }
 
-    /** What is on the open page: { options, value, picture, set, groups }. */
+    /** What is on the open page: { options, value, picture, set, groups }; `blank` is the icon of a choice that has no picture. */
     _page() {
       const M = this.modes, s = this.session, prop = M.PropEdit, road = M.RoadEdit, paint = M.PaintEdit, build = M.BuildEdit, now = s.active;
       if (this.shelf === 'props') {
@@ -765,7 +771,7 @@
       }
       if (this.shelf === 'ground') {
         const types = paint.layer('groundpaint').types;
-        return { options: types.map((t, i) => [i + 1, t.title]), picture: (v) => ({ surface: types[v - 1].key || 'ground' }), value: now === paint && paint.tool === 'groundpaint' ? paint.type : '',
+        return { options: [[0, 'Rub out']].concat(types.map((t, i) => [i + 1, t.title])), blank: 'clear', picture: (v) => (v ? { surface: types[v - 1].key || 'ground' } : null), value: now === paint && paint.tool === 'groundpaint' ? paint.type : '',
           set: (v) => { s.open(paint); paint.setTool('groundpaint'); paint._type(v); } };
       }
       return { options: BUILDS.map((b) => [b[0], b[1]]), picture: (v) => BUILDS.find((b) => b[0] === v)[2], value: now === build && build.draft ? build.fresh : '', set: (v) => this._draw(build, () => build.setFresh(v)) };
@@ -782,7 +788,7 @@
       if (key !== this._shelfOf) {
         this._shelfOf = key;
         this.pictures.begin();
-        this.grid = ui.pictures(p.options, (v) => this._page().set(v), (v) => { const spec = p.picture(v); return spec && this.pictures.of(spec); });
+        this.grid = ui.pictures(p.options, (v) => this._page().set(v), (v) => { const spec = p.picture(v); return spec ? this.pictures.of(spec) : p.blank && icon(p.blank); });
         if (this.shelf === 'props') Array.from(this.grid.el.children).forEach((b, i) => { b.dataset.type = p.options[i][0]; });
         this.tiles.replaceChildren(p.options.length ? this.grid.el : ui.el('p', 'ws-empty', 'No prop is called that.'));
         this._shown = undefined;
@@ -809,8 +815,8 @@
         h.append(words);
         parts.push(h);
       };
-      // What the browser, the list and the toolbar have already is left out.
-      const elsewhere = (c) => c.search !== undefined || (mode.name === 'PropEdit' && (c.menu || c.label === 'Prop' || c.button)) || (!rec && !mode.draft && mode.picks);
+      // What the browser, the list and the toolbar have already is left out. With the browser hidden, what to paint with is chosen here.
+      const elsewhere = (c) => c.search !== undefined || (mode.name === 'PropEdit' && (c.menu || c.label === 'Prop' || c.button)) || (c.label === 'Paint with' && !this.hidden.has('bottom')) || (!rec && !mode.draft && mode.picks);
       const choices = mode.controls().filter((c) => !elsewhere(c)).map((c) => (c.note ? ui.el('p', 'edit-warn', c.note) : e.control(c)));
       if (rec) {
         const look = mode.kind === 'props' ? { prop: rec.type, look: rec.look } : mode.kind === 'landmarks' && rec.modelId ? { model: rec.modelId } : mode.kind === 'streets' ? { road: rec.kind || 'vicus' } : null;

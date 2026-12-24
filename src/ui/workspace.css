@@ -111,6 +111,7 @@ body.ws-on #copied { top: 80px; bottom: auto; z-index: 19; }
 .ws-tiles { flex: 1; min-width: 0; }
 .ws-tiles .ui-pictures { box-sizing: border-box; height: 100%; max-height: none; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-content: start; padding: 8px; background: none; }
 #workspace .ws-tiles .ui-pictures button { touch-action: none; border-radius: 4px; }
+.ws-tiles .ws-icon { box-sizing: border-box; width: 64px; height: 64px; margin-bottom: 3px; padding: 18px; background: var(--deep); border-radius: 4px; }
 
 /* the view, the edges that can be pulled, and the line at the bottom */
 .ws-note { position: absolute; left: 10px; bottom: 10px; max-width: 70%; margin: 0; padding: 6px 10px; white-space: pre-line; background: rgba(33, 31, 26, 0.9); border-left: 3px solid var(--accent); }

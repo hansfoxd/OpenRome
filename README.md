@@ -1,5 +1,9 @@
 # OpenRome
 
+### [▶ Play now in your browser](https://hansfoxd.github.io/OpenRome/)
+
+Nothing to install. You need a computer with a keyboard and a mouse.
+
 ![The city from the air, with the Colosseum, the imperial forums and the Tiber](https://i.imgur.com/mXeI4B0.jpeg)
 
 OpenRome is a free walk through ancient Rome, as it stood in the summer of AD 210, in your browser. The whole city is there
@@ -9,7 +13,7 @@ You can walk or fly through it, listen to people talk in Latin, go to the games,
 The city is built from a plan based on the Forma Urbis Romae, the marble map of Rome made in that period, and on ruins and ancient
 texts. Every monument carries a grade that says how well it is known, and the game shows what is certain and what is guessed.
 
-**To play:** download the project and open `index.html` in a browser. There is nothing to install and no server.
+**To play it from your own computer:** download the project and open `index.html` in a browser. There is nothing to install and no server.
 
 ## Video and pictures
 

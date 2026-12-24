@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenRome plan editor</title>
+  <link rel="stylesheet" href="src/editor/editor.css">
+</head>
+<body>
+  <header>
+    <strong>OpenRome plan editor</strong>
+    <span class="group">
+      <button data-tool="select" title="Select and edit (V)">Select</button>
+      <button data-tool="footprints" title="Draw a building or open space (F)">Footprint</button>
+      <button data-tool="streets" title="Draw a street centreline (S)">Street</button>
+      <button data-tool="landmarks" title="Place a landmark (L)">Landmark</button>
+    </span>
+    <span class="group">
+      <button data-tool="waters" title="Draw a river reach, basin or marsh (W)">Water</button>
+      <button data-tool="watercourses" title="Draw a stream, canal or sewer line (C)">Watercourse</button>
+      <button data-tool="aqueducts" title="Draw an aqueduct stretch (A)">Aqueduct</button>
+      <button data-tool="landforms" title="Place a hill, valley or spring (H)">Landform</button>
+    </span>
+    <span class="group">
+      <button data-tool="walls" title="Draw a stretch of a city wall (M)">Wall</button>
+      <button data-tool="gates" title="Place a city gate (P)">Gate</button>
+    </span>
+    <span class="group">
+      <button data-tool="statues" title="Place a named statue (T)">Statue</button>
+      <button data-tool="characters" title="Place a character with lines to say (E)">Character</button>
+      <button data-tool="fills" title="Overrule the street-edge fill of the nearest strip (I)">Fill</button>
+      <button data-tool="regions" title="Draw a density region: high, medium or low (R)">Region</button>
+      <button data-tool="filllines" title="Draw a fill line: the fill treats it like a street edge (N)">Fill line</button>
+      <button data-tool="neighbourhoods" title="Draw a neighbourhood: its free ground becomes lanes, insulae, tabernae and houses (B)">Neighbourhood</button>
+    </span>
+    <label title="Shade the map by terrain height"><input type="checkbox" id="relief" checked> Relief</label>
+    <label title="Show what every colour, line and symbol on the map means"><input type="checkbox" id="legendOn" checked> Legend</label>
+    <label title="Snap new points to existing corners"><input type="checkbox" id="snap" checked> Snap</label>
+    <span class="group">
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button id="fit" title="Show the whole map">Whole map</button>
+    </span>
+    <span class="spacer"></span>
+    <button id="connect" hidden>Connect project folder</button>
+    <button id="discard" hidden title="Throw away unsaved changes and reload the saved plan">Discard changes</button>
+    <button id="commit" hidden title="Commit the saved plan files to git (needs node tools/serve.js)">Commit</button>
+    <button id="save" class="primary" title="Save (Ctrl+S)">Save</button>
+    <a href="index.html">Open the game</a>
+  </header>
+  <main>
+    <div id="legend"></div>
+    <canvas id="map"></canvas>
+    <aside id="panel"></aside>
+  </main>
+  <footer>
+    <span id="coords"></span>
+    <span class="spacer"></span>
+    <span id="status"></span>
+  </footer>
+
+  <script src="src/rome.js"></script>
+
+  <!-- Plan data -->
+  <script src="data/city/config.js"></script>
+  <script src="data/city/sources.js"></script>
+  <script src="data/city/fragments.js"></script>
+  <script src="data/city/footprints.js"></script>
+  <script src="data/city/streets.js"></script>
+  <script src="data/city/landmarks.js"></script>
+  <script src="data/city/waters.js"></script>
+  <script src="data/city/watercourses.js"></script>
+  <script src="data/city/landforms.js"></script>
+  <script src="data/city/aqueducts.js"></script>
+  <script src="data/city/walls.js"></script>
+  <script src="data/city/gates.js"></script>
+  <script src="data/city/fills.js"></script>
+  <script src="data/city/statues.js"></script>
+  <script src="data/city/characters.js"></script>
+  <script src="data/city/speech.js"></script>
+  <script src="data/city/decor.js"></script>
+  <script src="data/city/plantings.js"></script>
+  <script src="data/city/regions.js"></script>
+  <script src="data/city/filllines.js"></script>
+  <script src="data/city/neighbourhoods.js"></script>
+  <script src="data/city/groundpaint.js"></script>
+  <script src="data/city/props.js"></script>
+  <script src="data/city/tombs.js"></script>
+  <script src="data/city/clearings.js"></script>
+  <script src="data/city/groundshape.js"></script>
+  <script src="data/city/terrain.js"></script>
+
+  <script src="src/geo/frames.js"></script>
+  <script src="src/geo/geometry.js"></script>
+  <script src="src/plan/propkinds.js"></script>
+  <script src="src/plan/schema.js"></script>
+  <script src="src/plan/merge.js"></script>
+  <script src="src/world/terrain.js"></script>
+  <script src="src/editor/doc.js"></script>
+  <script src="src/editor/files.js"></script>
+  <script src="src/editor/mapstyle.js"></script>
+  <script src="src/editor/mapview.js"></script>
+  <script src="src/editor/legend.js"></script>
+  <script src="src/editor/panel.js"></script>
+  <script src="src/editor/main.js"></script>
+</body>
+</html>

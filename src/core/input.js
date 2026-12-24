@@ -1,0 +1,276 @@
+/**
+ * Polled input. A service owned by the Game and read by systems. Mouse look
+ * uses pointer lock, so `lookX` and `lookY` are only filled while locked.
+ *
+ * While the mouse is captured the keyboard belongs to the game: every key the
+ * browser lets a page cancel is cancelled, so Ctrl+S, Ctrl+D, Space and the
+ * like do nothing. A page cannot cancel Ctrl+W, Ctrl+T or Ctrl+N. Those are
+ * only handed over in full screen, by the Keyboard Lock API (Chrome and Edge)
+ * or the `keyboardLock` option of requestFullscreen (Firefox from 151 on), so
+ * `fullscreen` makes `lock()` go full screen too. Wherever that is missing,
+ * leaving the page while playing asks for confirmation first.
+ *
+ * Where the keys are handed over Escape is too, and the browser does nothing by itself: the first press frees the mouse
+ * and the next one, if nothing else has a use for it, leaves full screen. Held down it always leaves, which is the browser's
+ * doing. Elsewhere one press does both, as browsers have it.
+ *
+ * While an edit mode is open (`editing`) the mouse can be free instead (`freeMouse`): the cursor is on the
+ * screen, `pointer` says where, its buttons over the view count as Mouse0 and Mouse2, and it looks round only while
+ * the right button is held. `pointing` is true whenever the mouse acts on the world, either way.
+ *
+ * A key that is let go while something else has the keyboard is never heard to be let go, and would stay down. So
+ * `release()` lets go of everything, and every switch comes through it: the mouse captured or freed, full screen, the
+ * window left or come back to, the editor or a panel opened or closed (`endFrame` sees those), another tab of the editor,
+ * a click on a panel and a field that takes the keyboard. The browser repeats a key that is still held, which puts it down again.
+ */
+(function (Rome) {
+  'use strict';
+
+  // Keys the browser keeps for itself unless they are locked. F11 and F12 stay
+  // with the browser.
+  const LOCKED_KEYS = ['Escape', 'ControlLeft', 'ControlRight', 'Tab', 'Space', 'Backspace', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10']
+    .concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => 'Key' + c))
+    .concat('0123456789'.split('').map((c) => 'Digit' + c));
+  const BROWSER_KEYS = ['F11', 'F12'];
+  // While editing with a free mouse the page keeps its shortcuts, except these.
+  const EDIT_KEYS = ['Space', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Quote', 'Slash'];
+  const EDIT_CTRL = ['KeyZ', 'KeyY', 'KeyS'];
+
+  const MODIFIERS = [['shiftKey', 'ShiftLeft', 'ShiftRight'], ['ctrlKey', 'ControlLeft', 'ControlRight']]; // every event of the keyboard and of a free mouse says if they are held
+  const BUTTONS = [['Mouse0', 1], ['Mouse1', 4], ['Mouse2', 2]]; // and every move of a free mouse which buttons are
+  const SILENT = 1000; // ms after which a key that was repeating and stopped counts as let go
+
+  /** The event belongs to a field: its keys are written there. */
+  const typing = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+
+  const PAUSE = 400; // ms without rolling after which a part of a notch is forgotten
+
+  class Input {
+    constructor(target) {
+      this.target = target;
+      /** Go full screen with the mouse capture, which is what frees Ctrl+W. */
+      this.fullscreen = false;
+      this.down = new Set();
+      this.pressed = new Set();
+      this.lookX = 0;
+      this.lookY = 0;
+      this.wheel = 0; // turns of the wheel over the view while an edit mode is open: positive is away from the person
+      this.notches = 0; // the same in whole notches, however many small steps a fine wheel or a touchpad sends for one
+      this._part = 0; // of the next notch
+      this._rolled = 0;
+      this.editing = false; // an edit mode is open (ecs/systems/editsession.js)
+      this.freeMouse = false; // and the mouse is a cursor, not captured
+      this.pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 }; // the cursor, in CSS pixels of the view
+      this.covered = () => false; // main.js: true while the map, the notes or the settings lie over the view
+      this.releases = 0; // how often everything was let go
+      this.onRelease = null; // the games keep keys of their own (arena/mode.js, circus/mode.js)
+      this._beat = null; // the key that repeats: { code, at }
+      this._leaves = false; // this press of Escape leaves full screen
+      this._state = ''; // who has the keys and the mouse, as of the last frame
+
+      // Before anybody else sees the key, and before a panel that it closes is gone.
+      window.addEventListener('keydown', (e) => {
+        if (document.fullscreenElement && (e.ctrlKey || e.metaKey) && e.code === 'KeyW') e.preventDefault(); // never close the tab, the mouse captured or not
+        this._leaves = false;
+        if (e.code !== 'Escape') return;
+        if (this.locked) { // the browser has left it to the page
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          document.exitPointerLock();
+        } else this._leaves = !e.repeat && !!document.fullscreenElement && !this.editing && !this.covered() && !typing(e);
+      }, true);
+      window.addEventListener('keydown', (e) => {
+        if (this._leaves) { // the games and the tours keep their keys from coming this far
+          e.preventDefault();
+          document.exitFullscreen().catch(() => {});
+          return;
+        }
+        this._modifiers(e);
+        if (this.locked) {
+          if (!BROWSER_KEYS.includes(e.code)) e.preventDefault();
+        } else if (typing(e)) {
+          return;
+        } else if (this.covered()) {
+          return; // the keys belong to the map, the notes or the settings, not to the game behind them
+        } else if (this.editing) {
+          if (EDIT_KEYS.includes(e.code) && !e.altKey) e.preventDefault();
+        } else if ((e.ctrlKey || e.metaKey || e.altKey) && !e.code.startsWith('Control')) {
+          return; // a shortcut of the browser, such as Ctrl+C or Ctrl+F
+        }
+        if (this.editing) {
+          // Ctrl+Z and its kind are commands of the editor, not a held Z. The arrows nudge, and repeat.
+          if ((e.ctrlKey || e.metaKey) && e.code.startsWith('Key')) {
+            if (!this.locked && EDIT_CTRL.includes(e.code)) e.preventDefault();
+            this.pressed.add('Ctrl+' + (e.shiftKey ? 'Shift+' : '') + e.code);
+            return;
+          }
+          if (e.code.startsWith('Arrow')) { this.pressed.add(e.code); return; }
+        }
+        if (!e.repeat) this.pressed.add(e.code);
+        this.down.add(e.code);
+        this._beat = e.repeat ? { code: e.code, at: performance.now() } : null;
+      });
+      window.addEventListener('keyup', (e) => {
+        this.down.delete(e.code);
+        this._beat = null;
+        this._modifiers(e);
+      });
+      window.addEventListener('blur', () => this.release());
+      window.addEventListener('focus', () => this.release());
+      document.addEventListener('visibilitychange', () => this.release());
+      document.addEventListener('focusin', (e) => { if (typing(e)) this.release(); });
+      // Mouse buttons are polled like keys, as 'Mouse0' (left), 'Mouse1' (middle), 'Mouse2' (right),
+      // and only count while the mouse is captured, or over the view while it is an edit mode's cursor.
+      document.addEventListener('mousedown', (e) => {
+        this._at(e);
+        if (!this.locked && e.target !== this.target) this.release(); // a button, a tab or a list of a panel
+        if (!this.locked && !(this.pointing && e.target === this.target)) return;
+        this.pressed.add('Mouse' + e.button);
+        this.down.add('Mouse' + e.button);
+      });
+      document.addEventListener('mouseup', (e) => this.down.delete('Mouse' + e.button));
+      document.addEventListener('mousemove', (e) => {
+        this._at(e);
+        // A captured mouse moves by reports that need not say which keys and buttons are held, and Shift would come and go
+        // with every move. Nothing is let go unheard then: leaving the window or the capture lets go of everything.
+        if (!this.locked) {
+          this._modifiers(e);
+          for (const [code, bit] of BUTTONS) if (!(e.buttons & bit)) this.down.delete(code);
+        }
+        if (!this.locked && !(this.pointing && this.down.has('Mouse2'))) return;
+        this.lookX += e.movementX;
+        this.lookY += e.movementY;
+      });
+      target.addEventListener('contextmenu', (e) => e.preventDefault()); // the right button zooms, and has its own work in the editor
+      target.addEventListener('wheel', (e) => {
+        if (!this.editing) return;
+        if (e.ctrlKey) e.preventDefault(); // Ctrl is fine steps here, not the browser's zoom
+        this.wheel -= Math.sign(e.deltaY);
+        this._roll(e);
+      }, { passive: false });
+      document.addEventListener('pointerlockchange', () => {
+        this.release();
+        if (this.onLockChange) this.onLockChange(this.locked);
+      });
+      // Out of full screen the browser shortcuts are live again, so stop
+      // playing rather than carry on unprotected.
+      document.addEventListener('fullscreenchange', () => {
+        this.release();
+        if (document.fullscreenElement) return;
+        if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+        if (this.fullscreen && this.locked) document.exitPointerLock();
+      });
+      // Catches what cannot be cancelled: closing or reloading the tab while
+      // playing brings up the browser's "leave site?" question.
+      window.addEventListener('beforeunload', (e) => {
+        if (!this.locked) return;
+        e.preventDefault();
+        e.returnValue = '';
+      });
+    }
+
+    /** Lets go of every key and button. */
+    release() {
+      this.releases++;
+      this.down.clear();
+      this.pressed.clear();
+      this._beat = null;
+      if (this.onRelease) this.onRelease();
+    }
+
+    /** Shift and Ctrl as the event has them, whatever was heard of them before. */
+    _modifiers(e) {
+      for (const [flag, left, right] of MODIFIERS) {
+        if (e.type === 'keydown' && (e.code === left || e.code === right)) continue;
+        if (!e[flag] || (e.type === 'keyup' && (e.code === left || e.code === right))) { this.down.delete(left); this.down.delete(right); }
+        else if (!this.down.has(left) && !this.down.has(right)) this.down.add(left);
+      }
+    }
+
+    /** True where full screen can hand Ctrl+W and its kind to the game. */
+    get canLockKeys() {
+      return !!(navigator.keyboard && navigator.keyboard.lock);
+    }
+
+    get locked() {
+      return document.pointerLockElement === this.target;
+    }
+
+    /** Counts the notches of a wheel event. Browsers give 120 of `wheelDeltaY` for one, and pixels, lines or pages in `deltaY`. */
+    _roll(e) {
+      const n = e.wheelDeltaY ? e.wheelDeltaY / 120 : -e.deltaY / [100, 3, 1][e.deltaMode];
+      if (Math.abs(n) > 0.8) { this.notches += Math.round(n); this._part = 0; return; }
+      if (e.timeStamp - this._rolled > PAUSE || n * this._part < 0) this._part = 0;
+      this._rolled = e.timeStamp;
+      this._part += n;
+      const whole = Math.trunc(this._part + Math.sign(n) * 1e-6);
+      this.notches += whole;
+      this._part -= whole;
+    }
+
+    /** The mouse acts on the world: captured (it is the crosshair), or a free cursor in an edit mode. */
+    get pointing() {
+      return this.locked || (this.editing && this.freeMouse && !this.covered());
+    }
+
+    _at(e) {
+      this.pointer.x = e.clientX;
+      this.pointer.y = e.clientY;
+    }
+
+    /** Where the mouse points on the view, in CSS pixels: the middle while it is captured. */
+    pointerPx() {
+      return this.locked ? [window.innerWidth / 2, window.innerHeight / 2] : [this.pointer.x, this.pointer.y];
+    }
+
+    /** Captures the mouse, but not while it is the cursor of an edit mode: a panel that closes over one asks for it too. */
+    lock() {
+      if (this.editing && this.freeMouse) return;
+      const root = document.documentElement;
+      const capture = () => { const p = this.target.requestPointerLock(); if (p && p.catch) p.catch(() => {}); };
+      capture(); // before full screen, which uses up the click that both have to come from
+      if (this.fullscreen && !document.fullscreenElement && root.requestFullscreen) {
+        const f = root.requestFullscreen({ keyboardLock: 'browser' }); // a browser that does not know the option passes over it
+        if (f && f.then) {
+          f.catch((err) => { if (err.name === 'NotSupportedError') return root.requestFullscreen(); throw err; }).then(() => {
+            if (this.canLockKeys) navigator.keyboard.lock(LOCKED_KEYS).catch(() => {});
+            if (!this.locked && !this.covered() && !(this.editing && this.freeMouse)) capture(); // the switch can shake it off
+          }).catch(() => {});
+        }
+      }
+      else if (this.fullscreen && document.fullscreenElement && this.canLockKeys) {
+        navigator.keyboard.lock(LOCKED_KEYS).catch(() => {}); // already full screen: make sure the keys are still held
+      }
+    }
+
+    isDown(code) {
+      return this.down.has(code);
+    }
+
+    /** True once per key press. */
+    wasPressed(code) {
+      return this.pressed.has(code);
+    }
+
+    /** -1, 0 or 1 from two sets of keys. */
+    axis(negative, positive) {
+      const n = negative.some((c) => this.down.has(c)) ? 1 : 0;
+      const p = positive.some((c) => this.down.has(c)) ? 1 : 0;
+      return p - n;
+    }
+
+    endFrame() {
+      this.lookX = 0;
+      this.lookY = 0;
+      this.wheel = this.notches = 0;
+      this.pressed.clear();
+      const state = [this.locked, this.editing, this.freeMouse, this.covered()].join();
+      if (state !== this._state) this.release();
+      this._state = state;
+      if (this._beat && performance.now() - this._beat.at > SILENT) { this.down.delete(this._beat.code); this._beat = null; }
+    }
+  }
+
+  Input.typing = typing;
+  Rome.Input = Input;
+})(window.Rome);

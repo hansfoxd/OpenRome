@@ -1,0 +1,3 @@
+Rome.data.define("statues", [
+{"id":"stat-0001","position":[71.2,-232.3],"name":"Equus Traiani","english":"Horse of Trajan, Equestrian Statue of Trajan","statueType":"equestrian","material":"bronze","headingDeg":140,"scale":1.6,"category":"monument","description":"Bronze equestrian statue of Trajan in the middle of the open court of his forum, which Constantius II admired in 357.","grade":"B","sourceIds":["src-0045"],"notes":"21 Dec 2026, accuracy check: on the excavated foundation of the statue (OpenStreetMap way 997422782), 20 m south-east of the middle of the court. 23 Dec 2026, grade review: C to B, known in part: the foundation was found, the statue is lost."}
+]);

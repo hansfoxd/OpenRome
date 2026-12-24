@@ -1,0 +1,32 @@
+# What the licence covers
+
+The code of OpenRome is under the MIT licence (`LICENSE`), copyright hansfoxd. That includes the 3D models, which are built by the
+scripts in `models/`, and the textures drawn by the scripts in `tools/textures/`.
+
+The things below come from others or have terms of their own. The MIT licence does not cover them.
+
+| What | Where | Terms |
+| --- | --- | --- |
+| three.js | `vendor/three.min.js` | MIT, `vendor/three.LICENSE` |
+| The font Cinzel | `vendor/cinzel.css` | SIL Open Font License 1.1, `vendor/cinzel.LICENSE` |
+| Recorded sounds (Freesound, Kenney, SFX Kit) | `data/sounds/*.js`, `data/Audio/` | CC0 1.0. Everyone is named in `data/sounds/CREDITS.md` |
+| The music "Sunlight on the Forum" | `data/sounds/sunlight-on-the-forum.mp3` | Generated with Google's Gemini. [Google's terms](https://policies.google.com/terms) apply; see `data/sounds/CREDITS.md` |
+| Paintings | `data/paintings/` | Public domain or CC0, from Wikimedia Commons. The source and terms of each are in `data/city/paintings.js` |
+| Ten surface textures from [ambientCG](https://ambientcg.com) | `tools/textures/ambientcg/`, and packed in `data/textures.js` | CC0 1.0 |
+| The brick texture | `data/new_brick.webp`, `data/new_brick_flat.webp`, and packed in `data/textures.js` | Generated with Google's AI. [Google's terms](https://policies.google.com/terms) apply |
+| Map data from OpenStreetMap | parts of `data/city/`, see below | Open Database License (ODbL) 1.0 |
+| Heights from the Copernicus DEM | `data/city/terrain.js`, `data/horizon.js` | The Copernicus notice below |
+
+## Map data
+
+Contains information from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, partly by way of
+Overture Maps, which is made available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+It was used for the banks of the Tiber and its island, to take modern buildings out of the heights, and to place remains, streets and
+ancient sites. The plan in `data/city/` that is built on it is offered under the same licence: if you pass on a changed version of that
+data, share it under the ODbL and keep this credit. `data/city/sources.js` (src-0002) says what was taken.
+
+## Heights
+
+Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by
+the European Union and ESA; all rights reserved. The heights were changed here towards the ancient ground. The organisations in charge
+of the Copernicus programme are not liable for any use of them.

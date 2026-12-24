@@ -1,0 +1,44 @@
+# OS and editor noise
+.DS_Store
+*.log
+*.swp
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Blender sources and backups: rebuilt by models/*_build.py. The .glb is kept.
+*.blend
+*.blend[0-9]*
+
+# Model preview renders: large, rebuilt from the .blend
+models/*_preview_*.png
+
+# Archives and leftovers of the old npm framework
+*.tgz
+*.zip
+node_modules/
+dist/
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Mesh check reports written by tools/models/convert.py
+models/*_check.txt
+
+# Scratch files: never committed
+tmp/
+zz_*
+*/zz_*
+*_montage_tmp.*
+/sq.png
+
+
+# 4K photo scans of materials (data/<name>.blend/): too large for git; tools/textures/build.py shrinks them into data/textures.js
+data/*.blend/
+
+# Downloaded edits waiting to be taken into the plan (tools/usr.js)
+usr/*
+!usr/README.md

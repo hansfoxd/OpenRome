@@ -130,7 +130,7 @@
         l[0] -= x * LOOK;
         l[1] = Math.max(-1.2, Math.min(1.2, l[1] + y * LOOK));
       });
-      const up = (e) => { if (this.held && this.moved < 5 && e.type === 'pointerup') this.toggle(); this.held = false; };
+      const up = (e) => { if (this.held && this.moved < 5 * this.show.game.input.sensitivity && e.type === 'pointerup') this.toggle(); this.held = false; };
       this.glass.addEventListener('pointerup', up);
       this.glass.addEventListener('pointercancel', up);
       this.glass.addEventListener('contextmenu', (e) => e.preventDefault());

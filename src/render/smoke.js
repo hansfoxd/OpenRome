@@ -76,10 +76,10 @@
     const soot = Math.max(0, Math.min(1, (e.soot === undefined ? 0.4 : e.soot) + (e.even ? 0 : 0.9 * (hash(seed + 41) - 0.45))));
     const thick = (e.thick === undefined ? 0.4 : e.thick) * vary(4, 0.75, 1.9);
     const tint = e.even ? 0 : 2 * hash(seed + 43) - 1, f = hash(seed + 47);
-    const fitful = e.even ? -1 : Math.max(0, f - 0.5) * 2; // half of them stream evenly
+    const fitful = e.indoors ? -2 : e.even ? -1 : Math.max(0, f - 0.5) * 2; // half of them stream evenly
     const trade = (always ? 0 : TRADE[e.hours] || 0) + 0.98 * hash(seed + 53);
     for (let i = 0; i < n; i++) {
-      out.push(e.x, e.y, e.z, s, size, rise, life, i / n + s, soot, thick, 1 / n, e.heat || 0, tint, fitful, vary(5, 0.6, 1.5), trade);
+      out.push(e.x, e.y, e.z, s, size, rise, life, i / n + s, soot, thick, 1 / n, e.heat || 0, tint, fitful, (e.spread || 1) * vary(5, 0.6, 1.5), trade);
     }
   }
 
@@ -129,7 +129,7 @@
     attribute vec4 aFrom;  // where it leaves, and a number of the plume's own
     attribute vec4 aPlume; // width at the mouth, m/s upwards, seconds it lives, phase
     attribute vec4 aKind;  // soot, thickness, 1 / puffs, heat
-    attribute vec4 aMood;  // blue (-1) to ochre (1); how much it puffs, below 0: nobody feeds it; spread; trade, and at what share of it this one is lit
+    attribute vec4 aMood;  // blue (-1) to ochre (1); how much it puffs, below 0: nobody feeds it, -2: no wind reaches it either; spread; trade, and at what share of it this one is lit
     uniform float uBusy[${HOURS.length}];
     uniform vec3 uPale;
     uniform vec3 uSoot;
@@ -166,7 +166,7 @@
       float y = up * tau * (1.0 - 0.35 * a);
       // under a roof the air is still: the wind takes it from where it comes out
       float free = mix(tau, clamp((aFrom.y + y - roof) / up, 0.0, tau), inside);
-      vec2 off = went(free) * (0.85 + 0.3 * aFrom.w) * mix(${settings.lee.toFixed(2)}, ${settings.aloft.toFixed(2)}, smoothstep(0.0, 0.6, a));
+      vec2 off = went(free) * step(-1.5, aMood.y) * (0.85 + 0.3 * aFrom.w) * mix(${settings.lee.toFixed(2)}, ${settings.aloft.toFixed(2)}, smoothstep(0.0, 0.6, a));
       return vec3(off.x, y, off.y);
     }
     void main() {
@@ -174,7 +174,8 @@
       vec3 h = rnd(vec2(mod(lap, 512.0) + aPlume.w * 91.0, aFrom.w * 317.0));
       vec2 over = roofAt(aFrom.xz);
       roof = over.x;
-      inside = over.y > 0.5 && aFrom.y < over.x - 0.6 ? 1.0 : 0.0;
+      float still = step(aMood.y, -1.5);
+      inside = still > 0.5 || (over.y > 0.5 && aFrom.y < over.x - 0.6) ? 1.0 : 0.0;
       up = aPlume.y / (1.0 + 0.14 * uWindy * (1.0 - inside));
       float left = uTime - tau; // when it left: puffs that follow each other sway alike
       // how the fire burned then: fed at the start of each round, clean after it, low towards its end
@@ -187,7 +188,7 @@
       float r = 0.5 * aPlume.x * (1.0 + ${(settings.growth - 1).toFixed(1)} * aMood.z * pow(a, 0.85)) * (0.8 + 0.45 * h.x) * (1.0 + 0.3 * fed);
       vec3 p = way(tau), reach = way(tau + aKind.z * aPlume.z) - p;
       p += aFrom.xyz + 0.5 * reach;
-      p.xz += r * a * vec2(sin(left * 0.9 + aFrom.w * 40.0) + h.y - 0.5, cos(left * 0.7 + aFrom.w * 31.0) + h.z - 0.5) * 0.7;
+      p.xz += r * a * vec2(sin(left * 0.9 + aFrom.w * 40.0) + h.y - 0.5, cos(left * 0.7 + aFrom.w * 31.0) + h.z - 0.5) * (0.7 - 0.35 * still);
 
       vec4 mv = viewMatrix * vec4(p, 1.0);
       float dist = length(mv.xyz);

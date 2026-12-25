@@ -224,6 +224,12 @@
     hoop: row([HOOP.corner(-1, 1), HOOP.corner(1, -1), HOOP.corner(1, 1), block('wood', 0.86, 0.9, [0.025, 0.42], [0.025, 0.42], { x: -0.2, z: 0.42 })], { right: 0.75 }),
     /** A plank of a ship on the shoulder, the wreck painted on it: sea, hull and sail (world/streetscenes.js). */
     'wreck board': row([block('wood', 0.98, 1.86, [0.42, 0.035], [0.36, 0.035], { x: -0.3, z: 0.2, dz: -0.1 }), block('green', 1.12, 1.34, [0.33, 0.012], [0.33, 0.012], { x: -0.3, z: 0.215, dz: -0.028 }), block('shoe', 1.32, 1.42, [0.1, 0.012], [0.24, 0.012], { x: -0.3, z: 0.192, dz: -0.012 }), block('white', 1.44, 1.7, [0.2, 0.012], [0.06, 0.012], { x: -0.28, z: 0.178, dz: -0.03 })], { right: 1.0 }),
+    // for the drill ground (world/drill.js): the shield before the body, over the head and on either side; a wooden sword that goes with the arm, and a wicker shield
+    'shield before': row([block('red', 0.52, 1.6, [0.66, 0.07], [0.66, 0.07], { x: 0.05, z: 0.36 }), block('bronze', 0.98, 1.14, [0.17, 0.06], [0.17, 0.06], { x: 0.05, z: 0.41 }), block('wood', 0.02, 2.02, [0.035, 0.035], [0.03, 0.03], { x: -0.36, z: 0.24 }), block('iron', 2.0, 2.24, [0.06, 0.03], [0.01, 0.01], { x: -0.36, z: 0.24 })], { left: 0.75, right: 0.5 }),
+    'shield overhead': row([block('red', 1.86, 1.93, [0.72, 1.04], [0.72, 1.04], { z: 0.3 }), block('bronze', 1.93, 1.99, [0.17, 0.17], [0.13, 0.13], { z: 0.3 }), block('bronze', 1.925, 1.945, [0.03, 0.98], [0.03, 0.98], { z: 0.3 })], { left: 2.85, right: 2.85 }),
+    'shield to the right': row([block('red', 0.52, 1.6, [0.07, 0.72], [0.07, 0.72], { x: -0.38, z: 0.08 }), block('bronze', 0.98, 1.14, [0.06, 0.17], [0.06, 0.17], { x: -0.43, z: 0.08 })], { right: 0.25 }),
+    'shield to the left': row([block('red', 0.52, 1.6, [0.07, 0.72], [0.07, 0.72], { x: 0.38, z: 0.08 }), block('bronze', 0.98, 1.14, [0.06, 0.17], [0.06, 0.17], { x: 0.43, z: 0.08 })], { left: 0.25 }),
+    'wooden sword': row([block('straw', 0.66, 1.36, [0.5, 0.06], [0.5, 0.06], { x: 0.16, z: 0.36 }), block('wood', 0.86, 1.02, [0.1, 0.05], [0.1, 0.05], { x: 0.16, z: 0.4 }), block('wood', 0.28, 0.86, [0.035, 0.05], [0.045, 0.06], { x: -0.27, z: 0.36, dz: -0.36, move: 'armR' })], { left: 0.75 }),
     // drawn into the flat figures only, whose picture is 2 m high (render/crowd.js)
     'short standard': row([block('wood', 0.3, 1.98, [0.05, 0.05], [0.05, 0.05], { x: -0.3, z: 0.24 }), block('red', 1.3, 1.92, [0.5, 0.03], [0.5, 0.03], { x: -0.3, z: 0.27 }), block('bronze', 1.92, 1.97, [0.58, 0.05], [0.58, 0.05], { x: -0.3, z: 0.25 })], { right: 0.55 }),
   };

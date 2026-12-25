@@ -188,6 +188,7 @@
         if (Rome.doors) Rome.doors.store.set(planChunk.key, mesh && mesh.userData.doors);
         if (Rome.livedin) Rome.livedin.store.set(planChunk.key, mesh && mesh.userData.nooks);
         if (Rome.leaves) Rome.leaves.store.set(planChunk.key, mesh && mesh.userData.crowns);
+        if (Rome.flats) Rome.flats.set(planChunk.key, mesh);
         return this.world.create(e);
       };
     }
@@ -241,6 +242,7 @@
       if (Rome.doors) Rome.doors.store.remove(chunk.key);
       if (Rome.livedin) Rome.livedin.store.remove(chunk.key);
       if (Rome.leaves) Rome.leaves.store.remove(chunk.key);
+      if (Rome.flats) Rome.flats.set(chunk.key, null);
       for (const m of chunk.members) this.world.destroy(m);
       this.world.destroy(id);
     }

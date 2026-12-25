@@ -6,6 +6,7 @@
  *          'spray', 'sheet', and 'drip' from an aqueduct that leaks). Only drawn within WATER_RANGE m, and only where the plan's aqueducts
  *          can carry water to the basin (Rome.emitters.supplyOf).
  *   smoke  the plumes of bath furnaces, ovens, kilns and altars ('smoke'). Kept here with the rest, drawn by render/smoke.js.
+ *   air    the steam that fills a hot room ('air'), handed to render/steam.js.
  *   lamp   a warm glow that flickers, drawn only after dusk ('lamp'): braziers at altars, furnace mouths; with `day` faintly by day too.
  *          Those of props (`prop`), which one can walk up to and which light what is round them, are softer from close by.
  *          Water is lit by the light of the hour (`uSkyLight`, render/sky.js).
@@ -178,6 +179,7 @@
       this.object.raycast = () => {}; // not pickable
       this.object.userData.noFarShadow = true; // smoke is no roof: it stays out of the maps drawn from above
       this.smoke = new Rome.Smoke();
+      this.steam = Rome.Steam ? new Rome.Steam() : null; // the phone page has no rooms to fill
       this.smokeOf = new Map(); // chunk key -> Float32Array of its puffs
       this.object.add(this.smoke.mesh);
     }
@@ -185,6 +187,7 @@
     /** The emitters of chunk `key` (null or empty: none). Replaces what the chunk had. `all`: without the limits per chunk. */
     set(key, emitters, all) {
       this._lampsOf(key, emitters);
+      if (this.steam) this.steam.set(key, (emitters || []).filter((e) => e.t === 'air'));
       if (!emitters || !emitters.length) {
         this._drop(key);
         return;
@@ -193,6 +196,7 @@
       const kept = [];
       let smokes = 0, lamps = 0;
       for (const e of emitters) {
+        if (e.t === 'air') continue;
         if (e.t === 'smoke') {
           if (smokes++ >= settings.smokePerChunk && !all) continue;
         } else if (e.t === 'lamp') {
@@ -217,6 +221,7 @@
 
     remove(key) {
       this._lampsOf(key, null);
+      if (this.steam) this.steam.set(key, []);
       this._drop(key);
     }
 
@@ -238,9 +243,10 @@
       return n.list;
     }
 
-    /** Smoke is drawn, or not; water and lamps always are. */
+    /** Smoke and steam are drawn, or not; water and lamps always are. */
     showSmoke(on) {
       this.smokeless = !on;
+      if (this.steam) this.steam.on = on;
       this._dirty = true;
     }
 
@@ -277,6 +283,7 @@
     /** Once a frame: rebuild the buffers if chunks came or went, and set the point scale for the view. `openness`: render/openness.js. */
     frame(camera, renderer, openness) {
       if (this._dirty) this._rebuild();
+      if (this.steam) this.steam.frame(camera.position);
       renderer.getDrawingBufferSize(this._v);
       const scale = (this.material.uniforms.uScale.value = this._v.y / (2 * Math.tan((camera.fov * Math.PI) / 360)));
       this.smoke.frame(scale, settings.windNow || settings.wind, openness); // the weather's wind (render/sky.js)

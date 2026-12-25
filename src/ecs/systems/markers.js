@@ -2,6 +2,7 @@
  * MarkerSystem: an icon floating above each monument, by its `use` (or its own `icon`), drawn on one 2D canvas over the view.
  * Off until switched on (Y). Each frame it projects the monuments in range, keeps the nearest first and drops any
  * whose icon would cover one already placed, scales the icon down with distance and fades it at the far end.
+ * The icon that is aimed at, or that a free mouse is on, turns into an i and a click opens the history of its monument (ui/history.js).
  * Of the kinds of icon each can be left out (`choose`, from the legend, ui/iconlegend.js); every other system with pins asks `wants`.
  * The monument list (position, height from its model) is rebuilt every couple of seconds so edits show.
  */
@@ -15,6 +16,9 @@
   const LIFT = 7; // m above the top of the model
   const DEFAULT_HEIGHT = 18; // m, for a monument without a model
   const MAX_SHOWN = 80;
+  const DISC = 26 / 68, ROUND = 25.5 / 68; // the middle and the radius of a pin's disc, in heights of the pin from its top
+  const SLACK = 3; // px round the disc that still count
+  const READ_PX = 44, GROW = 1.15; // the icon that can be read is drawn at least this wide, and this much larger
 
   class MarkerSystem {
     constructor(plan, terrain, render, game) {
@@ -35,11 +39,14 @@
       this._v = new THREE.Vector3();
       this._placed = [];
       this._wasOn = false;
+      this.onRead = null; // opens the history of a record (main.js)
+      this._aimed = null; // the placed icon that is pointed at, if there is something to read
     }
 
     toggle() {
       this.enabled = !this.enabled;
       if (!this.enabled) this.clear();
+      else Rome.placeHistory.load().catch(() => {}); // which of them have something to read
       if (this.onToggle) this.onToggle();
       return this.enabled;
     }
@@ -69,6 +76,27 @@
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.ctx.clearRect(0, 0, cv.width, cv.height);
       this._wasOn = false;
+      this._aimed = null;
+    }
+
+    /** What a click on the icon that is pointed at does (ecs/systems/actions.js). An icon under the cursor of a free mouse goes before all else. */
+    actions() {
+      const p = this._aimed;
+      if (!p || !this.showing) return [];
+      const free = !this.game.input.locked;
+      return [{
+        id: 'history ' + p.it.rec.id, rank: free ? -1 : 1, verb: 'Read its history', line: 'History of ' + (p.it.rec.name || Rome.icons.title(p.it.use)), small: true,
+        open: () => this.onRead(p.it.rec), at: [p.it.x, p.it.y, p.it.z], tall: p.tall, aimed: true,
+      }];
+    }
+
+    /** The placed icon that is pointed at, if its monument has a history. The placed ones do not overlap, so it is one at most. */
+    _pointed(placed) {
+      const { input } = this.game;
+      if (!this.onRead || !Rome.ui.gamesOpen(this.game) || !(input.locked || input.pointer.over)) return null;
+      const f = this.render.frame, [x, y] = input.locked ? [f.x + f.w / 2, f.y + f.h / 2] : input.pointerPx();
+      const p = placed.find((q) => { const h = q.y1 - q.y0; return Math.hypot(x - (q.x0 + q.x1) / 2, y - q.y0 - h * DISC) < h * ROUND + SLACK; });
+      return p && Rome.placeHistory.about(p.it.rec.id) ? p : null;
     }
 
     /** Top of a model's near level above its origin, in metres (cached per model). */
@@ -97,7 +125,7 @@
         const [x, z] = rec.position;
         const top = this._modelHeight(rec.modelId);
         items.push({
-          x, z, use: rec.icon || rec.use,
+          rec, x, z, use: rec.icon || rec.use,
           y: this.terrain.heightAt(x, z) + (top === null ? DEFAULT_HEIGHT : Math.min(top, 80)) + LIFT,
         });
       }
@@ -115,6 +143,7 @@
       if (!on) {
         if (this._wasOn) ctx.clearRect(0, 0, cv.width, cv.height);
         this._wasOn = false;
+        this._aimed = null;
         return;
       }
       this._wasOn = true;
@@ -139,7 +168,7 @@
         if (d > MAX_RANGE || d < NEAR) continue;
         v.set(it.x, it.y, it.z).project(cam);
         if (v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05) continue;
-        found.push({ d, sx: (v.x * 0.5 + 0.5) * w, sy: (0.5 - v.y * 0.5) * h, use: it.use });
+        found.push({ d, sx: (v.x * 0.5 + 0.5) * w, sy: (0.5 - v.y * 0.5) * h, it });
       }
       found.sort((a, b) => a.d - b.d);
 
@@ -158,14 +187,29 @@
           if (x0 < p.x1 + 3 && x0 + wpx > p.x0 - 3 && y0 < p.y1 + 3 && y0 + hpx > p.y0 - 3) { clash = true; break; }
         }
         if (clash) continue;
-        placed.push({ x0, y0, x1: x0 + wpx, y1: y0 + hpx });
+        const here = { x0, y0, x1: x0 + wpx, y1: y0 + hpx, it: f.it, d: f.d };
+        placed.push(here);
         let a = 1;
         if (f.d > FADE_FROM) a = (MAX_RANGE - f.d) / (MAX_RANGE - FADE_FROM);
         else if (f.d < NEAR_FADE) a = (f.d - NEAR) / (NEAR_FADE - NEAR);
-        ctx.globalAlpha = Math.max(0, Math.min(1, a)) * 0.95;
-        ctx.drawImage(Rome.icons.sprite(f.use), x0, y0, wpx, hpx);
+        here.a = Math.max(0, Math.min(1, a)) * 0.95;
+      }
+      const aimed = (this._aimed = this._pointed(placed));
+      const now = this.game.actions && this.game.actions.now; // what a click does was chosen in the last frame: the i shows only on the icon it would open
+      const read = aimed && now && now.id === 'history ' + aimed.it.rec.id ? aimed : null;
+      for (const p of placed) {
+        if (p === read) continue;
+        ctx.globalAlpha = p.a;
+        ctx.drawImage(Rome.icons.sprite(p.it.use), p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
       }
       ctx.globalAlpha = 1;
+      if (aimed) { // drawn last, over its neighbours, and standing on the same point
+        const wide = Math.max(READ_PX, (aimed.x1 - aimed.x0) * GROW), high = (wide * Rome.icons.H) / Rome.icons.W;
+        aimed.tall = high * this.render.metresPerPixel(aimed.d);
+        if (read) ctx.drawImage(Rome.icons.sprite(aimed.it.use, true), (aimed.x0 + aimed.x1 - wide) / 2, aimed.y1 - high, wide, high);
+      }
+      const cursor = read && !this.game.input.locked ? 'pointer' : '';
+      if (this._cursor !== cursor) { this._cursor = cursor; this.game.canvas.style.cursor = cursor; }
     }
   }
 

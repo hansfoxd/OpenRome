@@ -4,7 +4,7 @@ const fs=require('fs');const root=process.argv[2]||require("path").resolve(__dir
 const store={};global.Rome={data:{define:(k,v)=>store[k]=v,get:k=>store[k]}};
 for(const f of ['landmarks','gates','decor'])eval(fs.readFileSync(root+'/data/city/'+f+'.js','utf8'));
 const lms=Object.fromEntries(store.landmarks.map(l=>[l.id,l]));
-for(const g of store.gates)lms[g.id]={modelId:'K04_wall_gate',part:g.name==='Porta Esquilina'?'gate_arch_triple':'gate_arch_single'}; // GATE_ARCHES in plan/schema.js
+for(const g of store.gates)lms[g.id]={modelId:'K04_wall_gate',part:g.name==='Porta Esquilina'?'gate_arch_triple':'gate_arch_single'}; // GATE_FORMS in plan/schema.js
 const cache={};
 function tris(id,name='L0'){if(cache[id+name])return cache[id+name];eval(fs.readFileSync(root+'/data/models/'+id+'.js','utf8'));const m=store['model/'+id];const T=[];
  for(const part of m.parts[name]){const bb=Buffer.from(part.positions,'base64');const p=new Int16Array(bb.buffer.slice(bb.byteOffset,bb.byteOffset+bb.length));const ib=Buffer.from(part.indices,'base64');const ix=new Uint16Array(ib.buffer.slice(ib.byteOffset,ib.byteOffset+ib.length));

@@ -45,3 +45,6 @@ usr/*
 
 # Full-size screenshots; the small copies beside them (.jpg) are what is shared
 screenshots/*.png
+
+# The city packed for the phone page: some 300 MB, written by tools/mobile/pack.js
+mobile/data/

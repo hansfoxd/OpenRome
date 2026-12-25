@@ -48,10 +48,15 @@ class Place:
         p.v, p.e = v, -1 if v['mirror'] else 1
         up = H.Turned(sink, 0.0, 0.0, 0.0, FLOOR)
         p.m = H.Mirror(up) if v['mirror'] else up
-        p.lamps, p.steam = [], []
+        p.lamps, p.steam, p.air = [], [], []
 
     def at(p, x, y, z):
         return [round(p.e * x, 2), round(y, 2), round(z + FLOOR, 2)]
+
+    def fill(p, room, z, amount):
+        """Steam in a clear room up to z above its floor, as `air` in the Baths of Titus."""
+        x0, x1, y0, y1 = room[:4]
+        p.air.append([*sorted((round(p.e * x0, 2), round(p.e * x1, 2))), y0, y1, FLOOR, round(z + FLOOR, 2), amount])
 
     def lamp(p, x, y, h=1.6, glow=2.0):
         H.lampstand(p.m, x, y, h)
@@ -234,6 +239,8 @@ def fittings(p):
     H.bench(m, 3.2, 7.7, -18.55, -17.9)
     H.bench(m, 7.7, 8.35, -18.55, -13.65)
     p.steam.append([*p.at(5.6, -16.1, 0.5), 0.6])
+    p.fill(SWEAT, 5.4, 1.5)
+    p.fill(WARM, 5.4, 0.5)
     p.lamp(3.2, -17.4)
     # hot room: the hot pool across one end, a basin at the other
     T.floor(m, *HOT[:4], 'marble', 'marble_cipollino', 'painted_red', 2.0)
@@ -243,6 +250,7 @@ def fittings(p):
     H.bench(m, -5.6, -0.7, -25.35, -24.75)
     H.bench(m, -4.3, -0.9, -19.85, -19.25)
     p.steam += [[*p.at(1.8, -23.6, 0.6), 1.0], [*p.at(1.8, -20.8, 0.6), 1.0]]
+    p.fill(HOT, 6.0, 1.5)
     p.lamp(-8.0, -20.2)
     p.lamp(-0.6, -24.2)
 
@@ -300,7 +308,7 @@ def main():
             out[part] = len(ob.data.loop_triangles)
             if part == '_inside':
                 with open(os.path.join(HERE, name + '_inside.json'), 'w', encoding='utf-8') as f:
-                    json.dump(dict(lamps=p.lamps, steam=p.steam, people=people(p)), f, separators=(',', ':'))
+                    json.dump(dict(lamps=p.lamps, steam=p.steam, air=p.air, people=people(p)), f, separators=(',', ':'))
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, name + '.blend'))
         bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection.children['export']
         bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, name + '.glb'), export_format='GLB', use_active_collection=True, export_yup=True, export_apply=True,

@@ -4,7 +4,7 @@ dressed stone. Seamless squares, made from nothing but numbers (Pillow and numpy
     dirt      trodden earth with grit and small stones     sand    fine grains, faint ripples, a few pebbles
     cliff     tufa and bare rock: fissures and ledges      moss    a mat of small leaves: trees, crops, grass, steep slopes
     concrete  mortar and grained stone, nearly even        timber  boards: the grain runs along u
-    ashlar    squared blocks in courses, 1 m by 0.5 m where a repeat is 4 m
+    ashlar    squared blocks, courses of long sides and of ends in turn, 1.18 m by 0.59 m where a repeat is 4.72 m
 
 `layer(name)` gives the picture. Only its brightness and a slight tint count: build.py brings the mean to mid grey, and the game
 multiplies it by the palette's colour. The weather, the wear and the wood's fine grain are added by the shader
@@ -141,16 +141,21 @@ def timber():
 
 
 def ashlar():
+    """Squared blocks as in the republican wall: a course of long sides, then a course of ends. Each block has its own tone, a
+    worn edge and a few pits; the joints are open and dark."""
     F = Field(307)
     v, u = (np.mgrid[0:N, 0:N] + 0.5) / N
-    rows, cols = 8, 4
+    rows = 8
     row = np.floor(v * rows).astype(int)
-    x = u * cols + 0.5 * (row % 2) + np.array([0, 0.06, -0.05, 0.03, 0.0, -0.04, 0.05, -0.02])[row]
+    cols = np.where(row % 2, 8, 4)
+    x = u * cols + np.array([0, 0.45, 0.31, 0.62, 0.12, 0.4, 0.55, 0.7])[row] + 0.012 * F.noise(0.02, 0.2, 1.0)
     col = np.floor(x).astype(int) % cols
-    d = np.minimum(np.abs((v * rows + 0.5) % 1 - 0.5) / rows, np.abs((x + 0.5) % 1 - 0.5) / cols) * N + 0.7 * F.noise(0.004, 0.03, 0.8)
-    fine = F.noise(0.0025, 0.02, 0.5)
-    g = (1 + 0.012 * F.noise(0.03, 0.3, 1.2) + 0.012 * fine) * F.rng.normal(1, 0.014, (rows, cols))[row, col]
-    g *= (1 - 0.16 * smooth(3.0, 0.6, d)) * (1 + 0.02 * smooth(9, 4, d))
+    d = np.minimum(np.abs((v * rows + 0.5) % 1 - 0.5) / rows, np.abs((x + 0.5) % 1 - 0.5) / cols) * N + 1.1 * F.noise(0.004, 0.03, 0.8)
+    fine, broad = F.noise(0.0025, 0.02, 0.5), F.noise(0.03, 0.3, 1.2)
+    tone = np.clip(F.rng.normal(1, 0.075, (rows, 8)), 0.84, 1.14)
+    g = (1 + 0.022 * broad + 0.022 * fine) * tone[row, col]
+    g *= 1 - 0.16 * smooth(1.5, 2.6, F.noise(0.006, 0.03, 0.6))                         # pits
+    g *= (1 - 0.5 * smooth(5.0, 1.6, d)) * (1 + 0.05 * smooth(5, 8, d) * smooth(16, 8, d))
     return np.repeat(g[..., None], 3, axis=2)
 
 

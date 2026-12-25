@@ -11,7 +11,9 @@
  *     grey away from it (aerial perspective);
  *   - the same functions draw the sky dome, so ground, haze and sky meet
  *     without a seam, and everything has melted into the haze before the far
- *     plane cuts it off.
+ *     plane cuts it off;
+ *   - from high up (`uAloft`, set by ecs/systems/sight.js) nothing has to end, as there is land to the horizon
+ *     (render/country.js). What is left then is the city's own smoke, which lies round it only, and clear country air.
  *
  * It replaces three.js' fog shader chunks, so anything drawn with fog on
  * (meshes, lines, points) gets it with no further work. The sun, moon, colours
@@ -64,6 +66,11 @@
     sky: 1.05,
     /** The sky is seen through this share of the air that lies in front of the hills, so it keeps its blue overhead. */
     skyAir: 0.45,
+    /**
+     * From the air: this share of the city's smoke and dust, which a line of sight has behind it after about `reach` m, and
+     * the metres of country air after which about a third of a thing's own colour is left.
+     */
+    aloft: { share: 0.24, reach: 2600, clear: 40000 },
     disc: 30,
   };
 
@@ -87,6 +94,7 @@
     uLane: V3(0, 0, 0), // light that the walls of a lane pass down into it, where render/openness.js finds one
     uFogMul: { value: 1 }, // weather: the air's density against clear weather
     uClear: { value: 1 }, // the same for max render, which looks further (ui/quality.js)
+    uAloft: { value: 0 }, // 0 in the streets, 1 high above the city (ecs/systems/sight.js)
     uFar: { value: 1400 }, // m, where everything has become haze (RenderContext `setSight`)
     uCloudCover: { value: 0.28 }, uCloudDark: { value: 0 }, uCirrus: { value: 0.55 },
     uCloudOffset: { value: new THREE.Vector2() }, uCloudOffset2: { value: new THREE.Vector2() },
@@ -166,7 +174,7 @@
         float az = 0.5 + 0.5 * dot(normalize(d.xz + vec2(1e-4)), normalize(R_SUN_DIR.xz + vec2(1e-4)));
         c += uHorizon * smoothstep(0.4, 0.0, abs(d.y)) * (0.2 + 0.8 * az * az);
         // looking down, the eye meets the brown top of the smoke instead of the bright horizon
-        c *= mix(vec3(1.0), R_HAZE_LOW, 1.0 - smoothstep(-0.45, 0.02, d.y));
+        c *= mix(vec3(1.0), R_HAZE_LOW, (1.0 - smoothstep(-0.45, 0.02, d.y)) * (1.0 - 0.75 * uAloft));
         return c;
       }
       /** Optical depth of one layer from height oy along a ray climbing dy per metre, over t metres. */
@@ -177,16 +185,21 @@
         float run = abs(kt) > 0.001 ? (1.0 - exp(min(-kt, 40.0))) / k : t;
         return here * run;
       }
-      float romeOptical(vec3 o, vec3 d, float t) {
-        return uFogMul * uClear * (romeLayer(${f(s.smoke)}, ${f(s.smokeFalloff)}, o.y, d.y, t)
-                        + romeLayer(${f(s.air)}, ${f(s.airFalloff)}, o.y, d.y, t));
+      float romeLayers(vec3 o, vec3 d, float t) {
+        return romeLayer(${f(s.smoke)}, ${f(s.smokeFalloff)}, o.y, d.y, t) + romeLayer(${f(s.air)}, ${f(s.airFalloff)}, o.y, d.y, t);
+      }
+      float romeOptical(vec3 o, vec3 d, float t) { return uFogMul * uClear * romeLayers(o, d, t); }
+      /** The same from high up: the smoke of the city, which ends with it, then country air. */
+      float romeOpticalAloft(vec3 o, vec3 d, float t) {
+        return uFogMul * (${f(s.aloft.share)} * romeLayers(o, d, ${f(s.aloft.reach)} * (1.0 - exp(-t / ${f(s.aloft.reach)}))) + t / ${f(s.aloft.clear)});
       }
       /** How much of a surface t metres away at world position p is replaced by haze. */
       float romeFogAmount(vec3 o, vec3 d, float t, vec3 p) {
         float od = romeOptical(o, d, t);
         od *= mix(${f(s.near)}, 1.0, smoothstep(0.0, ${f(s.nearRange)}, t));
         od *= ${f(1 - s.patchiness)} + ${f(2 * s.patchiness)} * romeNoise(p.xz * ${f(1 / s.patch)});
-        return max(1.0 - exp(-od), smoothstep(R_FAR * 0.7, R_FAR * 0.97, t));
+        if (uAloft > 0.0) od = mix(od, romeOpticalAloft(o, d, t), uAloft);
+        return max(1.0 - exp(-od), smoothstep(R_FAR * 0.7, R_FAR * 0.97, t) * (1.0 - uAloft));
       }
       /** The clear sky behind the haze. */
       vec3 romeSkyClear(vec3 d) {
@@ -202,7 +215,7 @@
        */
       vec3 romeSky(vec3 d, float oy, vec3 behind, float vis) {
         // all of the air at the horizon, where sky and ground must meet; less of it higher up
-        float od = romeOptical(vec3(0.0, oy, 0.0), d, 60000.0) * mix(1.0, ${f(s.skyAir)}, smoothstep(0.02, 0.3, d.y));
+        float od = romeOptical(vec3(0.0, oy, 0.0), d, 60000.0) * mix(1.0, ${f(s.skyAir)}, smoothstep(0.02, 0.3, d.y)) * mix(1.0, ${f(s.aloft.share)}, uAloft);
         float through = exp(-od);
         float mu = dot(d, uSunPos);
         vec3 disc = vec3(0.0);
@@ -313,7 +326,7 @@
         const own = this._romeCompile;
         const hook = (shader, renderer) => {
           if (own) own.call(this, shader, renderer);
-          if (shader && shader.uniforms) Object.assign(shader.uniforms, uniforms, Rome.lamplight.uniforms);
+          if (shader && shader.uniforms) Object.assign(shader.uniforms, uniforms, Rome.lamplight.uniforms, Rome.steam && Rome.steam.uniforms);
         };
         hook.toString = () => 'rome-shared:' + (own ? String(own) : '');
         return hook;
@@ -341,13 +354,14 @@
 
   /** The sky dome: gradient, stars, moon, sun and two layers of cloud, all seen through the same air. It follows the camera and is drawn first. */
   function buildSky(far) {
+    const steam = Rome.steam; // the windows of a hot bath are seen through it too; the phone page has none
     const mat = new THREE.ShaderMaterial({
       vertexShader: `varying vec3 vDir;
         void main() {
           vDir = position;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
-      fragmentShader: glsl() + SKY_BODIES + `
+      fragmentShader: glsl() + SKY_BODIES + (steam ? steam.GLSL : '') + `
         varying vec3 vDir;
         void main() {
           vec3 d = normalize(vDir);
@@ -364,6 +378,7 @@
           if (uBow > 0.004) c += romeBow(d) * uSunColor * smoothstep(-0.02, 0.05, d.y);
           float flash = length(uFlash);
           if (flash > 0.004) c += uCloudLit * (0.25 * flash + pow(max(dot(d, uFlash) / flash, 0.0), 6.0) * flash);
+          ${steam ? 'if (uSteamCount > 0.5) c = mix(c, uSteamTint, romeSteam(d, 1e4));' : ''}
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

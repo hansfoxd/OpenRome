@@ -15,6 +15,9 @@ import lm_common as C
 import lm_forum_common as F
 import lm_campus_common as K
 import lm_cella as CE
+import lm_figures as G
+import lm_ornament as O
+import lm_relief as R
 from lm_common import Sink, column
 
 NAME = 'lm-0022_forum_traiani'
@@ -145,21 +148,53 @@ def column_court(s):
                 ['tile', 'tile', 'tile'], 'marble', axis='y')
     s.gbox(-40.0, 40.0, Y_REAR, Y_REAR + WALL_T, -0.1, 15.0, 'tufa')
     F.footing(s, -40.0, 40.0, Y_REAR, Y_REAR + WALL_T)
-    # Trajan's Column: pedestal, base, tapering shaft (16 sides), capital, abacus and the gilt statue
+    trajans_column(s)
+
+
+def trajans_column(s):
+    """Pedestal with heaps of Dacian arms, a wreath as base, the shaft of 29.8 m with the two wars wound round it in 23 turns, a Doric
+    capital and the gilded statue. The scenes are made up; the number of turns, the sizes and the arms are the real ones."""
     s.gbox(-PED, PED, COL_Y - PED, COL_Y + PED, -0.5, PED_H, 'marble')
     s.gbox(-PED - 0.5, PED + 0.5, COL_Y - PED - 0.5, COL_Y + PED + 0.5, 0.0, 0.8, 'marble')
-    s.lathe(0.0, COL_Y, [(2.45, PED_H - 0.05), (2.45, PED_H + 0.7), (2.0, PED_H + 0.9), (1.85, PED_H + 1.1), (1.6, PED_H + 28.0),
-                        (1.75, PED_H + 28.3), (1.75, PED_H + 29.0), (0.0, PED_H + 29.0)], 'marble', sides=16)
-    s.gbox(-2.1, 2.1, COL_Y - 2.1, COL_Y + 2.1, PED_H + 28.95, PED_H + 29.6, 'marble')
-    s.gbox(-0.8, 0.8, COL_Y - 0.8, COL_Y + 0.8, PED_H + 29.55, PED_H + 33.6, 'bronze_gilt')
+    s.box(-PED - 0.32, PED + 0.32, COL_Y - PED - 0.32, COL_Y + PED + 0.32, PED_H - 0.22, PED_H + 0.16, 'marble')
+    face = PED + 0.13                                                                       # just clear of the block, however much gbox grew it
+    for deg in (0, 90, 180, 270):
+        t = C.Turned(s, 0.0, COL_Y, deg)
+        q = C.Turned(t, 0.0, face)
+        if deg:
+            for i in range(9):                                                              # shields, cuirasses and spears in heaps
+                x, z = -2.05 + 2.05 * (i % 3) + 0.2 * (i // 3 % 2), 1.55 + 1.35 * (i // 3)
+                O.limb(q, (x - 0.8, 0.0, z - 0.5), (x + 0.75, 0.02, z + 0.62), 0.05, 0.03, 'bronze_gilt', 4)
+                if i % 2:
+                    R.shield(q, x, z, 0.95, 1.25, ('painted_red', 'marble')[i % 4 == 1], 'bronze_gilt', tilt=0.5 - 0.35 * (i % 3))
+                else:
+                    O.drum(q, x, 0.02, 0.26, 0.4, z - 0.5, z + 0.25, 'marble', 8)
+                    O.drum(q, x, 0.02, 0.4, 0.14, z + 0.24, z + 0.42, 'marble', 8)
+        else:                                                                               # the door, under the inscription
+            q = C.Turned(t, 0.0, PED + 0.1)
+            R.field(q, -0.5, 0.5, 0.85, 2.7, 'bronze_gilt', w=0.14, d=0.1)
+        c = C.Turned(s, 0.0, COL_Y, deg + 45)                                                 # an eagle on each corner of the pedestal
+        O.perched(C.Turned(c, 0.0, 3.55), 0.0, PED_H + 0.15, 1.15, 'bronze_gilt')
+    r = PED - 0.05
+    s.box(-r, r, COL_Y - r, COL_Y + r, PED_H + 0.14, PED_H + 0.42, 'marble')
+    s.lathe(0.0, COL_Y, [(2.2, PED_H + 0.4), (2.5, PED_H + 0.62), (2.5, PED_H + 0.86), (2.2, PED_H + 1.08), (1.95, PED_H + 1.12), (1.85, PED_H + 1.3),
+                        (1.62, PED_H + 28.2), (1.7, PED_H + 28.3), (1.7, PED_H + 28.42), (2.05, PED_H + 28.8), (2.05, PED_H + 28.96), (0.0, PED_H + 28.97)], 'marble', sides=20)
+    for i in range(20):                                                                     # the leaves of the wreath
+        a = 2 * math.pi * i / 20
+        O.limb(s, (2.36 * math.cos(a), COL_Y + 2.36 * math.sin(a), PED_H + 0.55), (2.36 * math.cos(a + 0.24), COL_Y + 2.36 * math.sin(a + 0.24), PED_H + 0.98), 0.2, 0.1, 'marble', 4)
+        O.limb(s, (1.86 * math.cos(a), COL_Y + 1.86 * math.sin(a), PED_H + 28.56), (1.96 * math.cos(a), COL_Y + 1.96 * math.sin(a), PED_H + 28.86), 0.13, 0.17, 'marble', 5)
+    coil = O.Coil(s, 0.0, COL_Y, 1.85, 1.62, PED_H + 1.32, PED_H + 28.0, 22.0, start=math.pi / 2)
+    coil.ledge(0.09, 0.11, 'marble', steps=12)
+    O.story(s, coil, 'marble', 'bronze_gilt', ['marble', 'marble', 'painted_red', 'marble'], seed=3, near=1.6, room=0.74)
+    s.gbox(-2.1, 2.1, COL_Y - 2.1, COL_Y + 2.1, PED_H + 28.95, PED_H + 29.5, 'marble')
+    s.cyl(0.0, COL_Y, 1.05, PED_H + 29.4, PED_H + 30.3, 'marble', sides=12)
+    G.emperor(C.Turned(s, 0.0, COL_Y), PED_H + 30.28, 2.1, 'bronze_gilt')
 
 
 def entrance(s):
     C.wall(s, -XB, XB, -0.1, ENT_H, [(-4.5, 4.5, 9.0, True)], Y_ENT, Y_ENT + 1.6, 'tufa', axis='x')
     F.footing(s, -XB, XB, Y_ENT, Y_ENT + 1.6)
     s.gbox(-3.5, 3.5, Y_ENT + 0.1, Y_ENT + 1.5, ENT_H - 0.1, ENT_H + 3.2, 'bronze_gilt')       # the chariot group over the arch
-    s.gbox(-3.0, 3.0, -4.5, 4.5, 0.0, 2.6, 'marble')                                            # equestrian statue in the court
-    s.gbox(-1.0, 1.0, -3.4, 3.4, 2.5, 6.2, 'bronze_gilt')
 
 
 def build_L0():
@@ -168,6 +203,7 @@ def build_L0():
     basilica(s)
     column_court(s)
     entrance(s)
+    s.M = ['marble' if m == 'travertine' else m for m in s.M]                              # the exedrae are paved in marble too: six keys are the most a model can have
     return s
 
 
@@ -192,7 +228,9 @@ def build_L1():
     s.gbox(-40.0, 40.0, Y_REAR, Y_REAR + WALL_T, -1.0, 15.0, 'tufa')
     s.gbox(-XB, XB, Y_ENT, Y_ENT + 1.6, -1.0, ENT_H, 'tufa')
     s.gbox(-PED, PED, COL_Y - PED, COL_Y + PED, -0.5, PED_H, 'marble')
-    s.gbox(-1.8, 1.8, COL_Y - 1.8, COL_Y + 1.8, PED_H - 0.1, PED_H + 33.6, 'marble')
+    s.cyl(0.0, COL_Y, 1.8, PED_H - 0.1, PED_H + 28.9, 'marble', sides=10)
+    s.box(-2.1, 2.1, COL_Y - 2.1, COL_Y + 2.1, PED_H + 28.8, PED_H + 29.5, 'marble')
+    s.box(-0.7, 0.7, COL_Y - 0.55, COL_Y + 0.55, PED_H + 29.4, PED_H + 33.9, 'bronze_gilt')
     return s
 
 

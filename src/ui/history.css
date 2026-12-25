@@ -1,0 +1,19 @@
+/* The history of a building (ui/history.js), in the window of the I key and on the card of the phone page. */
+.history p { margin: 0 0 0.75em; }
+.history > p { max-width: 68ch; font-size: 15px; line-height: 1.55; }
+.history h3 { margin: 1.2em 0 0.4em; font-size: 15px; line-height: 1.25; color: var(--accent); }
+.history a { color: var(--accent); }
+.history figure { margin: 12px 0 16px; }
+.history figure button { display: block; width: 100%; min-width: 0; height: auto; padding: 0; background: rgba(0, 0, 0, 0.3); border: 0; border-radius: 10px; overflow: hidden; transform: none; touch-action: pan-y; cursor: zoom-in; }
+.history figure button:focus-visible { outline: 2px solid var(--accent); }
+.history figure img { display: block; width: 100%; height: auto; max-height: 52vh; object-fit: contain; }
+.history > figure button { width: fit-content; max-width: 100%; }
+.history > figure img { width: auto; max-width: 100%; }
+.history figcaption { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+.history figcaption small { display: block; font-size: 11.5px; opacity: 0.65; }
+.history figcaption small a { color: inherit; }
+.history-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 16px; align-items: start; }
+.history .history-read { margin-top: 1.2em; font-size: 13px; }
+.photo-veil { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: rgba(8, 6, 4, 0.93); cursor: zoom-out; }
+.photo-veil img { min-height: 0; max-width: 100%; max-height: calc(100% - 40px); object-fit: contain; }
+.photo-veil p { flex: none; max-width: 80ch; margin: 0; font: 14px/1.4 system-ui, sans-serif; text-align: center; color: #f4efe2; }

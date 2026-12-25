@@ -14,7 +14,7 @@
  *   - the region's density (RegionTrackSystem) and the neighbourhood one is in (plan/quarters.js): how lively it is, and
  *     what is done behind its doors;
  *   - the sky (render/sky.js): the hour, the rain, and the thunder after its lightning;
- *   - the player's body: feet, landing, height above the ground for the wind, and in flight how fast one goes for the rush of the air.
+ *   - the player's body: feet, landing, and in flight how fast one goes for the rush of the air.
  * Sound follows the camera target, so flying hears the city from where they are, without feet.
  */
 (function (Rome) {
@@ -28,9 +28,11 @@
   /**
    * The talk of the street: people are heard within `reach` m, the near ones most (`Crowd.heard`); up to `few` of them make no crowd; `full` of
    * them make a full street. A great many are hardly louder than that, never more than `most` times the recording, but duller, down to `edge` Hz:
-   * a low murmur and not a din. (est)
+   * a low murmur and not a din, and all of it well under one's own steps: it is there while one walks about, and no more. (est)
    */
-  const TALK = { reach: 38, few: 0.6, full: 8, most: 0.55, bend: 1.15, edge: 1200 };
+  const TALK = { reach: 38, few: 0.6, full: 8, most: 0.33, bend: 1.15, edge: 1200 };
+  const FEW = [3, 8]; // so many people, counted like that, still make a little group by day, whose talk is another than that of a street; from there on a street
+  const LIE = [75, 90]; // m: how far it is to where the streets sound of other people (`_street`)
   const GUESTS = { full: 8, most: 1 }; // the same for those in a popina, each counting as one
   const TAVERN_REACH = 18; // m from the middle of a popina
   const STREETS = 45; // m above the ground at which the streets are no longer heard one by one
@@ -119,6 +121,7 @@
       this._air = 0; // s since the feet left the ground
       this._lastGust = 0;
       this._gust = 0.3;
+      this._take = 0; // which recording of a street is heard here
       this._look = 0;
       this._free = new Array(LOOKS).fill(1); // for each direction: 1 if it leads to the open sky in a few steps
       this._green = new Array(LOOKS).fill(0); // and 1 if there is earth or grass farther on
@@ -206,6 +209,17 @@
       f.push += (Math.min(1, Math.abs(speed - f.speed) / step / PUSH) - f.push) * ease;
       f.speed = speed; f.yaw = yaw;
       this.audio.rush(speed, f.turn, f.push, this._gust);
+    }
+
+    /**
+     * Which of the two recordings of a street is heard at `t`: they change over every few streets, not at a line but a little beyond it, so
+     * that one who walks up and down there does not hear them alternate. A great crowd (`many`) has the first. High up it stays as it is.
+     */
+    _street(t, agl, many) {
+      const lie = Math.sin(t.x / LIE[0]) + Math.sin(t.z / LIE[1]);
+      if (many > 3) this._take = 0;
+      else if (many < 2 && agl < 12 && Math.abs(lie) > 0.15) this._take = lie > 0 ? 1 : 0;
+      return this._take;
     }
 
     /** What the feet are on, from the resolved ground (world/surfaces.js): paving 'stone', 'grass' or bare 'earth'. */
@@ -327,7 +341,9 @@
       const market = work * (hall ? 1 : MARKETS[quarter.id] || 0);
       const street = voices * low * out, hum = HUM.level * dens * day * ramp(agl, HUM.from, 60) * clamp(1 - agl / HUM.gone);
       const heard = { edge: Math.min(dulled(1 - Math.exp(-many), TALK.edge), dulled(shut, 900), dulled(agl / 60, HUM.edge)), lean: lean(folk.x - t.x, folk.z - t.z, 15) * low };
-      wanted.set('street', Object.assign({ role: 'bed.street', level: Math.max(street * Math.sqrt(1 - market), hum) }, heard));
+      const few = day * (1 - ramp(folk.n, FEW[0], FEW[1])), take = this._street(t, agl, many);
+      wanted.set('street' + take, Object.assign({ role: 'bed.street', take, level: Math.max(street * Math.sqrt((1 - market) * (1 - few)), hum) }, heard));
+      wanted.set('group', Object.assign({ role: 'bed.group', level: street * Math.sqrt((1 - market) * few) }, heard));
       wanted.set('market', Object.assign({ role: 'bed.market', level: street * Math.sqrt(market) }, heard));
 
       // A quiet street or garden: birds in the morning and evening, insects at midday, more where something grows; at night the dogs
@@ -339,13 +355,13 @@
       wanted.set('noon', { role: 'bed.noon', level: quiet * Math.sqrt(noon), edge: dulled(shut, 700) });
       wanted.set('night', { role: 'bed.night', level: still * night * clamp(1 - agl / 200), edge: dulled(shut, 700) });
 
-      // Wind: a slow gust that wanders, and more of it up high.
+      // Wind: a slow gust that wanders, as faint and dull up high as in the street. What one hears of the air in flight is `Audio.rush`, by the speed.
       const now = performance.now() / 1000;
       if (now - this._lastGust > 3) {
         this._lastGust = now;
         this._gust = 0.6 + Math.random() * 0.7;
       }
-      wanted.set('wind', { role: 'bed.wind', level: this._gust * (0.25 * (roof ? 0.4 : 1) + 0.75 * ramp(agl, 5, 120)), edge: dulled(1 - ramp(agl, 0, 60) * 0.45, 1200) * this._gust });
+      wanted.set('wind', { role: 'bed.wind', level: this._gust * (roof ? 0.1 : 0.25), edge: 1200 * this._gust });
 
       // Rain: all round in the open, on the tiles over one's head under a roof.
       wanted.set('rain', { role: 'bed.rain', level: rain * (roof ? 0.3 * (1 - shut) : 1), edge: roof ? 3000 : 16000 });
@@ -390,7 +406,7 @@
         const dx = h.centre[0] - t.x, dz = h.centre[1] - t.z, d = Math.hypot(dx, dz, agl > 6 ? agl : 0), guests = d < TAVERN_REACH ? h.people.filter((p) => p.settled) : [];
         if (!guests.length) continue;
         const near = roof ? clamp((TAVERN_REACH - d) / 10) : 0.4 * Math.pow(1 - d / TAVERN_REACH, 2), full = Math.min(GUESTS.most, guests.length / GUESTS.full);
-        wanted.set(h, { role: 'bed.tavern', level: full * near, edge: roof ? 16000 : 1800, lean: lean(dx, dz, 8) });
+        wanted.set(h, { role: 'bed.tavern', take: Math.abs(Math.round(h.centre[0] + h.centre[1])) % 2, level: full * near, edge: roof ? 16000 : 1800, lean: lean(dx, dz, 8) });
         if (!audio.due('tavern', 3, 8, (guests.length / 8) * (1 - d / TAVERN_REACH), true)) continue;
         const g = guests[Math.floor(Math.random() * guests.length)], sounds = TAVERN[g.spot && g.spot.talk] || TAVERN.table;
         audio.work(draw(sounds), g.at[0], g.at[1] + 0.8, g.at[2]);

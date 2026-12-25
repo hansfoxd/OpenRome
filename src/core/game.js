@@ -101,6 +101,7 @@
       this.streaming = w.addSystem(
         new S.ChunkStreamingSystem(this.plan, this.factories, { loadRadius: this.options.viewDistance })
       );
+      this.sight = w.addSystem(new S.SightSystem(this.plan, this.render, this.streaming)); // how far one sees, by how high one is
       w.addSystem(new S.VelariumSystem(this.plan, this.terrain, this.render, this.factories, this.streaming)); // the awning of the Colosseum
       body.water = this.wading;
       body.solidRound = (x, z) => this.streaming.solidAt(x, z);
@@ -149,7 +150,9 @@
       this.entrances = w.addSystem(new S.EntranceSystem(this.plan, this.terrain, this.render, this.collision, this));
       this.paintings = w.addSystem(new S.PaintingSystem(this.plan, this.render, this.travel.landing, this)); // where the painters of Rome stood
       this.coins = w.addSystem(new S.CoinSystem(this.plan, this.terrain, this.collision, this.render, this)); // the lost coins, to be found on foot
-      this.actions = w.addSystem(new S.ActionSystem(this.render, this, [this.entrances, this.paintings, this.doors])); // what Enter or a click does here
+      const walls = new Rome.Graffiti(this.collision, (x, z) => this.terrain.heightAt(x, z), new Rome.GraffitiBox()); // what the player writes on them, kept in the browser
+      this.graffiti = w.addSystem(new S.GraffitiSystem(walls, this.render, this));
+      this.actions = w.addSystem(new S.ActionSystem(this.render, this, [this.entrances, this.paintings, this.doors, this.markers])); // what Enter or a click does here
       this.marks = new Rome.UserMarks(); // the person's own markers, kept in the browser
       this.pins = w.addSystem(new S.UserMarkSystem(this.marks, this.markers, this.render, this.input, this.edits));
       this.travelMark = new Rome.TravelMark(this.plan, this.travel.landing); // the one place set out for, kept in the browser
@@ -164,8 +167,11 @@
       this.tracks.build();
       if (!/[?&]noboats/.test(window.location.search)) this.river = new Rome.boats.River(this.plan, this.terrain); // its berths keep the shore clear
       this._drawWater();
-      // Past the map edge: faded far ground and the arcades that carry on (world/beyond.js).
-      for (const mesh of Rome.beyond.build(this.plan, this.terrain)) this.render.addStatic(mesh);
+      // Past the map edge: the ground there and the arcades that carry on (world/beyond.js).
+      for (const mesh of Rome.beyond.build(this.plan, this.terrain, this.render.planMaterial)) this.render.addStatic(mesh);
+      // The open country round it, seen from the air (render/country.js).
+      this.render.country = Rome.country.build(this.plan, this.terrain);
+      if (this.render.country) this.render.addStatic(this.render.country);
       this.player = this.factories.player();
       Rome.start.place(this);
       this.factories.particleField();

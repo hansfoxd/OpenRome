@@ -137,9 +137,10 @@
 
   /**
    * The recording of `role` as a sound that runs on, into `dest`, from a random moment in it: { rate(k) sets its speed, stop() }.
-   * It starts as soon as it is there. `packs`: where it is, if not in those of the city.
+   * It starts as soon as it is there. `packs`: where it is, if not in those of the city; `take`: which of its recordings, by number, if not
+   * any of them.
    */
-  function loop(ctx, role, dest, packs) {
+  function loop(ctx, role, dest, packs, take) {
     const L = { source: null, gone: false, name: null, k: 1 };
     L.rate = (k) => { L.k = k; if (L.source) L.source.playbackRate.setTargetAtTime(k * L.own, ctx.currentTime, 0.15); };
     L.stop = () => {
@@ -150,7 +151,7 @@
       const name = L.name;
       if (--held[name] === 0) setTimeout(() => { if (!held[name]) { delete buffers[name]; delete decoding[name]; } }, KEEP * 1000);
     };
-    load(packs || ['beds']).then(() => { L.name = pick(role); return L.name && decode(ctx, L.name, true); }).then(() => {
+    load(packs || ['beds']).then(() => { const own = take === undefined ? [] : roleOf(role).files.filter(has); L.name = own.length ? own[take % own.length] : pick(role); return L.name && decode(ctx, L.name, true); }).then(() => {
       const buf = buffers[L.name], m = roleOf(role);
       if (!buf || L.gone) return;
       const s = (L.source = ctx.createBufferSource()), g = ctx.createGain(), long = Math.round((buf.duration - 2 * PAD) * 100) / 100;

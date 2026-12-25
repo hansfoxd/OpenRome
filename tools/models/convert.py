@@ -45,7 +45,7 @@ Rooms. An object `<name>_rooms` holds boxes round the rooms one can enter. It is
 the boxes is lifted (ROOM_LIGHT), since light through a door and from lamps is not baked.
 
 Interiors. An object `<name>_inside` holds what stands in the rooms. It is written to data/interiors/<name>.js as
-Rome.data.define("interior/<name>", ...), with what models/<name>_inside.json adds (lamps, steam, people), and the game
+Rome.data.define("interior/<name>", ...), with what models/<name>_inside.json adds (lamps, steam, air, people), and the game
 loads that file only when one comes near (src/world/interiors.js). In such a model the faces inside the rooms are entries
 of their own with `room: 1`, which the game lights as a hall and not as a street (MARK.hall in src/world/shoplife.js).
 

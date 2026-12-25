@@ -1,0 +1,28 @@
+# The city on a phone or a tablet
+
+The game's `index.html` sends phones and tablets here, as they have not the memory to build the city as the game does; `?full` at the end of
+its address keeps them there. One walks or flies with two thumbs, sees where one looks on a compass, reads the names of the landmarks, and
+travels by the map. There are people in the streets (they can be switched off), sound, music, any hour of the day and four kinds of weather,
+smoke, fountains, birds, the writing on the walls with its English, words of one's own on them (switched on in the options), and a card about each landmark, with its history and photos of what is left. There are no animals, carts, processions,
+talk, shops to buy in, tours or editors: a word at the start says that the full game is played on a computer.
+
+It draws what the game's own generators made, packed beforehand:
+
+    node tools/mobile/pack.js
+
+writes `mobile/data/` (about 160 MB before base64, in some three minutes; of it a phone loads what is near). It is not kept in git:
+`.github/workflows/site.yml` packs it whenever the site is built, so the phone page always shows the same city as the game. To try it here, pack
+it yourself; until then the page sends one on to the game. Packing needs playwright and a browser.
+
+- `tiles.js` loads and unpacks the tiles and chooses how much detail each gets
+- `shaders.js` draws them, with the shadows, the sky, the city too far away to be drawn piece by piece, and the land round it. The haze of the
+  streets is the page's own, a cheaper one; that of the view from the air, the open country and the hills are the game's
+- `life.js` is what moves and sounds: it feeds the game's own crowd, smoke, birds, rain, writing and sound with what was packed of each tile
+- `map.js` is the map
+- `graffiti.js` opens the form for writing on a wall, from the options; the rest of that is the game's
+- `panels.js` is what is said in words: the start, the names, the cards and the options
+- `city.js` is the player, the thumbs and the frame
+
+The page loads the game's own files for the player, the walls, the sky and all that moves and sounds (the list is at the end of `index.html`),
+so these are the same here as there. An inline script there stands in for the parts of the game that they ask for and this page leaves out. Detail follows the frame rate; `?detail=1.5`
+fixes it, and `?x=60&z=60&y=40&yaw=-0.8&pitch=0` (metres, radians) with or without `&walk` starts elsewhere; `?time=20.5` and `?weather=rain` as in the game.

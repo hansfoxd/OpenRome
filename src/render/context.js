@@ -18,6 +18,8 @@
   /** Metres from the camera to the edge of the sun's sharp shadows, unless `setShadows` says otherwise; and how deep their box is, and how far towards the sun it begins. */
   const SHADOW_REACH = 110, SHADOW_DEPTH = 900, SHADOW_BACK = 300;
   const SHADOW_BIAS = -0.0012; // for a box of that depth
+  /** Metres from the camera to the end of what is drawn from the air: past the far corner of the open country (render/country.js). */
+  const COUNTRY = 24000;
   /** Metres: how far `pickCentre` looks first, before widening to its whole range. */
   const PICK_NEAR = 120;
 
@@ -29,6 +31,12 @@
     const lose = gl.getExtension('WEBGL_lose_context');
     if (lose) lose.loseContext();
     return can;
+  }
+
+  /** Whether a mesh lies wholly more than `far` metres from `c` over the ground. */
+  function beyondReach(mesh, c, far) {
+    const b = mesh.geometry.boundingSphere, e = mesh.matrixWorld.elements;
+    return !!b && !mesh.isInstancedMesh && Math.hypot(b.center.x + e[12] - c.x, b.center.z + e[14] - c.z) > far + 2 * b.radius;
   }
 
   class RenderContext {
@@ -58,6 +66,7 @@
       // The air is render/atmosphere.js. This fog object only switches fog on in the materials.
       A.install(viewDistance);
       Rome.lamplight.install();
+      Rome.steam.install();
       this.scene.fog = new THREE.FogExp2(P.sky, 0.001);
 
       this.camera = new THREE.PerspectiveCamera(75, 1, 0.1, viewDistance * 1.05);
@@ -142,8 +151,11 @@
 
       this.sky = A.buildSky(viewDistance);
       this.scene.add(this.sky);
-      const mountains = Rome.mountains.build(viewDistance); // on the horizon, behind the city
-      if (mountains) this.scene.add(mountains);
+      this.mountains = Rome.mountains.build(viewDistance); // on the horizon, behind the city
+      if (this.mountains) this.scene.add(this.mountains);
+      /** The open country beyond the map (render/country.js), seen from the air; set by the game. */
+      this.country = null;
+      this.aloft = 0;
       /** The clock and the weather (render/sky.js); moved a step each frame by SkySystem. */
       this.skyClock = new Rome.Sky(this);
 
@@ -194,7 +206,28 @@
       const U = Rome.atmosphere.uniforms;
       U.uFar.value = far || this.viewDistance;
       U.uClear.value = clear || 1;
-      this.camera.far = U.uFar.value * 1.05;
+      this._reach();
+    }
+
+    /**
+     * How far the view is that of the air, 0 (the streets) to 1, for an eye `high` metres above the ground: the haze that ends the
+     * view makes way for the open country. Nothing is near up there, so the camera begins farther off: depth has as many steps as ever, and they are
+     * needed far away.
+     */
+    setAloft(k, high) {
+      const near = high > 130 ? Math.min(2, 0.1 + (high - 130) / 40) : 0.1, was = this.aloft;
+      if (k === was && near === this.camera.near) return;
+      this.aloft = Rome.atmosphere.uniforms.uAloft.value = k;
+      this.camera.near = near;
+      if (k > 0 !== was > 0) {
+        if (this.country) this.country.visible = k > 0;
+        if (this.mountains) this.mountains.whole(k > 0);
+      }
+      this._reach();
+    }
+
+    _reach() {
+      this.camera.far = this.aloft > 0 ? COUNTRY : Rome.atmosphere.uniforms.uFar.value * 1.05;
       this.camera.updateProjectionMatrix();
     }
 
@@ -508,7 +541,8 @@
     /** Puts an object on the list of the map being drawn, if any of it casts a far shadow. */
     _addToFarJob(object) {
       let n = 0;
-      object.traverse((o) => { if (o.isMesh && o.layers.test(this.farShadowCamera.layers)) n += o.geometry.getAttribute('position').count; });
+      const c = this._farCentre, far = this._farReach * Math.SQRT2; // most of the city can be out of its reach, seen from the air
+      object.traverse((o) => { if (o.isMesh && o.layers.test(this.farShadowCamera.layers) && !beyondReach(o, c, far)) n += o.geometry.getAttribute('position').count; });
       if (n) { this._farJob.list.push(object); this._farJob.cost.push(n); }
     }
 

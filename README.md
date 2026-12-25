@@ -5,7 +5,8 @@
   </picture>
 </p>
 
-<p align="center"><a href="https://hansfoxd.github.io/OpenRome/">▶︎ Click here to play the game in your browser!</a></p>
+<p align="center"><a href="https://hansfoxd.github.io/OpenRome/">▶︎ Click here to play the game in your browser!</a><br>
+Also runs on phones and tablets in a lighter version. For the full experience, play on a computer.</p>
 
 <table>
   <tr><th colspan="5">The city</th></tr>
@@ -22,7 +23,7 @@
     <td align="center" width="20%">Talk in Latin and Greek, with English</td>
     <td align="center" width="20%">Inscriptions translated when you aim at them</td>
     <td align="center" width="20%">A working Tiber with boats, porters and fishermen</td>
-    <td align="center" width="20%">Day, night and changing weather</td>
+    <td align="center" width="20%">Flats you can climb to, up stairs from the street</td>
   </tr>
   <tr><th colspan="5">Play and create</th></tr>
   <tr>
@@ -44,4 +45,4 @@ I have tried to balance orthodox historical accuracy with realism to create a fe
 I have made sure that most of the data in the game is editable by hand. There are tools to move buildings, modify terrain, change the outline and properties of areas, add props (over 800), move and create streets, create custom tours and much more. Feel free to fork or clone the project, run ./start.sh, place some props, and open a PR
 
 # Screenshots
-![Rome from the air](screenshots/city.jpg)![Forum Romanum](screenshots/romanum.jpg)![A street](screenshots/render-new.jpg)![An inscription with its translation](screenshots/translation.jpg)![A painting beside the same place in the game](screenshots/painting-compare.jpg)![Placing props in the builder](screenshots/prop-edit.jpg)![The tour editor](screenshots/tour-editor.jpg)
+![Rome from the air](screenshots/city.jpg)![The Praetorian Guard at drill](screenshots/guard-drill.jpg)![A warship on the Tiber](screenshots/warship.jpg)![The Caelian Hill from the air, with the control bar along the bottom](screenshots/interface.jpg)![Forum Romanum](screenshots/romanum.jpg)![A street](screenshots/render-new.jpg)![An inscription with its translation](screenshots/translation.jpg)![A painting beside the same place in the game](screenshots/painting-compare.jpg)![Placing props in the builder](screenshots/prop-edit.jpg)![The tour editor](screenshots/tour-editor.jpg)

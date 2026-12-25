@@ -61,7 +61,7 @@
         const b = p.box;
         if (b && this.game.input.locked && x > b.x0 - SLACK && x < b.x1 + SLACK && y > b.y0 - SLACK && y < b.y1 + SLACK && (!aimed || b.d < aimed.box.d)) aimed = p;
       }
-      if (aimed) out.push(this._action(aimed, 1, { at: aimed.pin.position.toArray(), tall: aimed.pin.scale.y }));
+      if (aimed) out.push(this._action(aimed, 1, { at: aimed.pin.position.toArray(), tall: aimed.pin.scale.y, aimed: true }));
       return out;
     }
 

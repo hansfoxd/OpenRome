@@ -77,25 +77,35 @@
   const WALL_STATES = ['standing', 'absorbed', 'gone'];
   /**
    * The gate parts of kit K04. `half` is how far
-   * the part reaches along the wall each side of the gate, where the wall stops; `open` is half the (middle) opening.
+   * the part reaches along the wall each side of the gate, where the wall stops; `open` is half the (middle) opening;
+   * `on` is a further part laid on it.
    */
   const GATE_DESIGNS = {
-    republican: { model: 'gate_republican', half: 8, open: 2.4 },
+    towers: { model: 'gate_towers', half: 8, open: 2.4 },
+    tower: { model: 'gate_tower', half: 8, open: 2.4 },
+    horned: { model: 'gate_towers', half: 8, open: 2.4, on: 'gate_horned_head' },
+    double: { model: 'gate_double', half: 8, open: 2.4 },
+    aqueduct: { model: 'gate_aqueduct', half: 5, open: 2.4 },
     arch_single: { model: 'gate_arch_single', half: 5, open: 2.4 },
     arch_triple: { model: 'gate_arch_triple', half: 10.5, open: 2.5 },
-    agger: { model: 'gate_agger', half: 6, open: 2.4 },
+    agger: { model: 'gate_agger', half: 7.2, open: 2.4 },
   };
-  /** Gates that stood as an honorific arch in AD 211; the spec's variant table. */
-  const GATE_ARCHES = {
-    'Porta Caelimontana': 'arch_single', 'Porta Trigemina': 'arch_single', 'Porta Capena': 'arch_single',
-    'Porta Esquilina': 'arch_triple',
+  /**
+   * Gates whose form is told apart from the rest. In AD 211 four had been rebuilt or kept as arches. The Porta Carmentalis had two
+   * passages, one of them shunned (Livy 2.49), and the Porta Raudusculana a bronze head with horns over it (Valerius
+   * Maximus 5.6.3). The hill gates with one tower are a guess, so that not all are alike.
+   */
+  const GATE_FORMS = {
+    'Porta Caelimontana': 'arch_single', 'Porta Trigemina': 'arch_single', 'Porta Esquilina': 'arch_triple', 'Porta Capena': 'aqueduct',
+    'Porta Carmentalis': 'double', 'Porta Raudusculana': 'horned',
+    'Porta Lavernalis': 'tower', 'Porta Sanqualis': 'tower', 'Porta Salutaris': 'tower', 'Porta Quirinalis': 'tower',
   };
   /** The design of a gate, from its name and the structures of the walls that meet it. */
   function gateDesign(rec, structures) {
-    const named = GATE_ARCHES[rec.name];
+    const named = GATE_FORMS[rec.name];
     if (named) return GATE_DESIGNS[named];
     if (structures && structures.length && structures.every((k) => k === 'agger')) return GATE_DESIGNS.agger;
-    return GATE_DESIGNS.republican;
+    return GATE_DESIGNS.towers;
   }
   /** Whether a stretch of city wall is drawn in the game: only the standing wall of the agger. */
   function wallShown(rec) {
@@ -198,9 +208,10 @@
       fields: [
         { key: 'type', label: 'Type', type: 'select', options: BUILDING_TYPES, required: true },
         { key: 'name', label: 'Name', type: 'text', hint: 'Ancient or modern name of a square (type plaza)' },
-        { key: 'place', label: 'Name on the screen', type: 'text', hint: 'What the place is called under the clock when the player is in it (plan/whereabouts.js). Blank takes the name' },
+        { key: 'place', label: 'Name on the screen', type: 'text', hint: 'What the place is called in the bar when the player is in it (plan/whereabouts.js). Blank takes the name' },
         { key: 'level', label: 'Paving level (m above sea level)', type: 'number', hint: 'Plaza only. Ground is levelled to it by tools/ground.js; blank takes the highest ground under the outline' },
         { key: 'paving', label: 'Paving', type: 'select', options: PLAZA_PAVINGS, hint: 'Plaza only. Blank is travertine' },
+        { key: 'drill', label: 'Drill ground (1 = yes)', type: 'int', min: 0, max: 1, hint: 'Plaza only. Soldiers train here in formation by day and passers-by keep off it. They find their places by themselves in whatever outline it has (world/drill.js)' },
         { key: 'storeys', label: 'Storeys', type: 'int', min: 0, max: 8 },
         { key: 'label', label: 'Label as carved', type: 'text' },
         { key: 'region', label: 'Region (1 to 14)', type: 'int', min: 1, max: 14 },
@@ -437,7 +448,7 @@
       { key: 'name', label: 'Name', type: 'text' },
       { key: 'landmarkId', label: 'Landmark', type: 'ids', ref: 'landmarks', single: true, required: true },
       { key: 'plantType', label: 'Layout', type: 'select', options: PLANTING_TYPES, required: true, hint: 'border: along the rectangle\'s edge; rows: a staggered grid inside it; hedge: box hedge and clipped box along the edge; vine: stems at both sides of a walk (long axis); bed: grass over the whole rectangle; fountain: a round basin as wide as the rectangle' },
-      { key: 'species', label: 'Species (comma list)', type: 'text', hint: 'plane, laurel, cypress, myrtle, box_ball, olive, holm_oak, stone_pine, oleander' },
+      { key: 'species', label: 'Species (comma list)', type: 'text', hint: 'plane, laurel, cypress, myrtle, box_ball, olive, fig, holm_oak, stone_pine, oleander' },
       { key: 'x0', label: 'West edge (m, model frame)', type: 'number', required: true },
       { key: 'x1', label: 'East edge (m)', type: 'number', required: true },
       { key: 'z0', label: 'Near edge z (m)', type: 'number', required: true },
@@ -496,7 +507,7 @@
     geometry: { key: 'polygon', shape: 'polygon', frame: 'world' },
     fields: [
       { key: 'title', label: 'Title', type: 'text', hint: 'Plain label for the map; never an ancient name (grade D)' },
-      { key: 'place', label: 'Name on the screen', type: 'text', hint: 'What the place is called under the clock when the player is in it (plan/whereabouts.js). Blank takes the title' },
+      { key: 'place', label: 'Name on the screen', type: 'text', hint: 'What the place is called in the bar when the player is in it (plan/whereabouts.js). Blank takes the title' },
       { key: 'density', label: 'Density', type: 'select', options: NB_DENSITIES,
         hint: 'dense: tall court insulae, narrow alleys; ordinary: 2 to 3 floor shophouses and insulae; sparse: low houses, workshops, yards and gardens; outskirts: low houses, timber yards, garden plots, gaps; industrial: warehouses, quay sheds, workshops, open stacks (set a Trade); patrician: great houses with atrium and peristyle, horti, quiet wide lanes (K10); central: the monumental core, brick blocks of 3 to 5 floors wall to wall over an arcade of shops, paved lanes and courts (K34); monumental: no housing, shops behind tall stone arcades on a stepped platform, court warehouses and public halls, for the processional street (K38). Blank or auto follows the density region' },
       { key: 'trade', label: 'Trade', type: 'select', options: NB_TRADES, hint: 'Industrial density only. horrea: court stores and long halls; docks: quay sheds and stacks; tanning: tanneries and vats; pottery: potters and kilns; mills: mills and granaries; shipyard: slip sheds and timber yards; riverside: stores and shops behind a covered walk along a street with arcades, and the bank before them kept open' },
@@ -603,7 +614,7 @@
     HEADS: ['short hair', 'full hair', 'beard', 'bald', 'bald with a beard', 'felt cap', 'straw hat', 'hood', 'hair in a bun', 'waved hair', 'veil', 'headscarf', 'high braids', 'ponytail', 'pointed cap', 'wreath', 'helmet', 'crested helmet',
       'wolf skin', 'long hair and moustache', 'shaved', 'leather cap', 'turban', 'ancestor mask', 'bridal veil', 'loose hair'],
     HANDS: ['nothing', 'lantern', 'load on the back', 'basket', 'jar on the head', 'amphora', 'stick', 'scroll', 'crate', 'tool on the shoulder', 'yoke', 'bucket', 'shield and spear', 'standard', 'vine stick', 'tray on the head', 'bundle', 'staff',
-      'sword', 'rods', 'writing tablet', 'hoe', 'torch', 'double pipe', 'bier', 'bier pole', 'incense box', 'dish', 'axe', 'pedlar tray', 'litter', 'litter pole', 'nuts', 'hoop', 'wreck board'],
+      'sword', 'rods', 'writing tablet', 'hoe', 'torch', 'double pipe', 'bier', 'bier pole', 'incense box', 'dish', 'axe', 'pedlar tray', 'litter', 'litter pole', 'nuts', 'hoop', 'wreck board', 'shield before', 'shield overhead', 'shield to the right', 'shield to the left', 'wooden sword'],
     /** Rows of the same tables that no character can be given: somebody in a litter, a boy with his hoop, a ball in the air, and no head at all. */
     FIGURES: ['in a litter', 'tunic and hoop', 'ball'], HEADLESS: ['no head'],
     TRIMS: ['none', 'narrow stripes', 'broad stripes', 'hem', 'stripes and hem', 'patched', 'checked', 'banded'],
@@ -654,8 +665,8 @@
     title: (r) => [r.who, r.when].filter(Boolean).join(', '),
     fields: [
       { key: 'who', label: 'Who speaks', type: 'select', options: ['any', 'praetorian', 'cohort', 'courier', 'vigiles', 'funeral herald', 'wailing woman', 'wedding guest', 'sacrifice herald', 'priest', 'litter runner', 'sausage seller', 'chickpea seller', 'bread seller', 'match seller', 'nut players', 'ball players', 'hoop runner', 'schoolmaster', 'beggar', 'shipwrecked sailor'], required: true, hint: 'courier: an imperial courier on horseback; only the lines of way are used. vigiles: the night watch; only march and way. The five after it and the litter runner walk in processions; only procession and arrival. The sellers, the children at play, the schoolmaster, the beggar and the sailor: only cry' },
-      { key: 'when', label: 'When', type: 'select', options: ['start', 'march', 'stop', 'halt', 'way', 'drill', 'procession', 'arrival', 'cry'], required: true,
-        hint: 'start: moving off; march: on the way; stop: coming to a halt; halt: standing; way: someone is in the way; drill: in a camp; procession and arrival: a funeral, a wedding or a sacrifice on its way, and where it ends' },
+      { key: 'when', label: 'When', type: 'select', options: ['start', 'march', 'stop', 'halt', 'way', 'drill', 'procession', 'arrival', 'cry', 'column', 'line', 'battle', 'advance', 'testudo', 'wedge', 'charge', 'orb', 'post'], required: true,
+        hint: 'start: moving off; march: on the way; stop: coming to a halt; halt: standing; way: someone is in the way; drill: in a camp; procession and arrival: a funeral, a wedding or a sacrifice on its way, and where it ends; column to orb: the orders on a drill ground; post: to the recruits at the posts there' },
       { key: 'lines', label: 'Lines', type: 'longtext', required: true, hint: LINES_HINT },
       { key: 'sourceIds', label: 'Sources', type: 'ids', ref: 'sources' },
       { key: 'notes', label: 'Notes', type: 'longtext' },

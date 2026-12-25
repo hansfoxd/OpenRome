@@ -10,6 +10,7 @@
  * A piece is one building, filed in the chunk that holds its middle. Beyond the near level it is drawn with its cheap twin
  * (`<part>_far`), and what is too small to see from there is left out. Inside the wall everything stands on the camp's own
  * level; on the drill ground outside, on the ground. The soldiers are world/garrison.js, which reads the same layout.
+ * The posts and the platform of a drill ground that is a square of its own (world/drill.js) are pieces too.
  */
 (function (Rome) {
   'use strict';
@@ -79,6 +80,14 @@
         standins.set(id, { id, kind: 'camps', title: words[0], category: words[1], description: words[2], grade: 'D', tag: 'Inferred', sourceIds: [] });
       });
       if (layout.campus) shapes.push({ kind: 'camps', record: null, ring: layout.campus.map(([x, y]) => to(x, y)), cover: false });
+    }
+    for (const F of Rome.drill ? Rome.drill.fieldsOf(plan) : []) {
+      F.pieces.forEach(([model, part, x, z, h, name], i) => {
+        if (!partsOf(model, part)) return;
+        const id = 'drill@' + F.rec.id + ':' + i, words = NAMES[name], it = { m: model, p: part, x, y: ground.heightAt(x, z), z, h, name, n: i };
+        pieces.push({ id, col: plan.chunkCol(x), row: plan.chunkRow(z), record: { id }, items: [it], sig: [model, part, x.toFixed(2), it.y.toFixed(2), z.toFixed(2), h.toFixed(2)].join(' ') });
+        standins.set(id, { id, kind: 'camps', title: words[0], category: words[1], description: words[2], grade: 'D', tag: 'Inferred', sourceIds: [] });
+      });
     }
     return { pieces, cover: [], standins, shapes };
   }

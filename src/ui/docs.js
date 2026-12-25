@@ -1,7 +1,8 @@
 /**
- * DocsPanel: what the plan knows about the thing the crosshair is on, opened with I: description, grade, sources and
- * notes, in a scrollable window; the mouse is released while it is open. Longer texts in markdown, if there are any
- * (data/docs.js), come first, each on its own tab.
+ * DocsPanel: what is known about the thing the crosshair is on, opened with I, in a scrollable window; the mouse is released while it is
+ * open. The first tab is its history with photographs of what is left (ui/history.js), where there is one. Then come longer texts in
+ * markdown, if there are any (data/docs.js), each on its own tab, and last what the plan says: description, grade, sources and notes.
+ * The travel menu (ui/travel.js) opens it too, over itself, with a button to go there.
  */
 (function (Rome) {
   'use strict';
@@ -115,9 +116,14 @@
       const head = ui.el('header');
       const titles = ui.el('div');
       titles.append(this.title, this.sub);
-      head.append(titles, ui.button('Close (I)', () => this.close(), 'ui-close'));
+      this.shut = ui.button('', () => this.close(), 'ui-close');
+      this.visit = ui.button('Teleport', () => { const { go } = this.from; this.close(); go(); }, 'main');
+      const buttons = ui.el('div', 'docs-buttons');
+      buttons.append(this.visit, this.shut);
+      head.append(titles, buttons);
       this.tabs = ui.el('div', 'docs-tabs');
       this.body = ui.el('div', 'docs-body');
+      this.body.tabIndex = -1; // so that the arrow keys can scroll it
       box.append(head, this.tabs, this.body);
       root.append(box);
       root.addEventListener('click', (e) => { if (e.target === root) this.close(); });
@@ -146,15 +152,29 @@
       if (!cross || !cross.active || !cross.hit || !cross.recordId) return false;
       const rec = this.game.plan.get(cross.kind, cross.recordId);
       if (!rec) return false;
-      const files = cross.kind === 'landmarks' ? this.filesFor(rec) : { specs: [], research: null };
-      this.title.textContent = rec.name || cross.title;
-      this.sub.textContent = [ui.plainCategory(cross.category), cross.tag, rec.id, rec.grade ? 'evidence grade ' + rec.grade : ''].filter(Boolean).join(' · ');
+      this.show(rec, cross);
+      return true;
+    }
+
+    /**
+     * Shows a record of the plan. `about` is what the crosshair says of it: { kind, title, category, tag, description }.
+     * `from` is given by a list that stays open under the window: { go, back }, to travel there (null if one cannot) and after closing.
+     */
+    show(rec, about, from = null) {
+      const files = about.kind === 'landmarks' ? this.filesFor(rec) : { specs: [], research: null };
+      this.from = from;
+      this.root.classList.toggle('over', !!from);
+      this.shut.textContent = from ? 'Back (Esc)' : 'Close (I)';
+      this.visit.hidden = !(from && from.go);
+      this.title.textContent = rec.name || about.title;
+      const english = (rec.english || '').split(', ')[0];
+      this.sub.textContent = [english === rec.name ? '' : english, ui.plainCategory(about.category), about.tag, rec.id, rec.grade ? 'evidence grade ' + rec.grade : ''].filter(Boolean).join(' · ');
 
       const pages = [];
       if (files.research) pages.push(['Research', files.research[0], files.research[1]]);
       for (const [name, text] of files.specs) pages.push(['Spec', name, text]);
       // The record itself: always there, and all there is for a monument with no file.
-      const own = ['## About this record', '', cross.description || '', ''];
+      const own = ['## About this record', '', about.description || '', ''];
       if (rec.dateBuilt) own.push('**Built:** ' + rec.dateBuilt + (rec.dateBuilt < 0 ? ' BC' : ' AD'), '');
       if (rec.grade) own.push('**Evidence grade:** ' + rec.grade + ' (A remains in place fix its site and plan; B known in part, from the marble plan or some remains; C named in texts, place estimated; D inferred)', '');
       if (rec.sourceIds && rec.sourceIds.length) {
@@ -162,9 +182,24 @@
       }
       if (rec.notes) own.push('### Notes', '', rec.notes, '');
       pages.push(['Record', null, own.join('\n')]);
+      this._show(pages.map((p) => ({ title: p[0], file: p[1], node: render(p[2]) })));
+      // The history opens first. Its texts are brought in now, so the first time it may come a moment after the window.
+      const shown = this._pages, first = shown[0];
+      const withHistory = () => {
+        const node = this.open && this._pages === shown && Rome.placeHistory.page(rec.id);
+        if (node) this._show([{ title: 'History', file: null, node }, ...shown], this._at === first ? 0 : 1 + shown.indexOf(this._at));
+      };
+      this.root.hidden = false;
+      this.open = true;
+      Rome.placeHistory.load().then(withHistory, () => {});
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (this.onToggle) this.onToggle(true);
+    }
 
+    /** Puts up the pages, each { title, file, node }, with page `at` open. */
+    _show(pages, at = 0) {
+      this._pages = pages;
       this.tabs.textContent = '';
-      this._pages = pages.map((p) => ({ title: p[0], file: p[1], node: render(p[2]) }));
       this._buttons = this._pages.map((p, n) => {
         const b = ui.el('button', null, p.title);
         b.type = 'button';
@@ -173,17 +208,12 @@
         return b;
       });
       this.tabs.hidden = this._pages.length < 2;
-      this._select(0);
-      this.root.hidden = false;
-      this.open = true;
-      if (document.pointerLockElement) document.exitPointerLock();
-      if (this.onToggle) this.onToggle(true);
-      return true;
+      this._select(at);
     }
 
     _select(n) {
       this._buttons.forEach((b, k) => b.classList.toggle('on', k === n));
-      const p = this._pages[n];
+      const p = (this._at = this._pages[n]);
       this.body.textContent = '';
       if (p.file) this.body.append(ui.el('p', 'docs-file', p.file));
       this.body.append(p.node);
@@ -194,7 +224,8 @@
       if (!this.open) return;
       this.open = false;
       this.root.hidden = true;
-      if (relock !== false) this.game.input.lock();
+      if (this.from) this.from.back();
+      else if (relock !== false) this.game.input.lock();
       if (this.onToggle) this.onToggle(false);
     }
   }

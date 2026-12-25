@@ -7,7 +7,7 @@
  * at it (world/landing.js; 'view' is a view that is given in `view`), `icon` a glyph of render/icons.js, `open` false when it lies outside a limited map.
  * `special` is what there is to do at a special place, in a few words, else ''. Those are listed under Special places as well as in
  * their own group: a landmark with a game mode, with furnished rooms (world/interiors.js) or with a text in its field `special`,
- * and the door of a mode that has a name of its own (`travel` in ui/gamesgate.js).
+ * and the door of a mode that has a name of its own (`travel` in ui/gamesgate.js). The flats one can climb to (flats/flats.js) are only there.
  */
 (function (Rome) {
   'use strict';
@@ -157,7 +157,7 @@
       }
     }
     for (const p of out) if (p.kind !== 'landmarks') p.near = beside(p, landmarks);
-    return out.concat(doorsOf(plan)).sort((a, b) => a.name.localeCompare(b.name));
+    return out.concat(doorsOf(plan), Rome.flats ? Rome.flats.places(plan) : []).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** Which piece of a place one goes to: one that is on the map and still to be seen, nearest the Forum; of a river a wide one. */

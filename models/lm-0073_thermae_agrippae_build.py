@@ -426,6 +426,7 @@ def warm_rooms(m, e):
     H.ribs(m, (23.0, 30.0), -36.5, 9.5, S)
     for x in (23.0, 30.0):
         H.column(m, x, -27.6, S, 0.9, 'marble_giallo'); H.column(m, x, -45.4, S, 0.9, 'marble_giallo')
+    T.air(e, HOT, 16.0, 1.0); T.air(e, TEPID, CEIL, 0.3)
     T.STEAM.extend([(e * 34.8, -42.0, 0.6, 1.3), (e * 34.8, -36.5, 0.6, 1.3), (e * 34.8, -31.0, 0.6, 1.3), (e * 26.4, -38.2, 1.1, 0.8)])
     T.lamp(m, 17.0, -28.2); T.lamp(m, 31.2, -29.0); T.lamp(m, 31.2, -44.0)
 
@@ -456,7 +457,7 @@ def oil_rooms(m, e):
     H.bench(m, 28.6, 36.3, -27.7, -27.05); H.bench(m, 28.6, 36.3, -45.95, -45.3); H.bench(m, 36.3, 36.95, -45.3, -27.7)
     H.box(m, 31.9, 33.1, -37.1, -35.9, 0.05, 0.6, brick, 'fklr'); H.flat(m, 31.9, 33.1, -37.1, -35.9, 0.58, 'lampGlow')
     T.LAMPS.append((e * 32.5, -36.5, 0.7, 2.6))
-    T.STEAM.append((e * 32.5, -36.5, 0.9, 0.7))
+    T.STEAM.append((e * 32.5, -36.5, 0.9, 0.7)); T.air(e, DRY, CEIL, 0.5)
     T.lamp(m, 28.8, -30.0); T.lamp(m, 28.8, -43.4)
 
 

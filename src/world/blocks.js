@@ -261,21 +261,28 @@
   }
 
   // ------------------------------------------------------------------ index
-  /** The footway level of the street a lot fronts, at the sample nearest point p (within 14 m), or null. */
   const TOPS = new WeakMap();
-  function streetTop(edges, frontId, p, ground) {
-    const rid = frontId.replace(/\.[lr]\..*$/, '');
-    let best = null, bd = 30 * 30;
+  const FACES = 3, FACED = 14; // m from a front to the edge of its street; and to the edge of another one that it is taken to face instead
+  /**
+   * The footway level of the street that lot `lot` fronts, at the point of it nearest to p, a point of its front; null where it faces none.
+   * A saved house stays where it is when its street is led on another line: it then faces the street before its front now, not the one it is named after.
+   */
+  function streetTop(edges, lot, p, ground) {
+    const rid = lot.front.id.replace(/\.[lr]\..*$/, ''), ox = -(lot.sides[0][0] + lot.sides[1][0]), oz = -(lot.sides[0][1] + lot.sides[1][1]), spare = (lot.push || 0) + (lot.gap || 0);
+    let own = null, od = FACES + spare, other = null, bd = FACED;
     for (const e of edges) {
-      if (!e.record || e.record.id !== rid) continue;
+      if (!e.record) continue;
+      const named = e.record.id === rid;
       // nearest point on the sampled line, not the nearest sample: a straight stretch has few samples
       for (let i = 0; i + 1 < e.samples.length; i++) {
         const a = e.samples[i], c = e.samples[i + 1], dx = c.x - a.x, dz = c.z - a.z;
         const t = Math.max(0, Math.min(1, ((p[0] - a.x) * dx + (p[1] - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
-        const qx = a.x + dx * t - p[0], qz = a.z + dz * t - p[1], d = qx * qx + qz * qz;
-        if (d < bd) { bd = d; best = [e, i, t]; }
+        const qx = a.x + dx * t - p[0], qz = a.z + dz * t - p[1], l = Math.hypot(qx, qz), d = l - (a.half || 0);
+        if (named && d < od) { od = d; own = [e, i, t]; }
+        if (d < bd && qx * ox + qz * oz > l) { bd = d; other = [e, i, t]; } // before the front, not beside or behind it
       }
     }
+    const best = own || other;
     if (!best) return null;
     let h = TOPS.get(best[0]);
     if (!h) { h = Rome.roads.heights(best[0], ground); TOPS.set(best[0], h); }
@@ -436,7 +443,7 @@
     const prevByFront = new Map();
     const zoneBuildings = [];
     const MO = Rome.monumental; // the monumental frontage (K38): its lots share platforms and covered walks along a street
-    if (MO && zone.density === 'monumental') MO.plan(res.lots, (lot, p) => (Rome.roads && Rome.roads.heights ? streetTop(edges, lot.front.id, p, ground) : null), H);
+    if (MO && zone.density === 'monumental') MO.plan(res.lots, (lot, p) => (Rome.roads && Rome.roads.heights ? streetTop(edges, lot, p, ground) : null), H);
     for (const lot of res.lots) {
       const r = rng(h2(lot.seed, 7, 1));
       const [A, B] = lot.ring;
@@ -450,7 +457,7 @@
       // on a plinth, not in a dip behind a parapet.
       let streetFloor = null, frontFloor = null;
       if (lot.front.arc && Rome.roads && Rome.roads.heights) {
-        const top = streetTop(edges, lot.front.id, fm, ground);
+        const top = streetTop(edges, lot, fm, ground);
         if (top !== null && top > floorY - 0.15) { floorY = top + 0.02; streetFloor = top; }
         if (top !== null) frontFloor = floorY - 0.02; // the fill takes the strip up to this floor, not down to the ground between
       }
@@ -779,7 +786,7 @@
 
   const PLANT = /^(foliage|bark)/; // the parts of a yard's trees, which sway (render/textures.js)
   class Emit {
-    constructor() { this.t = []; this.m = []; this.s = []; this.w = []; this.p = []; this.d = []; this.h = []; this.c = []; this.leafy = false; this.count = 0; this.owner = null; this.solid = true; this.tint = 0; this.btint = 0; this.bv = 0; this.bw = 0; this.stain = null; this.grime = 0; this.mark = 0; this.loose = false; }
+    constructor() { this.t = []; this.m = []; this.s = []; this.w = []; this.p = []; this.d = []; this.h = []; this.c = []; this.f = null; this.leafy = false; this.count = 0; this.owner = null; this.solid = true; this.tint = 0; this.btint = 0; this.bv = 0; this.bw = 0; this.stain = null; this.grime = 0; this.mark = 0; this.loose = false; }
     tri(a, b, c, n, k) { this.t.push(this.owner, this.solid, a, b, c, n, k, this.tint, this.mark, this.loose); this.count++; }
     quad(a, b, c, d, n, k) { this.tri(a, b, c, n, k); this.tri(a, c, d, n, k); }
     /** A plume of smoke from (x, y, z): kind 'oven', 'kiln' (world/emitters.js). Drawn as particles, no triangles. */
@@ -813,6 +820,7 @@
     *flushSteps(mb, surf, grade) {
       const solid = mb.solid;
       const T = this.t;
+      if (this.f) for (const f of this.f) mb.flat(f);
       const tinted = new Map();
       for (let i = 0; i < T.length; i += 10) {
         mb.owner('blocks', T[i]);
@@ -1045,6 +1053,7 @@
     let doorsMade = 0;
     const signs = new Set(); // the texts already on this house
     const grounds = D.far ? null : groundPlan(b); // what the ground-floor bays are, and where the shop rooms lie
+    const stairs = [], windows = [], floors = []; // what flats/fit.js looks for its flats by: noted down only while the flats are switched on
 
     for (let wi = 0; wi < b.wings.length; wi++) {
       const w = b.wings[wi];
@@ -1056,6 +1065,7 @@
       for (let s = 1; s < storeys; s++) levels.push(levels[levels.length - 1] + (b.attic && s === storeys - 1 ? ATTIC : STOREY));
       const eaves = levels[levels.length - 1] + b.upstand;
       w.eaves = eaves;
+      floors.push(levels);
       const shopStorey = gh >= SHOP_STOREY - 0.01;
 
       for (let k = 0; k < 4; k++) {
@@ -1215,7 +1225,8 @@
           } else if (kind === 'stair' && D.fittings && bays[i].flight) {
             const h = { x0: xm - FLIGHT.w / 2, x1: xm + FLIGHT.w / 2, y0: floorY, y1: floorY + FLIGHT.head, noSill: true };
             panel(E, F, x0, x1, y0, y1, groundKey, [h], gBands);
-            streetStair(E, F, h);
+            const from = E.t.length / 10, end = streetStair(E, F, h);
+            if (Rome.flats) stairs.push({ wi, k, i, F, h, from, end, to: E.t.length / 10 });
             if (b.fin.name === 'brick_bare') E.model(K09, 'win_arch', F.P(h.x0 - 0.1, h.y1, 0), F.e, F.o, [(FLIGHT.w + 0.2) / 1.1, 1, 1.5], false, swap);
             else E.model(K09, 'shop_lintel_0300', F.P(h.x0, h.y1 - 2.9, 0), F.e, F.o, [FLIGHT.w / 3, 1, 1], false, swap);
             const drop = b.streetFloor !== null ? 0 : floorY - H(F.S[0] + F.e[0] * xm + F.o[0] * 0.8, F.S[1] + F.e[1] * xm + F.o[1] * 0.8);
@@ -1319,7 +1330,10 @@
               continue;
             }
             panel(E, F, x0, x1, y0, y1, key, holes, bands);
-            for (const h of holes) reveal(E, F, h, key, false);
+            for (const h of holes) {
+              reveal(E, F, h, key, false);
+              if (Rome.flats && street) windows.push({ wi, k, s, F, h, kind, at: E.t.length / 10 - 2 });
+            }
             if (D.fittings && (street || D.courtFit)) {
               const hw = holes[0].x1 - holes[0].x0, hh = holes[0].y1 - holes[0].y0;
               for (const h of holes) {
@@ -1337,7 +1351,7 @@
                 else if (i < n - 1) { const sr = rng(h2(b.seed, wi * 64 + k * 8 + s, 900 + i)); if (sr() < life.laundry * lifeK * 0.8) SL.windowLine(E, F, xm, xm + bw, h.y1 - 0.05, sr); }
               }
               if (street) {
-                for (const h of holes) E.nook(F, (h.x0 + h.x1) / 2, h.y0, hw, hh, { t: 'window', tier, up: s, busy: E.count > bare && h === holes[0], shut: kind === 'std_shut' });
+                for (const h of holes) E.nook(F, (h.x0 + h.x1) / 2, h.y0, hw, hh, { t: 'window', tier, up: s, busy: (E.count > bare && h === holes[0]), shut: kind === 'std_shut' });
                 if (!b.frame) E.nook(F, x0 + (holes[0].x0 - x0) / 2, y0 + 0.3, holes[0].x0 - x0 - 0.1, y1 - y0 - 0.6, { t: 'wall', tier, key });
               }
             }
@@ -1375,6 +1389,7 @@
     // a tenement's court and a modest domus's court are filled like yards (a great house has its own peristyle)
     if (b.court && D.yard && D.fittings && (b.type === 'court_insula' || b.type === 'domus')) yardLife(E, b, terrain, D, b.court);
     E.solid = true;
+    if (Rome.flats && !D.far) Rome.flats.house(E, b, grounds, stairs, windows, floors);
   }
 
   /** A side wall of a tall building: blank against the neighbour, with plain windows from the first floor that clears its roof. */
@@ -1517,7 +1532,7 @@
   }
 
   const FLIGHT = { w: 1.2, head: 2.7, n: 11, rise: 0.2, going: 0.28 };
-  /** The flight behind an open street door: travertine steps between two walls, up to a dark landing. */
+  /** The flight behind an open street door: travertine steps between two walls, up to a dark landing. Returns the triangles that shut it off, [from, to]: its ceiling and the wall at its end. */
   function streetStair(E, F, h) {
     const { n, rise, going } = FLIGHT, foot = 0.25, deep = foot + n * going + 0.05, top = h.y0 + n * rise + 2.2, wall = 'plaster_cream';
     const P = (x, y, o, ao) => { const q = F.P(x, y, -o); q[3] = ao; return q; };
@@ -1525,6 +1540,7 @@
     const ex = [F.e[0], 0, F.e[1]], nex = [-F.e[0], 0, -F.e[1]], up = [0, 1, 0], { x0, x1, y0, y1 } = h;
     quad([x0, y0, 0, 0.7], [x0, y1, 0, 0.7], [x0, top, deep, 0.3], [x0, y0, deep, 0.3], ex, wall);
     quad([x1, y0, 0, 0.7], [x1, y1, 0, 0.7], [x1, top, deep, 0.3], [x1, y0, deep, 0.3], nex, wall);
+    const end = E.t.length / 10;
     quad([x0, y1, 0, 0.7], [x1, y1, 0, 0.7], [x1, top, deep, 0.3], [x0, top, deep, 0.3], [0, -1, 0], wall);
     quad([x0, y0 + n * rise, deep, 0.3], [x1, y0 + n * rise, deep, 0.3], [x1, top, deep, 0.3], [x0, top, deep, 0.3], F.n, wall);
     quad([x0, y0, 0, 0.85], [x1, y0, 0, 0.85], [x1, y0, foot, 0.85], [x0, y0, foot, 0.85], up, 'travertine');
@@ -1533,6 +1549,7 @@
       quad([x0, y - rise, o, ao], [x1, y - rise, o, ao], [x1, y, o, ao], [x0, y, o, ao], F.n, 'travertine');
       quad([x0, y, o, ao], [x1, y, o, ao], [x1, y, o + going, ao], [x0, y, o + going, ao], up, 'travertine');
     }
+    return [end, end + 4];
   }
 
   /** Steps down from floor y in front of an opening x0..x1, for a drop of `drop` metres (risers about 0.2). */
@@ -2867,7 +2884,7 @@
   }
 
   /** What world/monumental.js (K38) builds with. */
-  const kit = { brickOf, tileOf, PITCH, OVERHANG, WRITTEN, faceOf, rect, panel, reveal, room, box, steps, walkSteps, passage, roof, yard, frameOf, fbox, column, wingDepth, roomsOf, ROOM_LEAST, classify, outward, offsetRing, quadWidth, h2, rng, pick, dist, lerp2 };
+  const kit = { brickOf, tileOf, PITCH, OVERHANG, WRITTEN, faceOf, rect, panel, reveal, room, box, steps, walkSteps, passage, roof, yard, frameOf, fbox, column, wingDepth, roomsOf, quadsMeet, ROOM_LEAST, classify, outward, offsetRing, quadWidth, h2, rng, pick, dist, lerp2 };
   Rome.blockfill = { phase: 'early', index, indexSteps, draw, drawSteps, measure, floorAt, CAP, WORDS, FINISHES, ROOFS, WING, kit, streetWalls };
   if (Rome.derived) Rome.derived.register('blocks', Rome.blockfill);
 })(window.Rome);

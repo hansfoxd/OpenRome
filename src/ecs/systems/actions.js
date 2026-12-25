@@ -1,13 +1,14 @@
 /**
  * ActionSystem: the one thing that one can do here now. Whatever offers something at a place in the world has `actions()`, a list of
- * what is in reach in this frame: the ways in to the games (entrances.js), the paintings (paintings.js) and the doors (doors.js). Of
+ * what is in reach in this frame: the ways in to the games (entrances.js), the paintings (paintings.js), the doors (doors.js) and the icons over the monuments (markers.js). Of
  * all these one is chosen, and ui/actions.js shows its button, which Enter or a click works. An action is
  *
  *     { id, rank, verb, line, open,    // what the button says, large and small, and what it does; `open` may return a promise while it loads
  *       at: [x, y, z], tall,           // where the button hangs, and how many metres high the icon over it is, which can be clicked too
+ *       aimed,                         // true while the middle of the view is on the thing itself: the crosshair gets its ring, as on the icon and the button
  *       small, idle }                  // a button of one line; a line that says why nothing can be done now
  *
- * The lowest `rank` comes first: 0 the icon one stands at, 1 a far one that is aimed at, 2 a door. Of several, the one looked at most
+ * The lowest `rank` comes first: 0 the icon one stands at, 1 a far one that is aimed at, 2 a door, and -1 what the cursor of a free mouse is on. Of several, the one looked at most
  * straight. Something new to do needs a system with `actions()` in the list of core/game.js, and no key of its own.
  */
 (function (Rome) {

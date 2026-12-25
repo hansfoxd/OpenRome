@@ -13,6 +13,7 @@ Only the trunk (`bark`, `bark_plane`) is solid in the game; leaves are not.
   holm_oak_a/b     round crown 8 and 7 m across, 8 and 7 m high (Quercus ilex)
   olive_a/b        twin trunk, flat crown 5 and 4 m across, 4.6 and 3.8 m high (Olea europaea)
   laurel_a/b       a tree 4 m across and 6 m high; a shrub 3.4 m across and 3.2 m high (Laurus nobilis)
+  fig_a/b          short trunk that forks near the ground, wide low crown 4.4 and 3.8 m across, 4.2 and 3.6 m high (Ficus carica)
   plane_a/b        pale trunk 7 and 9 m, five bare limbs, a few leaf clumps, 11 and 14 m high (Platanus orientalis)
   myrtle           round shrub 1.8 m across, 1.5 m high (Myrtus communis)
   oleander         three stems, 2.6 m high (Nerium oleander)
@@ -159,6 +160,17 @@ def laurel(v, far):
     return s
 
 
+def fig(v, far):
+    s = Sink()
+    k = 1.0 if v == 'a' else 0.86
+    trunk(s, 0, 0, 0.24 * k, -0.3, 1.0 * k, 'bark', far, 8)
+    for i in range(0 if far else 4):
+        a = 2 * math.pi * i / 4 + (0.5 if v == 'a' else 1.2)
+        limb(s, (0, 0, 0.75 * k), (1.15 * k * math.cos(a), 1.15 * k * math.sin(a), (2.3 + 0.2 * (i % 2)) * k), 0.075 * k, 'bark')
+    blob(s, 0, 0, 1.35 * k, 2.2 * k, 2.0 * k, 2.85 * k, UMBRELLA, 9, 'foliage_laurel', 18.3 if v == 'a' else 19.9, far, 0.2)
+    return s
+
+
 def plane(v, far):
     s = Sink()
     zt, spread, top = (6.5, 3.5, 11.0) if v == 'a' else (8.5, 4.4, 14.0)
@@ -202,7 +214,7 @@ def box_hedge():
 
 parts = {}
 for name, fn in (('stone_pine', stone_pine), ('cypress', cypress), ('holm_oak', holm_oak), ('olive', olive),
-                 ('laurel', laurel), ('plane', plane)):
+                 ('laurel', laurel), ('fig', fig), ('plane', plane)):
     for v in 'ab':
         parts['V01_%s_%s' % (name, v)] = fn(v, False)
         parts['V01_%s_%s_far' % (name, v)] = fn(v, True)

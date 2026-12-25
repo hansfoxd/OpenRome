@@ -9,7 +9,7 @@
   'use strict';
 
   const STAY = ['Backspace', 'Pause', 'KeyP', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']; // keys that leave it open
-  const OTHERS = ['KeyM', 'KeyO', 'KeyL', 'KeyU', 'KeyB', 'KeyI', 'KeyT', 'KeyN', 'KeyR', 'Tab']; // these open something else that needs the mouse free
+  const OTHERS = ['KeyM', 'KeyO', 'KeyL', 'KeyU', 'KeyB', 'KeyJ', 'KeyI', 'KeyT', 'KeyN', 'KeyR', 'Tab']; // these open something else that needs the mouse free
 
   class BarPanel {
     /** `root` is an empty element of the class bar-panel, `slot()` the element it stands over, or null. */

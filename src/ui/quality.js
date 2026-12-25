@@ -4,6 +4,7 @@
  *   shadows the sun's shadow map in texels, 0 for none (setShadows)
  *   lod     metres up to which a chunk is built near and mid (render/lod.js radius)
  *   lamps   how many lamps near the camera give real light at a time (render/lamplight.js), 16 at most
+ *   aloft   metres up to which the city is built when seen from high up (ecs/systems/sight.js); what lies beyond is only coloured on the ground
  *   crowd   the share of the people that may exist and the factor on how far they are drawn (render/crowd.js setQuality)
  * `max` is not one of them: the switch for screenshots (ecs/systems/maxrender.js) puts it in force on top of the preset, and
  * its `reach` is how far the sun's sharp shadows go, `sight` how far one sees and `clear` how thick the air is against the weather's own.
@@ -15,10 +16,10 @@
   'use strict';
 
   const presets = {
-    low:    { title: 'Low',    pixels: 1,   shadows: 0,    lamps: 6, lod: { near: 140, mid: 420 },  crowd: { pop: 0.25, reach: 0.7 }, effects: false },
-    medium: { title: 'Medium', pixels: 1,   shadows: 2048, lamps: 10, lod: { near: 210, mid: 580 },  crowd: { pop: 0.55, reach: 0.85 }, effects: false },
-    high:   { title: 'High',   pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 280, mid: 750 },  crowd: { pop: 1,    reach: 1 }, effects: true },
-    ultra:  { title: 'Ultra',  pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 380, mid: 1000 }, crowd: { pop: 1,    reach: 1.25 }, effects: true },
+    low:    { title: 'Low',    pixels: 1,   shadows: 0,    lamps: 6, lod: { near: 140, mid: 420 }, aloft: 1400,   crowd: { pop: 0.25, reach: 0.7 }, effects: false },
+    medium: { title: 'Medium', pixels: 1,   shadows: 2048, lamps: 10, lod: { near: 210, mid: 580 }, aloft: 2200,   crowd: { pop: 0.55, reach: 0.85 }, effects: false },
+    high:   { title: 'High',   pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 280, mid: 750 }, aloft: 6000,   crowd: { pop: 1,    reach: 1 }, effects: true },
+    ultra:  { title: 'Ultra',  pixels: 2,   shadows: 4096, lamps: 16, lod: { near: 380, mid: 1000 }, aloft: 6000, crowd: { pop: 1,    reach: 1.25 }, effects: true },
   };
   const order = ['low', 'medium', 'high', 'ultra'];
   const KEY = 'rome.settings';
@@ -41,7 +42,7 @@
     current: 'high',
     EFFECTS,
 
-    /** What was kept from the last visit: { quality, fps }. */
+    /** What was kept from the last visit: { quality, showFps }. */
     saved: load(),
     save(patch) {
       Object.assign(quality.saved, patch);
@@ -74,7 +75,7 @@
     /** The values of max render: a clear day on which one sees to the edge of the map, people and props further out, further shadows. */
     max() {
       const lod = presets[quality.current].lod;
-      return { pixels: 2, shadows: 4096, reach: 200, sight: 3000, clear: 0.4, lamps: 16, lod: { near: lod.near, mid: Math.max(lod.mid, presets.ultra.lod.mid) }, crowd: { pop: 1, reach: 1.6 } };
+      return { pixels: 2, shadows: 4096, reach: 200, sight: 3000, aloft: 6000, clear: 0.4, lamps: 16, lod: { near: lod.near, mid: Math.max(lod.mid, presets.ultra.lod.mid) }, crowd: { pop: 1, reach: 1.6 } };
     },
 
     /** Applies preset `name` to the running game, and keeps it. */
@@ -92,7 +93,7 @@
     use(game, p) {
       game.render.setPixelRatioCap(p.pixels);
       game.render.setSight(p.sight, p.clear);
-      if (game.streaming) game.streaming.setReach(p.sight || game.options.viewDistance);
+      if (game.sight) game.sight.setReach(p.sight || game.options.viewDistance, p.aloft);
       game.render.setShadows(p.shadows, p.reach);
       if (!/[?&]nolod/.test(window.location.search)) Rome.lod.radius = { near: p.lod.near, mid: p.lod.mid };
       if (game.props) game.props.setQuality(p.crowd.reach);

@@ -1,0 +1,36 @@
+# Builds the site: the game as it is, and the city packed for phones (mobile/README.md), which is too large to be kept in git.
+# It needs "GitHub Actions" as the source in the settings of the repository, under Pages.
+name: Site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  site:
+    if: github.repository == 'hansfoxd/OpenRome'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Pack the city for phones
+        run: |
+          npm install --global playwright
+          npx --yes playwright install --with-deps chromium
+          JOBS=3 node tools/mobile/pack.js
+          test "$(ls mobile/data | wc -l)" -gt 300
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

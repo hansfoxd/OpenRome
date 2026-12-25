@@ -42,8 +42,11 @@
     let soundPanel = null;
     let coinPanel = null;
     let explorePanel = null;
-    const showHint = () => { hint.hidden = game.input.locked || (game.input.editing && game.input.freeMouse) || !!(settings && settings.open) || !!(docs && docs.open) || !!(travel && travel.covers) || !!(overlay && overlay.open) || !!(skyPanel && skyPanel.open) || !!(soundPanel && soundPanel.open) || !!(coinPanel && coinPanel.open) || !!(explorePanel && explorePanel.open); };
+    const showHint = () => { hint.hidden = game.input.locked || (game.input.editing && game.input.freeMouse) || !!(settings && settings.open) || !!(docs && docs.open) || !!(travel && travel.covers) || !!(overlay && overlay.open) || !!(skyPanel && skyPanel.open) || !!(soundPanel && soundPanel.open) || !!(coinPanel && coinPanel.open) || !!(explorePanel && explorePanel.open) || !!(game.graffiti.form && game.graffiti.form.open) || welcome.open; };
     game.input.onLockChange = showHint;
+    // The word of welcome, the first time in this browser (ui/welcome.js); shown at the end of this, when there is an Explore menu to go to.
+    const welcome = new Rome.Welcome($('welcome'), game, () => explorePanel.show());
+    welcome.onToggle = showHint;
 
     // M shows the map over the view and M or Esc hides it; the mouse is released
     // while it is open. Shift+M opens the plan editor in a tab of its own, so the
@@ -106,7 +109,7 @@
     const keybar = new Rome.KeyBar($('keybar'), game);
     const iconLegend = new Rome.IconLegend($('icon-legend'), game);
     const gradeLegend = new Rome.GradeLegend($('grade-legend'), game);
-    /** The legends of Y and G, side by side under the clock and the name of the area (game.css), or under the readout, which has the same corner. */
+    /** The frame rate with the coordinates and the legends of Y and G, side by side at the top left (game.css), or under the readout, which has the same corner. */
     function showLegends() {
       const hud = $('hud'), top = hud.hidden ? '' : hud.offsetTop + hud.offsetHeight + 8 + 'px';
       if ($('legends').style.top !== top) $('legends').style.top = top;
@@ -124,6 +127,7 @@
     skyPanel = new Rome.SkyPanel($('skypanel'), game, (c) => settings.setClock(c), () => keybar.slotOf('KeyT'));
     skyPanel.onToggle = () => { showHint(); keybar.sync(); };
     keybar.skyOpen = () => skyPanel.open;
+    keybar.waiting = () => (edits.waiting.length ? edits.count : 0);
     // P: how loud the effects and the music are, in a panel like it, in the games too.
     if (audio) {
       soundPanel = new Rome.SoundPanel($('soundpanel'), game, () => keybar.slotOf('KeyO'), skyPanel);
@@ -185,16 +189,19 @@
     });
     docs = new Rome.DocsPanel($('docs'), game);
     docs.onToggle = showHint;
+    game.markers.onRead = (rec) => docs.show(rec, { kind: 'landmarks', title: rec.name, category: rec.category, tag: '', description: rec.description });
     // L: the travel menu, over the walk or the map. The builder has its own lists for finding things.
-    travel = new Rome.TravelPanel($('travel'), $('travelling'), game, say);
+    travel = new Rome.TravelPanel($('travel'), $('travelling'), game, say, docs);
     travel.onToggle = showHint;
+    // J: the form for writing on the wall ahead (ecs/systems/graffiti.js).
+    const form = (game.graffiti.form = new Rome.GraffitiForm(game.graffiti.graffiti, (open, back) => { if (back) game.input.lock(); showHint(); }));
     const openTravel = () => {
       if (overlay.open) overlay.hide();
       if (settings.open) settings.close(false);
       if (docs.open) docs.close(false);
       travel.show();
     };
-    game.input.covered = () => overlay.open || docs.open || settings.open || travel.covers || skyPanel.open || !!(soundPanel && soundPanel.open) || coinPanel.open || explorePanel.open;
+    game.input.covered = () => overlay.open || docs.open || settings.open || travel.covers || skyPanel.open || !!(soundPanel && soundPanel.open) || coinPanel.open || explorePanel.open || form.open || welcome.open;
     $('gear').addEventListener('click', () => settings.toggle());
     // Every key has one meaning (Extended-readme.md lists them): what a letter does while walking it also does in the builder, or nothing.
     window.addEventListener('keydown', (e) => {
@@ -210,17 +217,23 @@
       if (e.code === 'KeyI' && docs.open) { docs.close(); return; }
       if (e.code === 'KeyI' && !builder.editing && !game.input.covered()) {
         const aimed = game.world.first(['CameraTarget', 'Crosshair']);
-        if (!docs.showFor(aimed && aimed[2])) say('Aim at a monument and press I for its research notes');
+        if (!docs.showFor(aimed && aimed[2])) say('Aim at a monument and press I for its history');
         return;
       }
       if (e.code === 'Escape' && settings.open) { settings.close(false); return; }
       if (e.code === 'KeyT' && !game.edits.active && !game.input.covered()) { skyPanel.show(); return; }
       if (e.code === 'KeyN' && Rome.ui.gamesOpen(game)) { if (game.coins.on) coinPanel.show(); else say('The lost coins are off. Switch them on in the Explore menu (R)'); return; }
       if (e.code === 'KeyR' && Rome.ui.gamesOpen(game)) { explorePanel.show(); return; }
+      if (e.code === 'KeyJ' && Rome.ui.gamesOpen(game)) {
+        e.preventDefault(); // or the form gets a j
+        const why = !e.repeat && game.graffiti.write();
+        if (why) say(why, 2500);
+        return;
+      }
       if (e.code === 'KeyO') { settings.toggle(); return; }
       if (e.code === 'KeyH' && !e.repeat && Rome.ui.gamesOpen(game)) {
         settings.showBar(!keybar.wanted);
-        if (!keybar.wanted) say('Key bar hidden. Press H to bring it back', 3000);
+        if (!keybar.wanted) say('Bar hidden. Press H to bring it back', 3000);
         return;
       }
       if (e.code === 'KeyL' && (!game.edits.active || overlay.open)) { e.preventDefault(); openTravel(); return; }
@@ -277,10 +290,21 @@
       copyText(name).then((ok) => say(ok ? 'Copied: ' + name : 'Could not copy'));
     });
 
+    /** What is told of it stands in the strip if two lines are enough, else in a box over it. */
+    function fitTarget() {
+      const p = $('target-description'), key = p.textContent + window.innerWidth;
+      if (fitTarget.key === key) return;
+      fitTarget.key = key;
+      target.classList.remove('more');
+      target.classList.toggle('more', p.scrollHeight > p.clientHeight + 2);
+    }
+
     /** The crosshair and the name, category and description of what it is on. */
     function showTarget(cross) {
       const on = !!cross && cross.active && game.input.locked;
       crosshair.hidden = !on;
+      crosshair.classList.toggle('cross', game.input.editing); // there it is the cursor
+      crosshair.classList.toggle('usable', on && !game.input.editing && (Rome.ui.onAction() || !!(game.speech && game.speech.aimed)));
       target.hidden = !on || !cross.hit;
       if (target.hidden) return;
       $('target-title').textContent = cross.title;
@@ -295,9 +319,11 @@
       badge.classList.toggle('with-icon', known);
       $('target-tag').textContent = cross.tag;
       $('target-tag').hidden = !cross.tag;
+      $('target-tag').classList.toggle('invented', cross.tag === 'Invented');
       const about = cross.translation && game.translation.shows(cross.recordId) ? cross.about : cross.description; // no translation twice on the screen
       $('target-description').textContent = about;
       $('target-description').hidden = !about;
+      fitTarget();
       const hasNotes = cross.kind === 'landmarks' && !!docs && (() => {
         const f = docs.filesFor(plan.get('landmarks', cross.recordId));
         return f.specs.length > 0 || !!f.research;
@@ -314,23 +340,20 @@
     // The keys for the time and the weather (ecs/systems/sky.js): the HUD says what they did, unless the panel shows it.
     game.sky.onChange = (sky) => { if (!skyPanel.open) say(sky.describe()); };
 
-    // The strip of coordinates for screenshots: where the eye is and what the crosshair is on, in the plan's own
-    // coordinates (x metres east, z metres south, the same as in data/city), with the id of the record aimed at.
-    const coords = $('coords');
-    const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    // The coordinates for screenshots, at the top left under the frame rate: where the eye is and what the crosshair is on, in the plan's own
+    // coordinates (x metres east, z metres south, the same as in data/city), with the id of the record aimed at. The compass has the heading, and the name beside it the distance.
+    const debug = $('debug'), coords = $('coords');
     function showCoords(cross) {
-      coords.hidden = !explore.coordsOn || builder.readout || builder.editing; // the edit bar lies there
-      if (coords.hidden) return;
+      debug.hidden = !(explore.showFps || explore.coordsOn) || builder.readout || builder.editing; // the readout and the edit card lie there
+      if (debug.hidden || !explore.coordsOn) return;
       const view = game.world.first(['CameraTarget', 'Transform']);
       if (!view) return;
       const t = view[2];
-      const deg = (((t.yaw * 180) / Math.PI) % 360 + 360) % 360;
-      let text = 'eye x ' + t.x.toFixed(1) + '  z ' + t.z.toFixed(1) + '  y ' + (t.y + view[1].eyeHeight).toFixed(1) + '  ground ' + game.terrain.heightAt(t.x, t.z).toFixed(1)
-        + '  facing ' + Math.round(deg) % 360 + '\u00b0 ' + names[Math.round(deg / 45) % 8] + '  chunk ' + plan.chunkCol(t.x) + ',' + plan.chunkRow(t.z);
+      let text = 'eye x ' + t.x.toFixed(1) + ' z ' + t.z.toFixed(1) + ' y ' + (t.y + view[1].eyeHeight).toFixed(1);
       if (cross && cross.active && cross.hit) {
-        text += '\naim x ' + cross.x.toFixed(1) + '  z ' + cross.z.toFixed(1) + '  y ' + cross.y.toFixed(1) + '  ' + metres(cross.distance)
-          + (cross.recordId ? '  ' + cross.recordId + ' (' + cross.kind + ')' : '  ground');
-      }
+        text += '\naim x ' + cross.x.toFixed(1) + ' z ' + cross.z.toFixed(1) + ' y ' + cross.y.toFixed(1)
+          + '\n' + (cross.recordId ? cross.recordId + ' (' + cross.kind + ')' : 'ground');
+      } else text += '\nground ' + game.terrain.heightAt(t.x, t.z).toFixed(1);
       coords.textContent = text;
     }
 
@@ -385,6 +408,7 @@
     };
 
     window.RomeStay.resume(game);
+    if (welcome.due) welcome.show();
     game.start();
   }
 })(window.Rome);

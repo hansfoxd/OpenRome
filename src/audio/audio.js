@@ -34,7 +34,7 @@
    * The air in flight: m/s below which it is still and at which it is at its loudest, and [at the first, at the second] what it is cut off
    * below and above (Hz) and how fast it runs. It is to stay a soft breath, never a roar or a hiss: `swoosh` is how much a turn or a start adds. (est)
    */
-  const RUSH = { from: 10, full: 160, under: [60, 90], over: [380, 800], rate: [0.9, 1.1], swoosh: 0.25, ease: 0.35 };
+  const RUSH = { from: 10, full: 160, under: [60, 90], over: [350, 650], rate: [0.9, 1.1], swoosh: 0.25, ease: 0.35 };
   const OPEN = 16000; // Hz: nothing is dulled
   const SILENT = 0.004; // a voice below this is let go after a while
   const LINGER = 4; // s
@@ -164,7 +164,7 @@
 
     /**
      * The sounds that run on, all of them, once per scan: a Map of key -> { role ('bed.street'), level 0 to 1, edge (Hz above
-     * which it is dulled), rate (speed, 1 if left out), and either `lean` (-1 left to 1 right, for what is all round) or `at` [x, y, z] (for what has
+     * which it is dulled), rate (speed, 1 if left out), `take` (which of its recordings, by number; any if left out), and either `lean` (-1 left to 1 right, for what is all round) or `at` [x, y, z] (for what has
      * a place; it stays one or the other) }.
      * One that is new fades in; one that is silent, or no longer in the list, fades out and is let go.
      */
@@ -201,7 +201,7 @@
       else if (place) place.pan.value = w.lean || 0;
       air.connect(gain);
       if (place) gain.connect(place).connect(this.master); else gain.connect(this.master);
-      return { air, gain, place, heard: ctx.currentTime, loop: Rome.sounds.loop(ctx, 'city.' + w.role, air) };
+      return { air, gain, place, heard: ctx.currentTime, loop: Rome.sounds.loop(ctx, 'city.' + w.role, air, undefined, w.take) };
     }
 
     /** Puts a panner at `at`; from `now` on gliding there, for what moves. */

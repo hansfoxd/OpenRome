@@ -12,10 +12,12 @@ import lm_figures as Fig
 from lm_common import Sink
 
 NAME = 'lm-0199_equus_severi'
+
+
 def build_L0():
     s = Sink()
     Fig.pedestal(s, 1.25, 2.45, 0.0, 2.6, 'marble')
-    C.rider(s, 2.58, 1.65, 'bronze')
+    Fig.rider(s, 2.58, 1.65, 'bronze')
     return s
 
 
@@ -29,4 +31,4 @@ def build_L1():
 
 if __name__ == '__main__':
     C.run(NAME, {NAME + '_L0': build_L0(), NAME + '_L1': build_L1()}, C.here_of(__file__ if '__file__' in globals() else '.'),
-          budget={NAME + '_L0': 700, NAME + '_L1': 60})
+          budget={NAME + '_L0': 1200, NAME + '_L1': 60})

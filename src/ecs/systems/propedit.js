@@ -22,6 +22,9 @@
   const AIM = 15; // degrees that aiming snaps to
   const SPIN_ONE = 1200; // ms within which turns of the same prop are undone as one
   const AIM_PX = 14; // how far the pointer is dragged before it says where the front is
+  const GRIP_PX = 48, KNOB_PX = 10; // the same for the green ring that turns the picked one, and the radius of its knob
+  const STEEP = 0.25; // how far the eye must be above the ring, for each metre away, to turn it by going round; below that the pointer goes sideways
+  const SIDEWAYS = 0.6; // degrees for each pixel then
   const RING_PX = 14; // smallest radius of the ring round a prop on the screen
   const LOOK_MS = 100; // the surface under an idle pointer is looked for this often; at once when something hangs on it
   const NEAR = 1.2; // m from a prop that still picks it
@@ -44,6 +47,7 @@
       this._extra = 0; // and what came out for the one in the hand
       this.look = 0; // the clothes of the next person; 0: each one other clothes
       this._chanced = 1; // and what came out for the one in the hand
+      this._last = ''; // the one that was set down last, picked when the one in the hand is put away
       this.aim = null; // the prop in the hand stands and is being aimed: { p, y, px }
       this.scale = 1;
       this.burns = ''; // when the next lamp burns: 'dark', or day and night
@@ -157,7 +161,20 @@
     _back(start) { for (const key of ['position', 'headingDeg', 'lift', 'drop']) if (start[key] === undefined) delete this.record[key]; else this.record[key] = start[key]; }
 
     gizmoAt() { return null; }
-    handleAt() { return null; }
+
+    /** The green ring that turns the picked prop. What is on a wall looks where the wall does. */
+    _turner() {
+      const at = this.record && !this.draft && this._mount !== 'wall' && this._eye ? this._ring(this.record, GRIP_PX) : null;
+      if (at) at.knob = this.render.metresPerPixel(Math.hypot(at.x - this._eye.x, at.y - this._eye.y, at.z - this._eye.z)) * KNOB_PX;
+      return at;
+    }
+
+    /** The ring or its knob. On the prop itself only the knob counts: a press there moves it. */
+    handleAt(ray) {
+      const at = this._turner(), on = at && Rome.gizmo.grip(at, ray.px, (x, y, z) => this.render.toScreen(x, y, z));
+      if (!on || !on.part || (on.part === 'ring' && this._hit && this._hit.on === this.record.id)) return null;
+      return { type: 'turn', bearing: on.bearing };
+    }
 
     pick(ray, g) {
       const hit = this.render.pickAt(ray.ndc, this.render.viewDistance);
@@ -223,7 +240,7 @@
 
     startDraft() {
       super.startDraft();
-      this.aim = null;
+      this.aim = this._last = null;
       this._extra = this._chance();
       this._dress();
       this._seen = '';
@@ -285,6 +302,7 @@
       this._dress();
       this.message = '';
       this.session.note(this, 'props', rec.id, null);
+      this._last = rec.id;
       const house = this.tie && this.plan.ties.house(p[0], p[1]);
       if (house) rec.on = house.id;
       this.plan.addRecord('props', rec);
@@ -308,8 +326,11 @@
 
     cancel() {
       if (this.aim) { this.aim = null; return; }
+      const last = this.draft && this._last && this.plan.get('props', this._last);
       super.cancel();
-      if (!this.draft) this.field.setGhost(null);
+      if (this.draft) return;
+      this.field.setGhost(null);
+      if (last) this.select('props', last); // so that it can be turned or moved at once
     }
 
     leave() {
@@ -323,7 +344,7 @@
     _mouse(ray, g) {
       const click = this.input.wasPressed('Mouse0');
       if (this.draft) return this._hand(ray, g, click);
-      if (!click || this.drag || this._press) return super._mouse(ray, g);
+      if (!click || this.drag || this._press || this.handleAt(ray)) return super._mouse(ray, g);
       const found = this.pick(ray, g);
       if (!found) { if (this.record) this.select(this.kind, null); return; }
       if (found[1] !== this.record) this.select('props', found[1]);
@@ -359,12 +380,17 @@
       this.session.tell();
     }
 
-    /** The picked prop is held: dragged or pressed on, or the pointer is on it. */
-    get _held() { return !!this.record && !!(this.drag || this._press || (this._hit && this._hit.on === this.record.id)); }
+    /** The picked prop is held: dragged or pressed on, or the pointer is on it or within the ring round it. */
+    _held(ray) {
+      if (!this.record) return false;
+      if (this.drag || this._press || (this._hit && this._hit.on === this.record.id)) return true;
+      const at = this._turner() || this._ring(this.record), on = at && Rome.gizmo.grip(at, ray.px, (x, y, z) => this.render.toScreen(x, y, z));
+      return !!on && (on.inside || !!on.part);
+    }
 
     _dolly(t, ray, g) {
       const looking = !this.input.locked && this.input.isDown('Mouse2');
-      if (looking || !(this.draft || this._held)) return super._dolly(t, ray, g);
+      if (looking || !(this.draft || this._held(ray))) return super._dolly(t, ray, g);
       if (this.input.notches) this._turn(this.input.notches);
     }
 
@@ -373,6 +399,7 @@
 
     /** Turns the prop in the hand, or the picked one, by `n` steps, onto a whole step. */
     _turn(n) {
+      if (this.drag && this.drag.type === 'turn') return;
       const by = this._ctrl ? FINE : TURN, next = (h) => wrap((Math.round(h / by) + n) * by);
       const rec = this.record;
       if (!rec) {
@@ -402,6 +429,12 @@
      * foot. If the foot cannot be seen, the prop moves as far as the pointer does over what is behind it.
      */
     beginDrag(handle, ray) {
+      if (handle.type === 'turn') {
+        const at = this._turner(), eye = this._eye, a = (handle.bearing * Math.PI) / 180, away = Math.sin(a) * (at.x - eye.x) - Math.cos(a) * (at.z - eye.z);
+        this.note();
+        this.drag = { type: 'turn', start: JSON.parse(JSON.stringify(this.record)), at, px: ray.px, from: handle.bearing, far: away > 0, round: Math.abs(eye.y - at.y) > STEEP * Math.hypot(at.x - eye.x, at.z - eye.z) };
+        return;
+      }
       const rec = this.record, c = rec.position.slice(), foot = this.field.footOf(rec);
       this.note();
       const hangs = this._mount === 'ceiling', over = hangs ? this._overFloor(rec) : 0;
@@ -420,22 +453,42 @@
       this._seen = '';
     }
 
+    /** Turns the picked prop by its ring: its place on the ring stays under the pointer. */
+    dragTo(ray, g) {
+      const d = this.drag;
+      if (d.type !== 'turn') return super.dragTo(ray, g);
+      let by;
+      if (d.round || this.input.locked) {
+        const { o, d: r } = ray, s = (d.at.y - o[1]) / r[1], x = o[0] + r[0] * s - d.at.x, z = o[2] + r[2] * s - d.at.z;
+        if (!(s > 0) || Math.hypot(x, z) < d.at.r * 0.15) return; // over the middle it would jump
+        by = (Math.atan2(x, -z) * 180) / Math.PI - d.from;
+      } else by = (ray.px[0] - d.px[0]) * (d.far ? SIDEWAYS : -SIDEWAYS);
+      const step = this._snaps ? AIM : 1, rec = this.record, heading = wrap(Math.round(((d.start.headingDeg || 0) + by) / step) * step);
+      if (heading === (rec.headingDeg || 0) || (Math.abs(wrap(by + 180) - 180) < step / 2 && !d.turned)) return; // only taken hold of
+      d.turned = true;
+      this.heading = heading;
+      if (heading) rec.headingDeg = heading; else delete rec.headingDeg;
+      this.changed();
+      this.session.tell();
+    }
+
     /** A ring with a pointer to the front round what is held, and a pale one round what a press would take. */
     _markers() {
       const P = Rome.palette, f = this.field, world = this.factories;
       if (!this._marks) this._marks = [Rome.gizmo.footprint(), Rome.gizmo.footprint()].map((m) => ({ m, id: world.editOverlay(m.group) }));
       const [held, near] = this._marks.map((k) => k.m), hand = this.draft && f.ghost;
       const over = !this.draft && !this.drag && this._hit && this._hit.on, rec = over && this.plan.get('props', over);
-      held.place(this._ring(hand ? hand.rec : this.record), !hand ? P.roadHandleHot : f.ghostOk ? P.gizmoRing : P.gizmoX);
+      const turner = hand ? null : this._turner(), taken = this.drag ? this.drag.type === 'turn' : !!this.hot;
+      held.place(turner || this._ring(hand ? hand.rec : this.record), !hand ? (turner && !taken ? P.gizmoRing : P.roadHandleHot) : f.ghostOk ? P.gizmoRing : P.gizmoX);
       near.place(this._ring(rec !== this.record && rec), P.roadHandle);
     }
 
     /** The ring of `rec` for world/gizmo.js: a little outside it, and never too small to see. */
-    _ring(rec) {
+    _ring(rec, least) {
       const at = rec && this.field.footOf(rec), eye = this._eye;
       if (!at) return null;
       const dist = eye ? Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) : 0;
-      at.r = Math.max(at.r * 1.1 + 0.1, this.render.metresPerPixel(dist) * RING_PX);
+      at.r = Math.max(at.r * 1.1 + 0.1, this.render.metresPerPixel(dist) * (least || RING_PX));
       return at;
     }
 
@@ -559,6 +612,7 @@
       if (k.mount === 'ceiling') list.push({ label: 'Height over the floor', number: r ? this._overFloor(r) : this.over, unit: 'm', set: (v) => this._over(v) });
       if (k.mount !== 'wall' || r) list.push(
         { label: 'Heading', keys: ', .', number: r ? r.headingDeg || 0 : this.heading, unit: '°', set: (v) => this._heading(v) });
+      if (r && k.mount !== 'wall') list.push({ label: 'Turn it', options: [[-90, '−90°'], [-15, '−15°'], [15, '+15°'], [90, '+90°']], value: null, set: (v) => this._heading((r.headingDeg || 0) + v) });
       list.push(
         { label: 'Size', keys: '- =', step: 0.1, value: r ? r.scale || 1 : this.scale, text: Math.round((r ? r.scale || 1 : this.scale) * 100) + ' %', set: (v) => this._scale(v) });
       if (!r) list.push({ label: 'Tie each next one', options: [[0, 'To nothing'], [1, 'To the building it is in']], value: this.tie ? 1 : 0, set: (v) => { this.tie = !!v; this.session.tell(); } });
@@ -579,8 +633,9 @@
       if (this.draft && mount === 'ceiling' && !this.aim) return (p && this._refusal(p)) || K.get(this.type).title + ' in the hand. ' + (p && !this._bare ? 'Click to hang it here.' : 'There is nothing over this place to hang it from. Point at a ceiling, an arch or a roof, or at the floor under one.');
       if (this.aim) return 'Drag to where its front should look, then let go.';
       if (this.draft) return (p && this._refusal(p)) || K.get(this.type).title + ' in the hand. Click where ' + (K.get(this.type).person ? 'to put them.' : 'it should stand.');
+      if (this.drag && this.drag.type === 'turn') return 'Heading ' + Math.round(this.record.headingDeg || 0) + '°. Let go when it stands right.';
       if (this.drag) return 'It follows the pointer. Let go to put it down.';
-      return this.record ? 'Drag it to move it, or roll the wheel with the pointer on it to turn it.' : 'Choose a prop at the left, then click where it should stand. Drag one that is there to move it.';
+      return this.record ? (this._mount === 'wall' ? 'Drag it to move it.' : 'Drag it to move it. Drag the green ring to turn it, or roll the wheel with the pointer inside the ring.') : 'Choose a prop at the left, then click where it should stand. Drag one that is there to move it.';
     }
 
     help() {
@@ -588,8 +643,9 @@
       if (this.draft && this._mount) return [['Place', 'Click'], ...(this._mount === 'wall' ? [] : wheel), ['Next in the list', '[ ]'], ['Take back the last', 'Ctrl+Z'], ['Put away', 'Right click']];
       if (this.aim) return [['Place', 'Let go'], ['Aim finely', 'Ctrl'], ['Not here', 'Right click']];
       if (this.draft) return [['Place', 'Click'], ['Place and aim', 'Press and drag'], ...wheel, ['Next in the list', '[ ]'], ['Take back the last', 'Ctrl+Z'], ['Put away', 'Right click']];
+      if (this.drag && this.drag.type === 'turn') return [['Keep it so', 'Let go'], [this.session.snap ? 'Turn finely' : 'Turn by ' + AIM + '°', 'Ctrl'], ['Back to how it was', 'Right click']];
       if (this.drag) return [['Put down', 'Let go'], ...wheel, ['Back to where it was', 'Right click']];
-      return this.record ? [['Move', 'Drag'], ...wheel, ['Another like it', 'N'], ['Delete', 'Del'], ['Let go of it', 'Esc']] : [];
+      return this.record ? [['Move', 'Drag'], ...(this._mount === 'wall' ? [] : [['Turn', 'Drag the ring']]), ...wheel, ['Another like it', 'N'], ['Delete', 'Del'], ['Let go of it', 'Esc']] : [];
     }
 
     levelling() {

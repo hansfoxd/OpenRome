@@ -230,8 +230,23 @@ function serveStatic(req, res) {
   if (!inside || hidden) return send(res, 403, 'Forbidden', 'text/plain');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Not found', 'text/plain');
-    send(res, 200, data, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream');
+    sendFile(req, res, data, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream');
   });
+}
+
+/** A file, or the part of it that is asked for: the browser needs parts to play the music again from the start. */
+function sendFile(req, res, data, type) {
+  const size = data.length, asked = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''), head = { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
+  let from = 0, to = size - 1, code = 200;
+  if (asked && (asked[1] || asked[2])) {
+    if (asked[1]) { from = +asked[1]; if (asked[2]) to = Math.min(to, +asked[2]); } else from = Math.max(0, size - asked[2]);
+    if (from > to) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end(); }
+    code = 206;
+    head['Content-Range'] = 'bytes ' + from + '-' + to + '/' + size;
+  }
+  head['Content-Length'] = to - from + 1;
+  res.writeHead(code, head);
+  res.end(data.subarray(from, to + 1));
 }
 
 const server = http.createServer(async (req, res) => {

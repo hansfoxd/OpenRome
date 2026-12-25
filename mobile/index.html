@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OpenRome</title>
+<base href="../">
+<meta name="description" content="Walk through and fly over the Rome of AD 210 on a phone or a tablet.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="vendor/cinzel.css">
+<style>
+:root { --glass: rgba(24, 22, 18, 0.62); --line: rgba(250, 246, 236, 0.16); --ink: #f4efe2; --dim: #bdb4a0; --accent: #d9a45b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #16181b; color: var(--ink); font: 14px/1.4 system-ui, sans-serif; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hud { position: fixed; pointer-events: none; }
+#top { position: fixed; left: calc(14px + env(safe-area-inset-left)); right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: grid; gap: 8px 10px; align-items: center; pointer-events: none; }
+#top > *, #right > * { pointer-events: auto; }
+#right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; pointer-events: none !important; }
+#compass { position: relative; height: 30px; overflow: hidden; border-radius: 15px; background: var(--glass); border: 1px solid var(--line);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+#tape { position: absolute; left: 50%; top: 0; display: flex; will-change: transform; }
+#tape span { flex: none; width: 56px; line-height: 28px; text-align: center; font-size: 13px; color: var(--dim); }
+#tape .main { color: var(--ink); font-weight: 700; }
+#compass i { position: absolute; left: 50%; bottom: 1px; width: 2px; height: 6px; margin-left: -1px; background: var(--accent); }
+#dot { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 3px; background: #fffdf7; box-shadow: 0 0 0 1px rgba(0,0,0,0.45); }
+#name { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 48px; margin: auto; display: flex; align-items: center; background: var(--glass); border: 1px solid var(--line); border-radius: 24px; opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0.18s; }
+#name.on { opacity: 1; visibility: visible; }
+#name div { min-width: 0; padding: 4px 18px 5px; text-align: center; }
+#name.more div { padding-right: 2px; }
+#name b { display: block; font: 500 14px/1.2 Cinzel, Georgia, serif; text-transform: uppercase; }
+#name span { display: block; font-size: 12px; line-height: 1.3; color: var(--dim); }
+#name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#about { flex: none; width: 46px; min-width: 46px; height: 46px; padding: 0; border: 0; background: none; }
+#name:not(.more) #about { display: none; }
+@media (orientation: landscape) { #top { grid-template-columns: auto 170px minmax(0, 1fr); } }
+@media (orientation: landscape) and (min-width: 1000px) { #top { grid-template-columns: minmax(0, 1fr) 280px minmax(0, 1fr); } }
+@media (orientation: portrait) {
+  #top { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ways tools" "compass compass" "name name"; }
+  #right { display: contents; }
+  #tools { grid-area: tools; justify-self: end; }
+  #compass { grid-area: compass; justify-self: center; width: min(280px, 60vw); }
+  #name { grid-area: name; }
+}
+#translation { position: fixed; left: 0; top: 0; width: max-content; max-width: min(330px, 70vw); padding: 4px 10px 5px; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity 0.16s ease; background: rgba(24, 22, 18, 0.78); border-radius: 9px; font: 500 14px/1.3 system-ui, sans-serif; }
+#translation.on { opacity: 1; }
+#translation.long { padding: 5px 12px 6px; font-size: 13px; line-height: 1.35; }
+.panel { position: fixed; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; border-radius: 18px; background: rgba(24, 22, 18, 0.94); border: 1px solid var(--line); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.panel h2 { margin: 0; font: 500 19px/1.25 Cinzel, Georgia, serif; text-transform: uppercase; }
+.panel header p { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+.panel .shut { flex: none; margin: -6px -8px 0 0; height: 44px; padding: 0 14px; }
+#card, #options { right: calc(14px + env(safe-area-inset-right)); top: calc(70px + env(safe-area-inset-top)); width: min(380px, calc(100vw - 28px)); max-height: calc(100vh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+@media (orientation: portrait) { #card { top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); max-height: 60vh; } }
+#card .text { font-size: 15px; line-height: 1.5; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; font-size: 16px; }
+.row small { display: block; color: var(--dim); font-size: 13px; }
+.switch { flex: none; width: 56px; min-width: 56px; height: 32px; padding: 0; border-radius: 16px; position: relative; background: rgba(250, 246, 236, 0.14); }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 12px; background: #f4efe2; transition: transform 0.16s; }
+.switch[aria-checked="true"] { background: #7d9a5e; }
+.switch[aria-checked="true"]::after { transform: translateX(24px); }
+#time { width: 100%; height: 34px; margin: 0; accent-color: var(--accent); touch-action: none; }
+#weather { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#weather button { min-width: 0; height: 42px; padding: 0 4px; font-size: 13px; }
+#weather button[aria-pressed="true"] { background: #f4efe2; color: #1a130a; }
+#stick { left: calc(34px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 64px; border: 1.5px solid rgba(250, 246, 236, 0.5); background: rgba(24, 22, 18, 0.2); opacity: 0.55; transition: opacity 0.25s; }
+#stick.held { opacity: 1; }
+#knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 27px; background: rgba(250, 246, 236, 0.82); box-shadow: 0 1px 6px rgba(0,0,0,0.4); }
+#stick:not(.held), #stick:not(.held) #knob { transition: transform 0.16s ease-out, opacity 0.25s; }
+.how { bottom: 38vh; width: min(200px, 42vw); display: grid; justify-items: center; gap: 8px; text-align: center; transform: translate(-50%, 50%); padding: 14px 12px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); transition: opacity 0.7s; }
+.how b { font-size: 16px; }
+.how span { font-size: 13px; color: var(--dim); }
+.how svg { width: 34px; height: 34px; }
+.how.off { opacity: 0; }
+#how-move { left: 25%; }
+#how-look { left: 72%; }
+@media (orientation: landscape) and (max-height: 520px) { .how { bottom: 56vh; } #how-look { left: 68%; } }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+button { font: 600 15px/1 system-ui, sans-serif; color: var(--ink); background: var(--glass); border: 1px solid rgba(250, 246, 236, 0.28); border-radius: 24px; min-width: 48px; height: 48px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; touch-action: none; -webkit-tap-highlight-color: transparent; transition: background 0.15s, color 0.15s, transform 0.12s; }
+button:active, button.down { background: var(--accent); color: #1a130a; transform: scale(0.94); }
+#ways { justify-self: start; display: flex; padding: 3px; border-radius: 24px; background: var(--glass); border: 1px solid rgba(250, 246, 236, 0.28); }
+#ways button { height: 42px; border: 0; background: none; border-radius: 21px; color: var(--ink); }
+#ways button[aria-pressed="true"] { background: #f4efe2; color: #1a130a; }
+#tools { flex: none; display: flex; gap: 8px; }
+#full, #more { padding: 0; }
+#mapbutton { padding: 0 14px; }
+#acts { position: fixed; right: calc(26px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+#acts button { width: 66px; height: 66px; border-radius: 33px; padding: 0; flex-direction: column; gap: 1px; font-size: 12px; }
+#map { position: fixed; inset: 0; background: #16120d; }
+[hidden] { display: none !important; }
+#chart { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#maptop { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; }
+#mapcard { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 28px); display: flex; align-items: center; gap: 18px; padding: 10px 10px 10px 18px; border-radius: 16px; background: rgba(24, 22, 18, 0.92); border: 1px solid var(--line); }
+#mapname { display: block; font: 500 17px/1.25 Cinzel, Georgia, serif; text-transform: uppercase; }
+#mapenglish { display: block; font-size: 13px; color: var(--dim); }
+#mapgo { flex: none; background: var(--accent); color: #1a130a; border: 0; height: 46px; }
+#writing { flex: none; height: 44px; padding: 0 16px; }
+#stats { left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 12px; color: #fffdf7; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #16181b; transition: opacity 0.6s; }
+#load h1 { margin: 0; font: 500 clamp(28px, 8vw, 44px)/1.1 Cinzel, Georgia, serif; text-transform: uppercase; }
+#load p { margin: 0; color: var(--dim); font-size: 15px; }
+#welcome { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(10, 9, 7, 0.62); }
+#welcome > div { width: min(400px, 100%); display: grid; justify-items: center; gap: 14px; padding: 26px 24px 22px; text-align: center; border-radius: 20px; background: #211e19; border: 1px solid var(--line); }
+#welcome h2 { margin: 0; font: 500 26px/1.15 Cinzel, Georgia, serif; text-transform: uppercase; }
+#welcome p { margin: 0; font-size: 16px; line-height: 1.5; }
+#enter { margin-top: 4px; min-width: 160px; background: var(--accent); color: #1a130a; border: 0; }
+#bar { width: min(260px, 70vw); height: 4px; border-radius: 2px; background: rgba(236, 234, 228, 0.16); overflow: hidden; }
+#bar i { display: block; width: 0; height: 100%; background: #c4402f; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="dot" class="hud"></div>
+<div id="stick" class="hud"><div id="knob"></div></div>
+<div id="how-move" class="hud how"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><b>Move</b><span>Slide your left thumb on this side</span></div>
+<div id="how-look" class="hud how"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><b>Look around</b><span>Slide your right thumb on this side</span></div>
+<div id="stats" class="hud" hidden></div>
+<div id="top">
+  <div id="ways"><button id="walk">Walk</button><button id="fly">Fly</button></div>
+  <div id="compass"><div id="tape"></div><i></i></div>
+  <div id="right">
+    <div id="name"><div aria-live="polite"><b></b><span></span></div><button id="about" aria-label="More about this building"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/></svg></button></div>
+    <div id="tools"><button id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="more" aria-label="Options"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button><button id="mapbutton"><svg viewBox="0 0 24 24"><path d="M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4zM9 4v13M15 7v13"/></svg>Map</button></div>
+  </div>
+</div>
+<div id="acts"><button id="up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>Up</button><button id="down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>Down</button><button id="jump"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M12 5v14"/></svg>Jump</button></div>
+<div id="card" class="panel" hidden><header><div><h2></h2><p></p></div><button class="shut">Close</button></header><div class="text"></div></div>
+<div id="options" class="panel" hidden>
+  <header><h2>Options</h2><button class="shut">Close</button></header>
+  <div class="row"><span>People</span><button class="switch" role="switch" id="people" aria-label="People"></button></div>
+  <div class="row"><span>Sound</span><button class="switch" role="switch" id="sound" aria-label="Sound"></button></div>
+  <div class="row"><span>Music</span><button class="switch" role="switch" id="music" aria-label="Music"></button></div>
+  <div><div class="row"><label for="time">Time of day</label><b id="hour"></b></div><input id="time" type="range" min="0" max="23.75" step="0.25"></div>
+  <div class="row"><span>Let time pass<small>An hour a minute</small></span><button class="switch" role="switch" id="passing" aria-label="Let time pass"></button></div>
+  <div id="weather"></div>
+  <div class="row"><span>Graffiti<small id="writing-note" role="status">Go up to a wall, point the dot at it and tap Write. Only you see it</small></span><button id="writing" aria-label="Write on the wall">Write</button></div>
+  <div class="row"><span>Show the speed</span><button class="switch" role="switch" id="speed" aria-label="Show the speed"></button></div>
+</div>
+<div id="map" hidden>
+  <canvas id="chart"></canvas>
+  <div id="maptop"><button id="mapme">Where I am</button><button id="mapclose">Close</button></div>
+  <div id="mapcard" hidden><div><b id="mapname"></b><span id="mapenglish"></span></div><button id="mapgo">Go there</button></div>
+</div>
+<div id="load"><h1>OpenRome</h1><div id="bar"><i></i></div><p id="say">Loading</p></div>
+<div id="welcome" role="dialog" aria-labelledby="welcome-title"><div><h2 id="welcome-title">OpenRome</h2><p>This is a scaled-down version for phones and tablets. For the full experience, play OpenRome on a PC.</p><button id="enter">Enter Rome</button></div></div>
+<script src="vendor/three.min.js"></script>
+<script src="src/rome.js"></script>
+<script>
+// What the game's files below ask for and this page does without: the ground atlas, lamplight on the walls, the map of the roofs and the panels.
+Object.assign(Rome, { systems: {}, SystemOrder: {}, quality: { current: 'low', saved: {}, presets: { low: { aloft: 0 } } }, textures: { time: { value: 0 } }, lamplight: { uniforms: {} }, Openness: { TOP: 500, DEPTH: 600 }, ui: { gamesOpen: () => true } });
+</script>
+<script src="src/geo/geometry.js"></script>
+<script src="src/render/palette.js"></script>
+<script src="src/plan/propkinds.js"></script>
+<script src="src/plan/fencekinds.js"></script>
+<script src="src/plan/schema.js"></script>
+<script src="src/plan/quarters.js"></script>
+<script src="src/core/clock.js"></script>
+<script src="src/ecs/components.js"></script>
+<script src="src/world/collision.js"></script>
+<script src="src/ecs/systems/player.js"></script>
+<script src="src/ecs/systems/sight.js"></script>
+<script src="src/render/atmosphere.js"></script>
+<script src="src/render/country.js"></script>
+<script src="src/render/mountains.js"></script>
+<script src="src/render/looks.js"></script>
+<script src="src/render/sky.js"></script>
+<script src="src/world/emitters.js"></script>
+<script src="src/world/wardrobe.js"></script>
+<script src="src/render/garments.js"></script>
+<script src="src/render/crowd.js"></script>
+<script src="src/render/smoke.js"></script>
+<script src="src/render/particles.js"></script>
+<script src="src/render/birds.js"></script>
+<script src="src/render/rain.js"></script>
+<script src="src/world/decor.js"></script>
+<script src="src/world/wallart.js"></script>
+<script src="src/world/writing.js"></script>
+<script src="src/world/graffiti.js"></script>
+<script src="src/ui/graffiti.js"></script>
+<script src="src/render/wallart.js"></script>
+<script src="src/render/writing.js"></script>
+<script src="src/audio/samples.js"></script>
+<script src="src/audio/audio.js"></script>
+<script src="src/audio/music.js"></script>
+<script src="src/ecs/systems/audio.js"></script>
+<script src="src/ecs/systems/translation.js"></script>
+<script src="data/textures.js"></script>
+<script src="data/horizon.js"></script>
+<script src="data/country.js"></script>
+<script src="mobile/data/index.js"></script>
+<script src="mobile/shaders.js"></script>
+<script src="mobile/tiles.js"></script>
+<script src="mobile/life.js"></script>
+<script src="mobile/map.js"></script>
+<script src="mobile/graffiti.js"></script>
+<script src="src/ui/history.js"></script>
+<script src="mobile/panels.js"></script>
+<script src="mobile/city.js"></script>
+</body>
+</html>

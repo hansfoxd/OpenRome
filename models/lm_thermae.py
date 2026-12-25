@@ -379,6 +379,8 @@ def inside(s, p):
             t.add([(P[j][0], -0.3, P[j][1]), (P[j][0], 0.3, P[j][1]), (P[j + 1][0], 0.3, P[j + 1][1]), (P[j + 1][0], -0.3, P[j + 1][1])], (-1, 0, -0.6), 'travertine')
             for y, k in ((-0.3, -1), (0.3, 1)):
                 t.add([(P[j][0], y, P[j][1]), (P[j + 1][0], y, P[j + 1][1]), (Q[j + 1][0], y, Q[j + 1][1]), (Q[j][0], y, Q[j][1])], (0, k, 0), 'travertine')
+    # the steam: a box that stays inside the round wall, and the warm hall
+    T.air(1, (-10.6, 10.6, CY - 10.6, CY + 10.6), p.drum + p.dome_h - 1.5, 1.0); T.air(1, TEPID, 16.0, 0.3)
     for m, west in ((H.Mirror(s), True), (s, False)):
         side_fittings(m, p, west)
 
@@ -444,13 +446,14 @@ def side_fittings(m, p, west):
     T.dado(m, SWEAT, 1.0, red, r=[D_SO], k=[D_SH], l=[D_TS])
     H.bench(m, 13.8, 25.2, -0.75, -0.05); H.bench(m, 23.2, 25.8, -14.95, -14.25); H.bench(m, 13.4, 19.0, -14.95, -14.25)
     H.box(m, 18.8, 20.2, -5.2, -3.8, 0.05, 0.6, brick, 'fklr'); H.flat(m, 18.8, 20.2, -5.2, -3.8, 0.58, 'lampGlow')
-    T.LAMPS.append((e * 19.5, -4.5, 0.7, 2.8)); T.STEAM.append((e * 19.5, -4.5, 0.9, 0.7))
+    T.LAMPS.append((e * 19.5, -4.5, 0.7, 2.8)); T.STEAM.append((e * 19.5, -4.5, 0.9, 0.7)); T.air(e, SWEAT, CEIL, 0.5)
     T.lamp(m, 13.6, -11.4); T.lamp(m, 25.4, -11.4)
     # oiling and massage, or a warm room with pictures
     T.floor(m, *OIL, 'marble' if not west else 'mosaic', 'terracotta', 'mosaic' if not west else 'marble')
     T.dado(m, OIL, 1.6, 'painted_blue' if not west else tint(1), n=[D_2O], k=[D_OR], l=[D_SO])
     T.lamp(m, 27.6, -11.4); T.lamp(m, 42.4, -12.6)
     if west:
+        T.air(e, OIL, CEIL, 0.3)
         H.box(m, 38.0, 40.0, -8.0, -7.0, 0.35, 0.8, 'bronze', 'fkblr'); H.flat(m, 38.0, 40.0, -8.0, -7.0, 0.74, 'lampGlow')
         for x in (38.1, 39.9):
             for y in (-7.9, -7.1):
@@ -472,7 +475,7 @@ def side_fittings(m, p, west):
     T.dado(m, HOT2, 1.8, p.stone, n=[D_SH], r=[D_HR], l=[(CY - 1.1, CY + 1.1)])
     H.plunge(m, 23.4, 30.0, -33.0, -28.4, 'fl')
     H.bench(m, 17.05, 17.7, -27.6, -20.0); H.bench(m, 23.4, 29.6, -16.75, -16.05)
-    T.STEAM.append((e * 27.0, -31.0, 0.6, 1.1))
+    T.STEAM.append((e * 27.0, -31.0, 0.6, 1.1)); T.air(e, HOT2, CEIL, 1.1)
     T.lamp(m, 17.7, -17.4); T.lamp(m, 29.4, -20.0)
     # where one rests, with a door to the garden
     T.floor(m, *REST, 'mosaic', 'marble', tint(3))
@@ -634,5 +637,8 @@ def people(p):
 
 
 def lights(p):
-    """The lamps and the steam collected while the rooms were furnished, turned with the plan."""
+    """The lamps and the steam collected while the rooms were furnished, turned with the plan, as is the air of the rooms (T.AIR)."""
+    for i, (x0, x1, y0, y1, z0, z1, amount) in enumerate(T.AIR):
+        a, b = out(p, x0, y0, z0), out(p, x1, y1, z1)
+        T.AIR[i] = (*sorted((a[0], b[0])), *sorted((a[1], b[1])), a[2], b[2], amount)
     return [[*out(p, *q[:3]), q[3]] for q in T.LAMPS], [[*out(p, *q[:3]), q[3]] for q in T.STEAM]

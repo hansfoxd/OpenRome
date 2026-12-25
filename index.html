@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenRome</title>
+  <script>
+    // Phones and tablets have not the memory to build the city: they get the page that shows it ready made (mobile/README.md). ?full stays here.
+    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !/[?&]full\b/.test(location.search)) location.replace('mobile/index.html');
+  </script>
   <link rel="stylesheet" href="vendor/cinzel.css">
   <link rel="stylesheet" href="vendor/eb-garamond-greek.css">
   <link rel="stylesheet" href="src/game.css">
@@ -37,33 +41,39 @@
   <div id="copied" hidden></div>
   <canvas id="markers"></canvas>
   <div id="explore">
-    <div id="compass"><div id="compass-tape"></div><i></i><span id="compass-read"></span></div>
-    <div id="compass-mark" hidden><i></i></div>
-    <div id="notices"><div id="mark-read" hidden></div><div id="paused" hidden>Paused</div><div id="max-render" hidden></div><button id="pending" type="button" hidden></button></div>
-    <div id="chip"><b id="chip-time"></b><span id="chip-sub"></span></div>
-    <div id="place" hidden><b id="place-name"></b><span id="place-about"></span></div>
+    <div id="notices"><div id="paused" hidden>Paused</div><div id="max-render" hidden></div><button id="pending" type="button" hidden></button></div>
     <button id="gear" type="button" title="Settings (O)" aria-label="Settings"><span class="gear-icon">&#9881;</span> Settings <kbd>O</kbd></button>
-    <div id="side"><div id="fps" hidden></div></div>
-    <div id="legends"><div id="icon-legend" hidden></div><div id="grade-legend" hidden></div></div>
+    <div id="side"></div>
+    <div id="legends"><div id="debug" hidden><div id="fps" hidden></div><div id="coords" hidden></div></div><div id="icon-legend" hidden></div><div id="grade-legend" hidden></div></div>
     <div id="speechlog" hidden></div>
-    <div id="keybar" hidden></div>
+    <div id="keybar" hidden>
+      <div class="bar-side">
+        <div id="place" hidden><b id="place-name"></b><span id="place-about"></span></div>
+        <button id="chip" type="button" tabindex="-1" title="Time, weather and pause (T)"><span class="bar-words"><b id="chip-time"></b><span id="chip-sub"></span></span><kbd>T</kbd></button>
+      </div>
+      <div class="bar-middle">
+        <div id="compass"><div class="compass-window"><div id="compass-tape"></div><i></i></div><div id="compass-mark" hidden><i></i></div><span id="compass-read"></span><span id="mark-read" hidden></span></div>
+      </div>
+      <div class="bar-side">
+        <div id="target" hidden><div class="target-head"><small id="target-distance"></small><kbd id="target-research" hidden><b>I</b> Notes</kbd><span id="target-tag" hidden></span><span id="target-category"></span><b id="target-title"></b></div><p id="target-description"></p></div>
+      </div>
+    </div>
   </div>
   <div id="skypanel" class="bar-panel" hidden></div>
   <div id="soundpanel" class="bar-panel" hidden></div>
   <div id="explorepanel" class="bar-panel" hidden></div>
   <div id="coinpanel" class="bar-panel" hidden></div>
   <div id="photopanel" class="bar-panel" hidden></div>
-  <div id="coords" hidden></div>
   <aside id="settings" class="ui-panel" hidden></aside>
   <aside id="builder" class="ui-panel" hidden></aside>
   <div id="docs" hidden></div>
   <div id="reloading" hidden><div><i></i><p id="reloading-text">Saving your edits</p></div></div>
-  <div id="target" hidden><b id="target-title"></b><span id="target-category"></span><span id="target-tag" hidden></span><p id="target-description"></p><small id="target-distance"></small><kbd id="target-research" hidden><b>I</b> Research notes</kbd></div>
   <div id="empty" hidden>The city plan is empty. Add data in the <a href="editor.html">plan editor</a>.</div>
   <div id="workspace" hidden></div>
   <div id="overlaymap" hidden></div>
   <div id="travel" hidden></div>
   <div id="travelling" hidden></div>
+  <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden></div>
   <div id="editcard" hidden></div>
   <div id="editbar" hidden></div>
   <div id="hint">Click to look around, W A S D to move<span> · O settings · M map · L travel · Tab builder</span><em> · Esc leaves full screen</em></div>
@@ -112,6 +122,7 @@
   <!-- Models, written by tools/models/convert.py -->
   <script src="data/textures.js"></script>
   <script src="data/horizon.js"></script>
+  <script src="data/country.js"></script>
   <script src="data/models/M14_colosseum.js"></script>
   <script src="data/models/M14b_colosseum_ring.js"></script>
   <script src="data/models/M08_arch_of_titus.js"></script>
@@ -184,6 +195,7 @@
   <script src="data/models/lm-0217_insula_vici_caprarii.js"></script>
   <script src="data/models/lm-0218_domus_domitiae_lucillae.js"></script>
   <script src="data/models/lm-0219_area_capitolina.js"></script>
+  <script src="data/models/lm-0220_porticus_campi.js"></script>
   <script src="data/models/lm-0208_terebinthus_neronis.js"></script>
   <script src="data/models/lm-0209_trigarium.js"></script>
   <script src="data/models/lm-0201_aedes_telluris.js"></script>
@@ -374,9 +386,11 @@
   <script src="src/render/ripples.js"></script>
   <script src="src/render/textures.js"></script>
   <script src="src/render/atmosphere.js"></script>
+  <script src="src/render/country.js"></script>
   <script src="src/render/mountains.js"></script>
   <script src="src/render/sky.js"></script>
   <script src="src/render/lamplight.js"></script>
+  <script src="src/render/steam.js"></script>
   <script src="src/render/particles.js"></script>
   <script src="src/render/birds.js"></script>
   <script src="src/render/rain.js"></script>
@@ -432,6 +446,7 @@
   <script src="src/world/canals.js"></script>
   <script src="src/world/drains.js"></script>
   <script src="src/world/writing.js"></script>
+  <script src="src/world/graffiti.js"></script>
   <script src="src/world/wallart.js"></script>
   <script src="src/world/shoplife.js"></script>
   <script src="src/world/greenery.js"></script>
@@ -465,6 +480,7 @@
   <script src="src/world/play.js"></script>
   <script src="src/world/streetscenes.js"></script>
   <script src="src/world/garrison.js"></script>
+  <script src="src/world/drill.js"></script>
   <script src="src/world/carts.js"></script>
   <script src="src/world/farmwork.js"></script>
   <script src="src/world/couriers.js"></script>
@@ -517,6 +533,7 @@
   <script src="src/ecs/systems/player.js"></script>
   <script src="src/ecs/systems/wading.js"></script>
   <script src="src/ecs/systems/world.js"></script>
+  <script src="src/ecs/systems/sight.js"></script>
   <script src="src/ecs/systems/maxrender.js"></script>
   <script src="src/ecs/systems/velarium.js"></script>
   <script src="src/ecs/systems/interiors.js"></script>
@@ -527,6 +544,7 @@
   <script src="src/ecs/systems/particles.js"></script>
   <script src="src/ecs/systems/loose.js"></script>
   <script src="src/ecs/systems/writing.js"></script>
+  <script src="src/ecs/systems/graffiti.js"></script>
   <script src="src/ecs/systems/sky.js"></script>
   <script src="src/ecs/systems/crowd.js"></script>
   <script src="src/ecs/systems/boats.js"></script>
@@ -569,16 +587,20 @@
   <script src="src/ui/soundpanel.js"></script>
   <script src="src/ui/explorepanel.js"></script>
   <script src="src/ui/coins.js"></script>
+  <script src="src/ui/welcome.js"></script>
   <script src="src/ui/shot.js"></script>
   <script src="src/ui/speechprint.js"></script>
   <script src="src/ui/photo.js"></script>
   <script src="src/ui/speechlog.js"></script>
   <script src="src/ui/iconlegend.js"></script>
   <script src="src/ui/gradelegend.js"></script>
+  <script src="src/ui/flats-gate.js"></script>
   <script src="src/ui/settings.js"></script>
   <script src="src/ui/builder.js"></script>
+  <script src="src/ui/history.js"></script>
   <script src="src/ui/docs.js"></script>
   <script src="src/ui/usermarks.js"></script>
+  <script src="src/ui/graffiti.js"></script>
   <script src="src/ui/travelmark.js"></script>
   <script src="src/ui/travel.js"></script>
   <script src="src/editor/files.js"></script>

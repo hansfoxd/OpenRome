@@ -1,5 +1,5 @@
 /**
- * SpeechLog: what people near by have said, in a list at the left over the coordinates, for a line that was gone before one had
+ * SpeechLog: what people near by have said, in a list at the left over the strip (ui/keybar.js), for a line that was gone before one had
  * read it. The newest stands at the foot. It hears everybody that SpeechSystem does (ecs/systems/speech.js), also those behind
  * one's back. It is off until it is switched on in the settings (ui/settings.js); what was said before that is in it all the same.
  * With the mouse free it can be scrolled.
@@ -39,14 +39,14 @@
       if (atEnd) root.scrollTop = root.scrollHeight; // else somebody is reading further up
     }
 
-    /** Shows or hides it, and fits it between the legends and the coordinates; called a few times a second. */
+    /** Shows or hides it, and fits it between the legends and the strip; called a few times a second. */
     sync() {
       const { root } = this, was = root.hidden;
       let on = this.on && this.lines.length > 0 && !this.game.edits.active;
       if (on) {
         const box = (id) => { const e = document.getElementById(id); return e && !e.hidden && e.offsetHeight ? e.getBoundingClientRect() : null; };
-        const over = box('legends') || box('hud') || box('place') || box('chip'), under = box('coords'), foot = parseFloat(document.body.style.getPropertyValue('--foot')) || 0;
-        const top = (over ? over.bottom : 0) + GAP, bottom = under ? window.innerHeight - under.top + GAP : foot + GAP, room = window.innerHeight - top - bottom;
+        const over = box('legends') || box('hud'), foot = parseFloat(document.body.style.getPropertyValue('--foot')) || 0;
+        const top = (over ? over.bottom : 0) + GAP, bottom = foot + GAP, room = window.innerHeight - top - bottom;
         on = room >= LEAST;
         root.style.bottom = bottom + 'px';
         root.style.maxHeight = Math.min(room, window.innerHeight * 0.4) + 'px';

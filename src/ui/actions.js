@@ -9,7 +9,7 @@
   const ENTER = ['Enter', 'NumpadEnter'];
   const EDGE = 14; // px between the button and the sides of the view
   const GAP = 3; // px under the icon
-  const TOP = 120, FOOT = 70, WAIT = 170; // px kept free over it, for the compass, and under it, more of them where it waits, for the lines at the foot of the view
+  const TOP = 60, FOOT = 70, WAIT = 170; // px kept free over it, for the notices, and under it, more of them where it waits, for the lines at the foot of the view
   const SORRY = 4000; // ms an error stays up
 
   const MOUSE = '<svg viewBox="0 0 14 18" role="img" aria-label="Left click"><path class="left" d="M7 1A6 6 0 0 0 1 7V8H7z"/><path d="M7 1a6 6 0 0 1 6 6v4a6 6 0 0 1-12 0V7a6 6 0 0 1 6-6zM7 1v7M1 8h12"/></svg>'; // its left button filled
@@ -68,6 +68,9 @@
 
   /** The button is on the screen and can be pressed. */
   const ready = () => !!now && !now.idle && !held && box.getClientRects().length > 0 && Rome.ui.gamesOpen(Rome.game);
+
+  /** The middle of the view is on what a click would do now: on the thing itself (`aimed`), its icon or the button. */
+  Rome.ui.onAction = () => ready() && (!!now.aimed || box.classList.contains('aimed'));
 
   /** Does an action, and says on the button that it loads, or why it failed. Also for what is opened from a menu or by a key of its own. */
   Rome.ui.act = function (action) {

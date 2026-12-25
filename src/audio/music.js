@@ -29,6 +29,7 @@
       this._may = false; // the browser lets it play: only after a click or a key
       this._fade = 0; // 0 silent to 1 as loud as the slider says
       this._again = 0; // when it begins again, s; 0 while it is not resting
+      this._begun = false; // it has been heard since it was last loaded
       this._last = 0;
       document.addEventListener('visibilitychange', () => { if (document.hidden && this.piece) this.piece.pause(); }); // no frames come while the tab is hidden
     }
@@ -55,7 +56,8 @@
       if (!this.piece) {
         if (!heard) return;
         this.piece = new window.Audio(FILE);
-        this.piece.addEventListener('error', () => { this._may = false; console.warn('The music did not load: ' + FILE); });
+        this.piece.addEventListener('playing', () => { this._begun = true; });
+        this.piece.addEventListener('error', () => this._broke());
       }
       const piece = this.piece;
       if (this._fade > 0) piece.volume = LOUDEST * this._fade * this.volume * this.volume; // squared, as the ear hears it
@@ -64,7 +66,17 @@
       if (piece.ended && !this._again) this._again = now + REST;
       if (now < this._again) return;
       this._again = 0;
-      piece.play().catch((e) => { if (e.name === 'NotAllowedError') this._may = false; }); // the next click or key tries again
+      if (piece.ended || piece.error) { this._begun = false; piece.load(); } // from anew: where a server gives no parts of a file there is no way back to its start
+      piece.play().catch((e) => { if (e.name !== 'AbortError') this._may = false; }); // the next click or key tries again
+    }
+
+    /** The file did not come, or no further: what was heard already begins again after the rest, what was not waits for a click or a key. */
+    _broke() {
+      console.warn('The music ' + (this._begun ? 'broke off: ' : 'did not load: ') + FILE);
+      this.piece.pause();
+      if (this._begun) this._again = performance.now() / 1000 + REST;
+      else this._may = false;
+      this._begun = false;
     }
   }
 

@@ -31,6 +31,7 @@
 
   Rome.modelBox = modelBox;
 
+  const LEAVE = 30; // chunks taken away in a frame at most: on the way down from high up most of the city goes
   const WARM_MS = 2;
   const REFRESH_MS = 10; // a frame, while changed chunks wait to be drawn again: the person is looking at them
 
@@ -50,6 +51,7 @@
       this.fair = null; // the same for chunks that need not be in full, but better than flat shells
       this.stale = new Set(); // keys of loaded chunks that wait to be drawn again (`refresh`)
       this._lastKey = null;
+      this.placed = 0; // goes up whenever a chunk comes or goes
       this._eye = { x: 0, z: 0, h: 0 }; // where the camera is, and how high above the ground
     }
 
@@ -125,6 +127,7 @@
       if (old !== undefined) this.factories.unloadChunk(old);
       level = level || this.levelOf(chunk);
       this.loaded.set(chunk.key, this.factories.chunk(chunk, level));
+      this.placed++;
       this.levels.set(chunk.key, level);
       this.stale.delete(chunk.key);
     }
@@ -166,13 +169,16 @@
       if (key !== this._lastKey) {
         this._lastKey = key;
         const queue = [];
+        let left = 0;
         for (const chunk of plan.chunks.values()) {
           const d = this.distanceTo(chunk, t.x, t.z);
           const id = this.loaded.get(chunk.key);
           const asked = this.sharp && this.sharp.has(chunk.key); // also beyond the view distance: a tour leaps there soon
           if (id === undefined && (asked || d <= this.loadRadius)) queue.push({ chunk, d, level: this._levelAt(chunk, d) });
           else if (id !== undefined && d > this.unloadRadius && !asked) {
+            if (++left > LEAVE) { this._lastKey = null; continue; } // the rest in the next frames
             this.factories.unloadChunk(id);
+            this.placed++;
             this.loaded.delete(chunk.key);
             this.levels.delete(chunk.key);
             this.stale.delete(chunk.key);
@@ -229,6 +235,7 @@
       if (old !== undefined) this.factories.unloadChunk(old);
       const id = create();
       this.loaded.set(chunk.key, id);
+      this.placed++;
       if (old !== undefined) { const r = this.factories.world.get(id, 'Renderable'); if (r) r.urgent = true; } // it takes another's place: no frame without it (render/fartiles.js)
       this.levels.set(chunk.key, level);
       this.stale.delete(chunk.key);

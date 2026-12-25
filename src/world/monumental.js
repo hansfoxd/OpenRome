@@ -439,7 +439,7 @@
   /** The stepped platform before the arcade, and the paving that meets the street below it. */
   function platform(E, b, Q, D) {
     const { F, u } = Q, m = b.mon, y0 = b.floorY, n = m.steps, P = F.P;
-    const land = m.depth - STEP.apron - STEP.tread * (n - 1), last = y0 - n * STEP.rise;
+    const land = m.depth - STEP.apron - STEP.tread * (n - 1), last = y0 - n * STEP.rise, base = Math.min(last - 0.5, b.bottom); // down into the ground, wherever it lies lower than the street
     const flip = Math.hypot(Q.ends[0].street[0] - b.lot.ring[0][0], Q.ends[0].street[1] - b.lot.ring[0][1]) > 0.01;
     const out = (k) => (k < 0 ? 0 : land + STEP.tread * k); // the edge of tread k
     if (D.far) {
@@ -451,11 +451,11 @@
       const a = out(k - 1), c = out(k), y = y0 - k * STEP.rise;
       E.quad(P(u(0, -a), y, a), P(u(1, -a), y, a), P(u(1, -c), y, c), P(u(0, -c), y, c), up, k ? 'travertine' : 'travertine_paving');
       const foot = (q) => { q[3] = 0.72; return q; };
-      E.quad(foot(P(u(0, -c), y - STEP.rise - (k === n - 1 ? 0.5 : 0), c)), foot(P(u(1, -c), y - STEP.rise - (k === n - 1 ? 0.5 : 0), c)), P(u(1, -c), y, c), P(u(0, -c), y, c), F.n, 'travertine');
+      E.quad(foot(P(u(0, -c), k === n - 1 ? base : y - STEP.rise, c)), foot(P(u(1, -c), k === n - 1 ? base : y - STEP.rise, c)), P(u(1, -c), y, c), P(u(0, -c), y, c), F.n, 'travertine');
       // the ends, seen where the next platform is lower or a side street begins
       for (const i of [0, 1]) {
         const s = i ? 1 : -1;
-        E.quad(P(u(i, -a), last - 0.5, a), P(u(i, -c), last - 0.5, c), P(u(i, -c), y, c), P(u(i, -a), y, a), [F.e[0] * s, 0, F.e[1] * s], 'travertine');
+        E.quad(P(u(i, -a), base, a), P(u(i, -c), base, c), P(u(i, -c), y, c), P(u(i, -a), y, a), [F.e[0] * s, 0, F.e[1] * s], 'travertine');
       }
     }
     // the apron: paving at the street's own level, which the steps rise from; it runs in under the edge of a curving street
@@ -693,6 +693,7 @@
     E.btint = E.tint = 0;
     b.bottom = Infinity;
     for (const s of b.shells) for (const p of s.ring) b.bottom = Math.min(b.bottom, H(p[0], p[1]));
+    for (const p of b.platform || []) b.bottom = Math.min(b.bottom, H(p[0], p[1]));
     b.bottom -= 1;
     for (const s of b.shells) for (let k = 0; k < 4; k++) if (!(b.mon.walk && s === front && k === 0)) wall(E, b, s, k, D, H);
     if (b.mon.walk) {

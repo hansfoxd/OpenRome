@@ -2,23 +2,27 @@
  * Beyond the map edge: what lies outside the plan, drawn far-only
  * and faded so it reads as not part of the playable map.
  *
- *  ground     a ring of coarse ground round the plan, at the height of the nearest edge ground, desaturated and
- *             fading into the haze with distance
+ *  ground     a ring of coarse ground round the plan, at the height of the nearest edge ground
  *  arcades    each aqueduct record with a `beyondBearing` (grade D) whose first point is on the map edge carries on past
  *             it on that bearing for FAR metres, in the same arcade geometry as the plan's (world/massing.js, 'far'),
- *             the channel rising upstream at the record's own gradient, then given the same grey and haze
+ *             the channel rising upstream at the record's own gradient
  *
  * With a map limit (`plan.limit`) the same ground lies wherever a square is not built. It is then finer, keeps the ground's
  * colour at the edge and loses it over FADE metres, is cut under buildings that reach over the edge, and has a skirt and a
  * low rim under the edge, so that no gap shows where houses stop half way.
  *
- * Nothing here is solid, pickable or part of a chunk. `build(plan, terrain)` returns THREE meshes for `render.addStatic`.
+ * The ring has the colours of the open country (render/country.js), which carries the ground on to the hills. Those of its
+ * vertices, desaturated and fading into the haze, are only for who draws it without that material.
+ *
+ * Nothing here is solid, pickable or part of a chunk. `build(plan, terrain, material)` returns THREE meshes for `render.addStatic`.
  */
 (function (Rome) {
   'use strict';
 
   const FAR = 1600; // m beyond the edge: past the view distance, so the haze hides the end
   const CELL = 100; // m, ground cell
+  const STEP = 10; // m, along the edge: that of the ground there, so that the two meet
+  const LAP = 0.3; // m that the arcades reach back over the edge, so that no light shows in the joint
   const FADE = 700; // m, with a map limit
   const RIM = 40, DROP = 1.5, SKIRT = 4; // m: how far the ring reaches in under the edge, how much lower, and how deep its skirt goes
   const GREY = 0.62; // share of the colour taken out
@@ -61,13 +65,14 @@
   function groundRing(plan, terrain) {
     const b = plan.bounds, limited = !!plan.limit, g = Rome.mapGrid.grid(plan.config);
     const away = limited ? toBuilt(plan, g) : (x, z) => outside(b, x, z);
-    const pos = [], col = [];
+    const pos = [], col = [], land = [];
     // with a limit the ring meets the ground in plain sight, so its colours are linear, as the ground's own are
     const colour = (hex) => (limited ? new THREE.Color(hex).toArray() : rgb(hex));
     const ground = colour(Rome.palette.ground), haze = colour(Rome.palette.hazeShade);
     const vert = (x, z) => {
       pos.push(x, terrain.heightAt(x, z), z);
       const d = away(x, z);
+      land.push(d, 0);
       col.push(...(limited ? fade(ground, haze, d / FADE, GREY * Math.min(1, d / FADE)) : fade(ground, haze, d / FAR)));
     };
     const put = (x, y, z) => { vert(x, z); pos[pos.length - 2] = y; };
@@ -81,9 +86,9 @@
       const at = (v) => put(v[0], h[0] + gx * (v[0] - p[0]) + gz * (v[1] - p[1]), v[1]);
       for (const o of left) for (let k = 1; k < o.length - 1; k++) { at(o[0]); at(o[k]); at(o[k + 1]); }
     };
-    const rect = (x0, x1, z0, z1) => {
+    const rect = (x0, x1, z0, z1, cx, cz) => {
       const cell = limited ? plan.chunkSize / 2 : CELL;
-      const nx = Math.max(1, Math.round((x1 - x0) / cell)), nz = Math.max(1, Math.round((z1 - z0) / cell));
+      const nx = Math.max(1, Math.round((x1 - x0) / (cx || cell))), nz = Math.max(1, Math.round((z1 - z0) / (cz || cell)));
       for (let j = 0; j < nz; j++) {
         for (let i = 0; i < nx; i++) {
           const xa = x0 + ((x1 - x0) * i) / nx, xb = x0 + ((x1 - x0) * (i + 1)) / nx;
@@ -95,10 +100,14 @@
       }
     };
     if (!limited) {
-      rect(b.minX - FAR, b.minX, b.minZ - FAR, b.maxZ + FAR);
-      rect(b.maxX, b.maxX + FAR, b.minZ - FAR, b.maxZ + FAR);
-      rect(b.minX, b.maxX, b.minZ - FAR, b.minZ);
-      rect(b.minX, b.maxX, b.maxZ, b.maxZ + FAR);
+      // outwards from the edge the height stays the same, so the cells there can be long
+      for (const [from, to] of [[0, CELL], [CELL, FAR]]) {
+        rect(b.minX - to, b.minX - from, b.minZ, b.maxZ, FAR / 2, STEP);
+        rect(b.maxX + from, b.maxX + to, b.minZ, b.maxZ, FAR / 2, STEP);
+        rect(b.minX, b.maxX, b.minZ - to, b.minZ - from, STEP, FAR / 2);
+        rect(b.minX, b.maxX, b.maxZ + from, b.maxZ + to, STEP, FAR / 2);
+      }
+      for (const x of [b.minX - FAR, b.maxX]) for (const z of [b.minZ - FAR, b.maxZ]) rect(x, x + FAR, z, z + FAR);
     } else {
       const n = Math.ceil(FAR / g.size), has = new Set(plan.squares), S = g.size;
       for (let j = -n; j < g.rows + n; j++) {
@@ -135,9 +144,19 @@
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geometry.computeVertexNormals();
+    geometry.setAttribute('aLand', new THREE.Float32BufferAttribute(land, 2));
+    if (limited) geometry.computeVertexNormals();
+    else { // smooth, from the slope of the ground, as the map's own is
+      const up = new Float32Array(pos.length), H = (x, z) => terrain.heightAt(x, z);
+      for (let k = 0; k < pos.length; k += 3) {
+        const x = pos[k], z = pos[k + 2], d = land[(k / 3) * 2] > 0 ? CELL / 2 : STEP;
+        const gx = H(x - d, z) - H(x + d, z), gz = H(x, z - d) - H(x, z + d), l = Math.hypot(gx, 2 * d, gz);
+        up[k] = gx / l; up[k + 1] = (2 * d) / l; up[k + 2] = gz / l;
+      }
+      geometry.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+    }
     geometry.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const mesh = new THREE.Mesh(geometry, Rome.country.land());
     mesh.userData.noFarShadow = true;
     mesh.raycast = () => {};
     return mesh;
@@ -159,7 +178,7 @@
     const level = (d) => (Number.isFinite(grade) ? r.levelStart + grade * d : NaN);
     const out = [];
     for (let k = 0; k < count; k++) {
-      out.push({ record: r, a: at(k * step), b: at((k + 1) * step), levelA: level(k * step), levelB: level((k + 1) * step),
+      out.push({ record: r, a: at(k ? k * step : -LAP), b: at((k + 1) * step), levelA: level(k * step), levelB: level((k + 1) * step),
         first: false, last: k === count - 1, turnFrom: null });
     }
     return out;
@@ -168,7 +187,6 @@
   function arcades(plan, terrain, material) {
     const b = plan.bounds;
     if (plan.limit) return []; // they start at the map's edge, out of sight
-    const haze = rgb(Rome.palette.hazeShade);
     const meshes = [];
     for (const r of plan.records('aqueducts')) {
       if (r.structure === 'underground' || !Number.isFinite(r.beyondBearing) || !Array.isArray(r.points) || r.points.length < 2) continue;
@@ -177,12 +195,6 @@
       const chunk = { footprints: [], streetParts: [], junctions: [], landmarks: [], aqueductBays: baysOf(r), wallParts: [], gates: [], fillers: [], derived: [] };
       const mesh = Rome.massing.buildChunkMesh(chunk, terrain, material, null, 'far');
       if (!mesh) continue;
-      const pos = mesh.geometry.getAttribute('position'), col = mesh.geometry.getAttribute('color');
-      for (let i = 0; i < col.count; i++) {
-        const c = fade([col.getX(i), col.getY(i), col.getZ(i)], haze, outside(b, pos.getX(i), pos.getZ(i)) / FAR);
-        col.setXYZ(i, c[0], c[1], c[2]);
-      }
-      col.needsUpdate = true;
       mesh.userData.noFarShadow = true;
       mesh.raycast = () => {};
       meshes.push(mesh);
@@ -190,8 +202,8 @@
     return meshes;
   }
 
-  function build(plan, terrain) {
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  /** `material`: that of the buildings (render/context.js `planMaterial`), for the arcades. */
+  function build(plan, terrain, material) {
     return [groundRing(plan, terrain)].concat(arcades(plan, terrain, material));
   }
 

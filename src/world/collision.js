@@ -24,6 +24,22 @@
   const FLOOR = 0.5; // normal.y above this is a floor, below minus this a ceiling
   const SHEET = 0.005; // m: a top and an underside this close together are the two faces of one sheet
 
+  /** The share of the way (dx, dy, dz) from a point at which it goes through the triangle at v[o], or NaN if it passes beside it. */
+  function crossing(v, o, x0, y0, z0, dx, dy, dz) {
+    const e1x = v[o + 3] - v[o], e1y = v[o + 4] - v[o + 1], e1z = v[o + 5] - v[o + 2];
+    const e2x = v[o + 6] - v[o], e2y = v[o + 7] - v[o + 1], e2z = v[o + 8] - v[o + 2];
+    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-9) return NaN;
+    const tx = x0 - v[o], ty = y0 - v[o + 1], tz = z0 - v[o + 2];
+    const u = (tx * px + ty * py + tz * pz) / det;
+    if (u < 0 || u > 1) return NaN;
+    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+    const w = (dx * qx + dy * qy + dz * qz) / det;
+    if (w < 0 || u + w > 1) return NaN;
+    return (e2x * qx + e2y * qy + e2z * qz) / det;
+  }
+
   class Collider {
     /** `pos`: Float32Array of triangles, nine numbers each, counter-clockwise from the front. It is kept, not copied. */
     constructor(pos) {
@@ -265,23 +281,31 @@
         const ax = x0 + (dx * s) / n, bx = x0 + (dx * (s + 1)) / n, az = z0 + (dz * s) / n, bz = z0 + (dz * (s + 1)) / n;
         this._gather(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz));
         for (let k = 0; k < this._hitN; k++) {
-          const v = this._hitC[k].v, o = this._hitI[k] * 9;
-          const e1x = v[o + 3] - v[o], e1y = v[o + 4] - v[o + 1], e1z = v[o + 5] - v[o + 2];
-          const e2x = v[o + 6] - v[o], e2y = v[o + 7] - v[o + 1], e2z = v[o + 8] - v[o + 2];
-          const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
-          const det = e1x * px + e1y * py + e1z * pz;
-          if (Math.abs(det) < 1e-9) continue;
-          const tx = x0 - v[o], ty = y0 - v[o + 1], tz = z0 - v[o + 2];
-          const u = (tx * px + ty * py + tz * pz) / det;
-          if (u < 0 || u > 1) continue;
-          const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
-          const w = (dx * qx + dy * qy + dz * qz) / det;
-          if (w < 0 || u + w > 1) continue;
-          const t = (e2x * qx + e2y * qy + e2z * qz) / det;
+          const t = crossing(this._hitC[k].v, this._hitI[k] * 9, x0, y0, z0, dx, dy, dz);
           if (t > 0 && t < 1) return false;
         }
       }
       return true;
+    }
+
+    /**
+     * The first surface that one sees the front of on the straight line between two points: { at: the share of the way to it, n: [x, y, z]
+     * the way it faces, key: whose it is }, or null. Meant for a few metres.
+     */
+    meet(x0, y0, z0, x1, y1, z1) {
+      const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+      this._gather(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
+      let at = 1, c = null, i = 0;
+      for (let k = 0; k < this._hitN; k++) {
+        const C = this._hitC[k], j = this._hitI[k], n = C.n;
+        if (n[j * 3] * dx + n[j * 3 + 1] * dy + n[j * 3 + 2] * dz >= 0) continue;
+        const t = crossing(C.v, j * 9, x0, y0, z0, dx, dy, dz);
+        if (t > 0 && t < at) { at = t; c = C; i = j; }
+      }
+      if (!c) return null;
+      let key = '';
+      for (const [k, own] of this.colliders) if (own === c) key = k;
+      return { at, n: [c.n[i * 3], c.n[i * 3 + 1], c.n[i * 3 + 2]], key };
     }
 
     /** Highest upward-facing surface at (x, z) no higher than maxY, or -Infinity. */

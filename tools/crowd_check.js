@@ -109,8 +109,8 @@ for (const c of chunks) for (const p of Rome.crowdgen.forChunk(plan, terrain, c)
 console.log('followed', people, 'people,', Date.now() - tw, 'ms');
 for (const rec of plan.records('characters')) { const q = rec.position; if (q && q[0] > X0 && q[0] < X1 && q[1] > Z0 && q[1] < Z1) follow(new Rome.characters.Character(rec, terrain), 'character ' + rec.id); }
 { const crowd = { list: [], has: () => false, dropChunk() {}, reserve() {}, add(k, p) { this.list.push([k, p]); return true; } }, cam = { x: (X0 + X1) / 2, y: 20, z: (Z0 + Z1) / 2 };
-  Rome.troops.build(plan, terrain); Rome.troops.scan(plan, terrain, crowd, cam, 0, 1); Rome.garrison.build(plan, terrain); Rome.garrison.scan(plan, terrain, crowd, cam, 0, 1);
-  for (const [k, p] of crowd.list) follow(p, k.startsWith('camp') ? 'camp ' + p.constructor.name : 'troop'); }
+  Rome.troops.build(plan, terrain); Rome.troops.scan(plan, terrain, crowd, cam, 0, 1); Rome.garrison.build(plan, terrain); Rome.garrison.scan(plan, terrain, crowd, cam, 0, 1); Rome.drill.scan(plan, terrain, crowd, cam, 0, 1);
+  for (const [k, p] of crowd.list) follow(p, k.startsWith('camp') || k.startsWith('drill') ? k.split(':')[0] + ' ' + p.constructor.name : 'troop'); }
 console.log('standing', (100 * idle / total).toFixed(1) + '% of the time; within 6 m all the time:', stuck);
 console.log('decisions', moves, 'stands', stands, 'spent', spent.toFixed(0) + ' ms', 'tiles', footing.tiles.size);
 console.log('places looked at', samples, 'wrong', badS, (100 * badS / samples).toFixed(2) + '%');

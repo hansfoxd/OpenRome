@@ -10,7 +10,8 @@
  *            { t: 'drip', x, y, z, drop, n, size }                   drops that fall `drop` m, n in the air at once: a leaking aqueduct. Without a sound
  *            { t: 'smoke', x, y, z, s, rise, life, n, soot, thick, heat }   a plume starting s m wide, rising at `rise` m/s for `life` s, in n puffs;
  *                                                               0 to 1: how sooty, how thick, and how much the fire lights its foot at night
- *                                                               `hours`: 'bake', 'work', 'bath' or 'meal', when it is lit (none: always); `even`: nobody feeds it, and all are alike
+ *                                                               `hours`: 'bake', 'work', 'bath' or 'meal', when it is lit (none: always); `even`: nobody feeds it, and all are alike; `spread`: how much it widens, 1 as smoke does; `indoors`: no wind reaches it, not even under a window in the vault
+ *            { t: 'air', low, high, turn, amount }              a room full of steam (render/steam.js)
  *            { t: 'lamp', x, y, z, s }                          the glow of a flame, s m across, drawn at night (render/sky.js sets the hour); `prop`, `day`: see render/particles.js
  *. All grade D.
  */
@@ -198,7 +199,7 @@
 
   // ------------------------------------------------------------------ smoke
   /**
-   *  A plume. `kind` gives its size, speed and colour: 'furnace' (a bath's praefurnium), 'oven', 'kiln' (and a smithy), 'altar', 'incense', 'hearth', 'cooking', 'vat', 'steam'.
+   *  A plume. `kind` gives its size, speed and colour: 'furnace' (a bath's praefurnium), 'oven', 'kiln' (and a smithy), 'altar', 'incense', 'hearth', 'cooking', 'vat', 'steam', 'pool'.
    *  render/smoke.js varies every one of them round these numbers. */
   const PLUME = {
     furnace: { s: 1.6, rise: 2.4, life: 20, n: 20, soot: 0.6, thick: 0.85, heat: 0.5, hours: 'bath' },
@@ -210,6 +211,7 @@
     cooking: { s: 0.4, rise: 0.9, life: 9, n: 11, soot: 0.12, thick: 0.4, heat: 0, hours: 'meal' }, // through the tiles of a house without a flue
     vat: { s: 1.0, rise: 1.3, life: 11, n: 13, soot: 0.03, thick: 0.6, heat: 0.1, hours: 'work' }, // a dyer's or fuller's cauldrons: mostly steam
     steam: { s: 0.6, rise: 0.45, life: 3.8, n: 6, soot: 0, thick: 0.2, heat: 0, even: true },
+    pool: { s: 0.8, rise: 0.3, life: 6, n: 8, soot: 0, thick: 0.19, heat: 0, even: true, spread: 0.2 }, // over the hot water of a bath
   };
 
   function smoke(mb, x, y, z, kind) {

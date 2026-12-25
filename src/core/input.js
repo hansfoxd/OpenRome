@@ -10,9 +10,12 @@
  * `fullscreen` makes `lock()` go full screen too. Wherever that is missing,
  * leaving the page while playing asks for confirmation first.
  *
- * Where the keys are handed over Escape is too, and the browser does nothing by itself: the first press frees the mouse
- * and the next one, if nothing else has a use for it, leaves full screen. Held down it always leaves, which is the browser's
- * doing. Elsewhere one press does both, as browsers have it.
+ * Escape can be handed over with them. Then the browser does nothing by itself: the first press frees the mouse and the
+ * next one, if nothing else has a use for it, leaves full screen. Held down it always leaves, which is the browser's doing.
+ * Elsewhere one press does both, as browsers have it. But while a page holds Escape, Chrome and Edge show "To exit full
+ * screen, press and hold Esc" again whenever the mouse is captured or freed, so with every panel that opens or closes, and
+ * no page can stop that. Without Escape they show it once, on going full screen. So there it is held only in the editor,
+ * where it steps back all the time and the mouse stays free, or everywhere with `keepEsc` (the settings).
  *
  * While an edit mode is open (`editing`) the mouse can be free instead (`freeMouse`): the cursor is on the
  * screen, `pointer` says where, its buttons over the view count as Mouse0 and Mouse2, and it looks round only while
@@ -26,14 +29,15 @@
  * Not every movement that the browser reports was made by the hand. Firefox under Wayland tells how far the cursor is from
  * the middle of the page as if it were a movement: once as the capture ends, and with every move for as long as the
  * desktop has not taken the cursor over, which sent the view spinning on coming back to the tab. `moved(e)` leaves
- * those out, and everything that turns a view by the mouse asks it.
+ * those out, and everything that turns a view by the mouse asks it. So `sensitivity`, which the person chooses in the
+ * settings, is counted in there, and holds for the walk, the games and the tours alike.
  */
 (function (Rome) {
   'use strict';
 
   // Keys the browser keeps for itself unless they are locked. F11 and F12 stay
   // with the browser.
-  const LOCKED_KEYS = ['Escape', 'ControlLeft', 'ControlRight', 'Tab', 'Space', 'Backspace', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10']
+  const LOCKED_KEYS = ['ControlLeft', 'ControlRight', 'Tab', 'Space', 'Backspace', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10']
     .concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => 'Key' + c))
     .concat('0123456789'.split('').map((c) => 'Digit' + c));
   const BROWSER_KEYS = ['F11', 'F12'];
@@ -63,6 +67,10 @@
       this.target = target;
       /** Go full screen with the mouse capture, which is what frees Ctrl+W. */
       this.fullscreen = false;
+      /** Hold Escape in full screen everywhere, see above (the settings). */
+      this.keepEsc = false;
+      /** How far the view turns for a movement of the mouse, against 1 as the game has it by itself (the settings). */
+      this.sensitivity = 1;
       this.down = new Set();
       this.pressed = new Set();
       this.lookX = 0;
@@ -205,9 +213,9 @@
       if (this.onRelease) this.onRelease();
     }
 
-    /** How far the hand moved the mouse, [x, y] in CSS pixels, by a mouse or pointer event: [0, 0] for a report that no hand made. */
+    /** How far the view should turn by a mouse or pointer event, [x, y] in CSS pixels times `sensitivity`: [0, 0] for a report that no hand made. */
     moved(e) {
-      if (this._move.e !== e) this._move = { e, by: this._byHand(e, e.movementX, e.movementY) ? [e.movementX, e.movementY] : [0, 0] };
+      if (this._move.e !== e) this._move = { e, by: this._byHand(e, e.movementX, e.movementY) ? [e.movementX * this.sensitivity, e.movementY * this.sensitivity] : [0, 0] };
       return this._move.by;
     }
 
@@ -247,6 +255,17 @@
       return !!(navigator.keyboard && navigator.keyboard.lock);
     }
 
+    /** True where one press of Escape frees the mouse and leaves full screen at once. */
+    get escLeaves() {
+      return this.canLockKeys && !this.keepEsc && !this.editing;
+    }
+
+    /** Takes the keys over in full screen. Asking again for the same ones changes nothing. */
+    holdKeys() {
+      if (!this.fullscreen || !document.fullscreenElement || !this.canLockKeys) return;
+      navigator.keyboard.lock(this.escLeaves ? LOCKED_KEYS : ['Escape', ...LOCKED_KEYS]).catch(() => {});
+    }
+
     get locked() {
       return document.pointerLockElement === this.target;
     }
@@ -271,6 +290,7 @@
     _at(e) {
       this.pointer.x = e.clientX;
       this.pointer.y = e.clientY;
+      this.pointer.over = e.target === this.target; // on the view itself, not on a button or a panel over it
     }
 
     /** Where the mouse points on the view, in CSS pixels: the middle while it is captured. */
@@ -288,14 +308,12 @@
         const f = root.requestFullscreen({ keyboardLock: 'browser' }); // a browser that does not know the option passes over it
         if (f && f.then) {
           f.catch((err) => { if (err.name === 'NotSupportedError') return root.requestFullscreen(); throw err; }).then(() => {
-            if (this.canLockKeys) navigator.keyboard.lock(LOCKED_KEYS).catch(() => {});
+            this.holdKeys();
             if (!this.locked && !this.covered() && !(this.editing && this.freeMouse)) capture(); // the switch can shake it off
           }).catch(() => {});
         }
       }
-      else if (this.fullscreen && document.fullscreenElement && this.canLockKeys) {
-        navigator.keyboard.lock(LOCKED_KEYS).catch(() => {}); // already full screen: make sure the keys are still held
-      }
+      else this.holdKeys(); // already full screen: make sure the keys are still held
     }
 
     isDown(code) {
@@ -320,7 +338,7 @@
       this.wheel = this.notches = 0;
       this.pressed.clear();
       const state = [this.locked, this.editing, this.freeMouse, this.covered()].join();
-      if (state !== this._state) this.release();
+      if (state !== this._state) { this.release(); this.holdKeys(); } // the editor holds Escape too
       this._state = state;
       if (this._beat && performance.now() - this._beat.at > SILENT) { this.down.delete(this._beat.code); this._beat = null; }
     }

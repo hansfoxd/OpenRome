@@ -1,23 +1,20 @@
 /**
- * KeyBar: what the keys do while walking and flying, in a bar at the foot of the view: a picture with its key as a small
- * badge on the corner, and a name. It has the switches one needs on the way and the doors to everything else: what there is
+ * KeyBar: the strip along the foot of the view, which holds all there is to read and to press while walking and flying. At the left
+ * where one is, and the clock, which is the button of time and weather too; in the middle the compass between
+ * the buttons; at the right what the crosshair is on. The parts are in index.html, and ui/explore.js and main.js
+ * write what they say. This file adds the buttons: a picture with its key as a small badge on the corner, and a name. They are
+ * the switches one needs on the way and the doors to everything else: what there is
  * to see is under Explore (ui/explorepanel.js), how it looks and sounds under Settings, which also lists all the keys. H
- * hides the bar and brings it back (main.js). A switch that is on is filled, and the key of a panel that is open is lit; a key with
- * nothing to do now is faint. While the mouse is free a slot can also be
- * clicked, which presses its key. The bar is away while the builder is open, which lists its own keys, and with the rest
+ * hides the strip and brings it back (main.js). A switch that is on is filled, and the key of a panel that is open is lit; a key with
+ * nothing to do now is faint; edits that wait to be saved are counted on Builder. While the mouse is free a button can also be
+ * clicked, which presses its key. The strip is away while the builder is open, which lists its own keys, and with the rest
  * of #explore in the games and the tours. `--foot` on the body is the room it takes: whatever stands at the foot of the
- * view adds it to its own distance (game.css). `--foot-side` is the same for the
- * coordinates at the left, 0 while they fit beside the bar, and `--foot-card` for the card at the right of what is aimed at.
- * That card stays beside the bar if it can: `--beside` is how wide it may be there, and the bar moves to the left for it.
+ * view adds it to its own distance (game.css). A long text on the thing aimed at stands over the strip.
  */
 (function (Rome) {
   'use strict';
 
   const { el } = Rome.ui;
-  const GAP = 10; // px between the bar and the edge of the window, as in game.css
-  const COORDS = 690; // px to the left of the bar that the coordinates need, with the long name of a made-up thing in them
-  const CARD = { most: 384, good: 300, least: 210 }; // px: the width of the card of what is aimed at; the bar moves only for less than `good`
-  const EDGES = 20; // px of air on both sides of that card
 
   // Line drawings on a 24 by 24 grid.
   const ICONS = {
@@ -34,6 +31,7 @@
     paintings: 'M3 5h18v14H3zM6 16l4.5-5.5 3 3.5 2-2 2.5 4M15.5 8.2a1 1 0 1 0 .1 0',
     photo: 'M4 7.5h3.5L9 5h6l1.5 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM12 9.5a3.5 3.5 0 1 0 .1 0',
     coins: 'M12 3a9 9 0 1 0 .1 0M8 16.5c-2.5-3-2.3-7 .8-9.3M16 16.5c2.5-3 2.3-7-.8-9.3M10.3 9.5h3.4M12 9.5v5M10.3 14.5h3.4', // a I in a wreath
+    graffiti: 'M3 20.5h18M5 16.5l1-4L16.5 2l3 3L9 15.5zM14 4.5l3 3', // a stylus on a line
     settings: 'M4 7h9M17 7h3M15 5a2 2 0 1 0 .1 0M4 17h3M11 17h9M9 15a2 2 0 1 0 .1 0',
     builder: 'M12.5 8.5l-9 9a1.8 1.8 0 0 0 0 2.5l.5.5a1.8 1.8 0 0 0 2.5 0l9-9M9.5 4.5c3-2 6-1.5 8.5 1l3.5 3.5-4 4z',
     full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
@@ -44,21 +42,19 @@
    * The slots, in groups: `one` is [icon, key, word] and, where the word is short for something, the whole of it, shown on hover.
    * `held` and `free`: while the mouse is captured, and while it is not.
    * `press` is the code of the key a click presses, `on(bar)`: the switch is on (`flips`), or the panel of the key open. `ready(bar)`: there is something for it to do.
+   * `count(bar)`: a number to show on it, if it is not 0.
    */
   const GROUPS = [
-    [
+    [ // left of the compass
       { one: ['slow', 'Z', 'Slow', 'Go slowly, on foot or in the air'], press: 'KeyZ', on: (b) => (b.player.flying ? b.player.slowFlight : b.player.slowWalk), flips: true },
       { one: ['fly', 'F', 'Fly'], press: 'KeyF', on: (b) => b.player.flying, flips: true },
-    ],
-    [
-      { one: ['time', 'T', 'Time', 'Time, weather and pause'], press: 'KeyT', on: (b) => b.skyOpen() || Rome.clock.paused },
       { one: ['map', 'M', 'Map'], press: 'KeyM' },
       { one: ['explore', 'R', 'Explore', 'Explore: travel, tours, paintings, coins, and the icons and evidence colours over the city'], press: 'KeyR', on: (b) => b.exploreOpen() },
-      { one: ['photo', 'X', 'Photo', 'Photo mode: a free camera, with the hour and the weather to choose'], press: 'KeyX' },
     ],
-    [
+    [ // right of it
+      { one: ['photo', 'X', 'Photo', 'Photo mode: a free camera, with the hour and the weather to choose'], press: 'KeyX' },
       { one: ['settings', 'O', 'Settings'], press: 'KeyO' },
-      { one: ['builder', 'Tab', 'Builder'], press: 'Tab' },
+      { one: ['builder', 'Tab', 'Builder'], press: 'Tab', count: (b) => b.waiting() },
       { held: ['mouse', 'Esc', 'Mouse', 'Free the mouse'], free: ['full', 'Esc', 'Exit', 'Leave full screen'], press: 'Escape', on: (b) => !b.game.input.locked && !!document.fullscreenElement, ready: (b) => b.game.input.locked || !!document.fullscreenElement },
     ],
   ];
@@ -66,19 +62,26 @@
   const drawing = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
 
   class KeyBar {
-    /** `root` is the empty #keybar element. */
+    /** `root` is the #keybar element. */
     constructor(root, game) {
       this.root = root;
       this.game = game;
       this.skyOpen = () => false; // main.js: the panel of T is open
       this.exploreOpen = () => false; // and that of R, or of the coins that it leads to
+      this.waiting = () => 0; // main.js: how many edits wait to be saved
       this.wanted = true; // the setting
+      this.clock = root.querySelector('#chip');
+      this.clock.insertAdjacentHTML('afterbegin', drawing('time'));
+      this.clock.addEventListener('click', () => this._press(this.clock, 'KeyT'));
       this.slots = [];
-      for (const group of GROUPS) {
+      const groups = GROUPS.map((group) => {
         const box = el('div', 'key-group');
         for (const def of group) box.append(this._slot(def));
-        root.append(box);
-      }
+        return box;
+      });
+      const compass = root.querySelector('#compass');
+      compass.before(groups[0]);
+      compass.after(groups[1]);
       new ResizeObserver(() => this._foot()).observe(root); // also when it comes and goes
       window.addEventListener('resize', () => this._foot());
     }
@@ -93,16 +96,21 @@
       box.append(top, slot.word);
       box.type = 'button';
       box.tabIndex = -1; // Tab is the builder's
-      box.addEventListener('click', () => {
-        box.blur();
-        for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: def.press, cancelable: true }));
-      });
+      box.addEventListener('click', () => this._press(box, def.press));
+      if (def.count) box.append(slot.count = el('em'));
       this.slots.push(slot);
       return box;
     }
 
-    /** The element of the slot whose key is `press`. */
+    /** What a click on `box` does: the key `code`. */
+    _press(box, code) {
+      box.blur();
+      for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
+    }
+
+    /** The element of the button whose key is `press`. */
     slotOf(press) {
+      if (press === 'KeyT') return this.clock;
       return this.slots.find((s) => s.def.press === press).box;
     }
 
@@ -116,8 +124,10 @@
       const player = this.player;
       this.root.hidden = !this.wanted || !!this.game.edits.active;
       if (this.root.hidden || !player) return;
+      this.clock.classList.toggle('on', this.skyOpen());
+      this.clock.classList.toggle('paused', Rome.clock.paused);
       for (const s of this.slots) {
-        const d = s.def, face = d.one || (!this.game.input.locked && document.fullscreenElement ? d.free : d.held);
+        const d = s.def, face = d.one || (document.fullscreenElement && (!this.game.input.locked || this.game.input.escLeaves) ? d.free : d.held);
         if (s.face !== face) {
           s.face = face;
           s.icon.innerHTML = drawing(face[0]);
@@ -128,21 +138,20 @@
         }
         s.box.classList.toggle('on', !!d.on && !!d.on(this));
         s.box.classList.toggle('faint', !!d.ready && !d.ready(this));
+        if (d.count) {
+          const n = d.count(this), text = n ? String(n) : '';
+          if (s.count.textContent !== text) {
+            s.count.textContent = text;
+            s.box.title = face[2] + ' (' + face[1] + ')' + (n ? ': ' + n + (n === 1 ? ' edit waits' : ' edits wait') + ' to be saved' : '');
+          }
+        }
       }
     }
 
     _foot() {
-      const h = this.root.offsetHeight, body = document.body, side = (window.innerWidth - this.root.offsetWidth) / 2;
-      const middle = side - EDGES; // the room for the card with the bar in the middle
-      let shift = middle >= CARD.good ? 0 : Math.max(0, Math.min(CARD.most - middle, side - GAP));
-      if (middle + shift < CARD.least) shift = 0; // no use: the card goes over the bar
-      const room = Math.floor(middle + shift), beside = room >= CARD.least, over = h + GAP + 'px';
-      this.root.style.marginLeft = -shift + 'px';
-      body.classList.toggle('with-keybar', h > 0);
-      body.style.setProperty('--foot', (h ? h + GAP : 0) + 'px');
-      body.style.setProperty('--foot-side', h && side - shift < COORDS ? over : '0px');
-      body.style.setProperty('--foot-card', h && !beside ? over : '0px');
-      body.style.setProperty('--beside', (h && beside ? Math.min(room, CARD.most) : CARD.most) + 'px');
+      const h = this.root.offsetHeight;
+      document.body.classList.toggle('with-keybar', h > 0);
+      document.body.style.setProperty('--foot', h + 'px');
     }
   }
 

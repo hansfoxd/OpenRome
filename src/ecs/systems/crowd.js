@@ -135,6 +135,7 @@
       Rome.streetscenes.scan(plan, this.terrain, crowd, this.animals, cam, this._ahead, now); // a school, a beggar, people at a notice
       Rome.troops.scan(plan, this.terrain, crowd, cam, now, this.reach);
       Rome.garrison.scan(plan, this.terrain, crowd, cam, now, this.reach);
+      Rome.drill.scan(plan, this.terrain, crowd, cam, now, this.reach); // and those who train on a drill ground
       Rome.farmwork.scan(plan, this.terrain, crowd, cam, now, this.reach); // the people in the fields
       if (this.quayside) this.quayside.scan(crowd, cam, now, this.reach); // the porters at the boats
       if (Rome.warships) Rome.warships.scan(this.plan, crowd, cam, now, this.reach); // the crews of the warships

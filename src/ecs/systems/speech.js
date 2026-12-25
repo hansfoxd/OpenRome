@@ -37,7 +37,7 @@
     /** Pixels round a figure that still count as aiming at it. */
     pad: 12,
     /** What is on the screen while walking, and the words of a guided tour; a bubble moves off these. */
-    panels: ['target', 'side', 'chip', 'place', 'gear', 'notices', 'coords', 'speechlog', 'hint', 'keybar', 'tour-words'],
+    panels: ['target-description', 'side', 'gear', 'notices', 'coords', 'speechlog', 'hint', 'keybar', 'tour-words'],
     /** Pixels kept clear at the top (the compass) and at the sides. */
     top: 64,
     side: 8,

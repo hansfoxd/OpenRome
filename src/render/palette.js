@@ -15,7 +15,9 @@
     mountainWood: 0x4a5a3a, // the hills on the horizon (render/mountains.js): woods,
     mountainField: 0x8f8a58, // fields and pasture low on their slopes,
     mountainRock: 0xa39c8c, // and the bare limestone of the high tops
+    sea: 0x47707c, // the Tyrrhenian Sea on the horizon, seen from the air
     spray: 0xeaf3f6, // drops of running water (render/particles.js)
+    steam: 0xe9e4da, // the wet air of the hot baths (render/steam.js)
     smokePale: 0xd2cfc8, // plumes (render/smoke.js): steam, incense and dry wood at one end,
     smokeBlue: 0xa3b5c9, // charcoal and dry wood that burn clean,
     smokeOchre: 0xd2ae72, // and damp wood and straw,
@@ -165,6 +167,7 @@
     // Building materials, used by Blender models as pal_<key>.
     travertine: 0xddd2bc,
     travertine_paving: 0xddd2bc, // the same stone laid as slabs: square paving
+    travertine_block: 0xe4dac6, // and as squared blocks, in the walls of arches
     aqueduct_cover: 0xcfc3aa, // cover slabs of an aqueduct channel (K03), greyed by the weather
     marble: 0xeeeae0,
     // Brick is a picture of its own, data/new_brick_flat.webp; its keys are greyer than that, so that it looks like it once graded.
@@ -181,6 +184,8 @@
     hemp: 0x9b8a62, // rope
     sand: 0xd9c48f,
     tufa: 0x9c8a68,
+    tufa_block: 0xb2a88e, // the squared yellow tufa of the republican wall and its gates
+    peperino: 0x9a9384, // grey stone of the Alban hills: wedge stones, imposts and string courses of the gates
     basalt_dark: 0x716e67, // things made of basalt: mills, vats, dark blocks
     basalt_floor: 0x8a867d, // the paved floor of a room
     basalt_street: 0x817f7d, // the great worn blocks of the streets (tools/textures/paving.py; the layer is made for this colour)

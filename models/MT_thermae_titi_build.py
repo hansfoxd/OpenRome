@@ -462,6 +462,12 @@ def room_boxes(s):
 # ---------------------------------------------------------------- what stands in the rooms (loaded by the game when one comes near)
 LAMPS = []          # flames on the lampstands: (x, y, z, glow)
 STEAM = []          # warm vapour: (x, y, z, width)
+AIR = []            # rooms full of steam: (x0, x1, y0, y1, z0, z1, amount), 1 for a hot room, less for a warm one
+
+
+def air(e, room, z, amount, z0=0.0):
+    """The clear room (x0, x1, y0, y1) up to z is full of steam; `e` -1 for its mirror image."""
+    AIR.append((*sorted((e * room[0], e * room[1])), *room[2:4], z0, z, amount))
 
 
 def dado(s, room, h, mat, n=(), k=(), r=(), l=()):
@@ -547,6 +553,7 @@ def axis_rooms(s):
     H.basin(s, 0.0, 11.0, 1.5, 'marble', 1.0)
     H.plunge(s, -5.5, 5.5, -5.1, -0.7, 'fklr')
     STEAM.extend([(-3.0, -3.0, 0.6, 1.4), (3.0, -3.0, 0.6, 1.4), (0.0, 11.0, 1.1, 0.8)])
+    air(1, CALID, 20.0, 1.0); air(1, (-7.0, 7.0, -5.0, 4.8), 10.0, 1.0); air(1, TEPID, TEPID[4], 0.3)
 
 
 def side_rooms(m, sx):
@@ -586,6 +593,7 @@ def side_rooms(m, sx):
     for i, j in ((2, 1), (11, 0)):
         m.add([(*I[i], 0), (*J[i], 0), (*J[i], 0.45), (*I[i], 0.45)], (I[j][0] - I[i][0], I[j][1] - I[i][1], 0), 'terracotta')
     STEAM.append((sx * lx, ly, 0.5, 0.7))
+    air(sx, (lx - 2.4, lx + 2.4, ly - 2.4, ly + 2.4), 5.0, 0.5); air(sx, SIDE_ROOMS['warm'], 8.4, 0.3)
     H.box(m, lx - 0.12, lx + 0.12, ly + 2.2, ly + 2.8, 1.8, 1.9, 'bronze_dark', 'kbtlr')
     LAMPS.append((sx * lx, ly + 2.3, 1.95, 1.6))
     # stoke hole: firewood and the furnace mouth
@@ -892,7 +900,7 @@ def build(name, parts, fit):
         out[part] = len(ob.data.loop_triangles)
     lamps, steam, folk = fit()
     with open(os.path.join(HERE, name + '_inside.json'), 'w', encoding='utf-8') as f:
-        json.dump(dict(lamps=lamps, steam=steam, people=folk), f, separators=(',', ':'))
+        json.dump(dict(lamps=lamps, steam=steam, air=[[round(v, 2) for v in p] for p in AIR], people=folk), f, separators=(',', ':'))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, name + '.blend'))
     bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection.children['export']
     bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, name + '.glb'), export_format='GLB', use_active_collection=True, export_yup=True, export_apply=True,
@@ -916,7 +924,7 @@ def main():
     room_boxes(boxes)
     make_object(NAME + '_rooms', boxes, exp)
     with open(os.path.join(HERE, NAME + '_inside.json'), 'w', encoding='utf-8') as f:
-        json.dump(dict(lamps=[[round(v, 2) for v in p] for p in LAMPS], steam=[[round(v, 2) for v in p] for p in STEAM], people=people()), f, separators=(',', ':'))
+        json.dump(dict(lamps=[[round(v, 2) for v in p] for p in LAMPS], steam=[[round(v, 2) for v in p] for p in STEAM], air=[[round(v, 2) for v in p] for p in AIR], people=people()), f, separators=(',', ':'))
     out = {}
     for ob in (l0, l1, fit):
         ob.data.calc_loop_triangles()

@@ -27,6 +27,7 @@
     wallLine: ['ashlar', 4],
     travertine: ['travertine', 4],
     travertine_paving: ['travertine_slab', 4.8], // slabs 1.2 by 0.8 m in running bond
+    travertine_block: ['ashlar', 4.72],
     aqueduct_cover: ['concrete', 3], // plain: the joints are geometry, and the pits of travertine read as blotches on so wide a top
     marble: ['marble_white', 3],
     brick: ['brick', 1.2], // 24 courses of 5 cm with their joints, five to 25 cm as at Ostia, bricks 20 cm long: see romeBricks
@@ -35,6 +36,8 @@
     timber: ['timber', 3],
     sand: ['sand', 3],
     tufa: ['cliff', 5],
+    tufa_block: ['ashlar', 4.72], // courses of two Roman feet, 59 cm
+    peperino: ['concrete', 3], // plain: its joints are geometry
     basalt_dark: ['basalt', 3],
     basalt_floor: ['basalt', 3],
     basalt_street: ['basalt_great', 5.4], // blocks of about 0.74 m
@@ -207,6 +210,7 @@
   const KINDS = {
     clay: 1, bricks: 1.25, tiles: 1.45, plaster: 2, pitted: 3, marble: 4, basalt: 5, wood: 6, metal: 7, ground: 8, stone: 9, water: 10,
     gravel: 8.25, // a sort of ground, so what holds for ground holds for it; `bricks` and `tiles` are sorts of clay
+    blocks: 9.25, // and squared blocks a sort of stone
   };
   const KIND_OF = {
     brick: 'bricks', tile: 'tiles', terracotta: 'clay', reticulatum: 'clay',
@@ -215,7 +219,7 @@
     marble_white: 'marble', marble_veined: 'marble',
     basalt: 'basalt', basalt_great: 'basalt', basalt_small: 'basalt', timber: 'wood', wood: 'wood', bronze: 'metal',
     dirt: 'ground', gravel: 'gravel', sand: 'ground', moss: 'ground',
-    ashlar: 'stone', cliff: 'stone', concrete: 'stone', water: 'water', footway_grid: 'stone', footway_lattice: 'stone', footway_chips: 'stone',
+    ashlar: 'blocks', cliff: 'stone', concrete: 'stone', water: 'water', footway_grid: 'stone', footway_lattice: 'stone', footway_chips: 'stone',
   };
   const kindTable = new Float32Array(32);
   names.forEach((n, i) => { kindTable[i] = KIND_OF[n] ? KINDS[KIND_OF[n]] : 0; });
@@ -971,6 +975,7 @@
     const painted = opt.steep || opt.windows; // the ground, and what the chunks lay on it
     const rooms = opt.windows && opt.far; // rooms behind windows and doorways (render/openings.js)
     if (opt.river) Object.assign(uniforms, Rome.riverwater.uniforms);
+    if (opt.steep && !opt.track) Object.assign(uniforms, Rome.country.carpet);
     if (painted) Object.assign(uniforms, paintUniforms());
     if (opt.far) Object.assign(uniforms, { uFarMap: opt.far.map, uFarMatrix: opt.far.matrix, uFarFade: opt.far.fade, uFarNear: opt.far.near });
     if (opt.open) Object.assign(uniforms, { uOpenMap: opt.open.map, uOpenBox: opt.open.box });
@@ -1050,6 +1055,7 @@
           }` : ''}
           ${rooms ? Rome.openings.head() : ''}
           ${opt.river ? Rome.riverwater.glsl() : ''}
+          ${opt.steep && !opt.track ? Rome.country.carpetGlsl() : ''}
           ${opt.windows ? Rome.ornament.head() : ''}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 wdx = dFdx(vWorld.xz) * uFine.x, wdz = dFdy(vWorld.xz) * uFine.x; // outside the branch, where they are defined
@@ -1073,7 +1079,7 @@
             // large takes over (at that distance it looks the size the fine one does close by),
             // and only that melts into the plain colour, much further off.
             float texNear = 1.0 - smoothstep(uFade.x, uFade.y, vTexDist);
-            vec3 coarse = bricks || tiles ? vec3(0.5) : texture(uTexArray, vec3(tuv * 0.25, vTexLayer), uFine.y).rgb; // no giant bricks or tiles: an even wall
+            vec3 coarse = bricks || tiles || (wk > 9.1 && wk < 9.4) ? vec3(0.5) : texture(uTexArray, vec3(tuv * 0.25, vTexLayer), uFine.y).rgb; // no giant bricks, tiles or blocks: an even wall
             coarse = mix(vec3(0.5), coarse, 0.7 * (1.0 - smoothstep(uFade.z, uFade.w, vTexDist)));
             t = mix(mix(coarse, t, texNear), vec3(0.5), uCalm);
             // Water is one clear tone; its ripples are normals, worked out in the sheen below.
@@ -1091,6 +1097,7 @@
           }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           ${painted ? PAINT_COLOR.replace(/PAINT_HERE/g, opt.windows ? 'vPaint > 0.5' : 'true').replace('NATURAL_AS_IS', opt.windows ? 'false' : 'true') : ''}
+          ${opt.steep && !opt.track ? 'diffuseColor.rgb = romeCarpet(diffuseColor.rgb, vWorld.xz, max(length(wdx), length(wdz)) / uFine.x);' : ''}
           ${opt.track ? 'diffuseColor = romeTrack(vWorld.xz, vTexUv.x, vTexUv.y, wdx, wdz);' : ''}
           ${rooms ? Rome.openings.color() : ''}
           ${opt.windows ? Rome.ornament.color : ''}`)

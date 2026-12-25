@@ -9,7 +9,7 @@ import kit_common
 from lm_cella import box, drum
 from lm_figures import limb
 
-kit_common.PALETTE.update(painted_blue=0x56789a, painted_red=0xa3402e, granite_red=0xb58a7a, porphyry=0x6b2f36, bronze_dark=0x6e5530)
+kit_common.PALETTE.update(painted_blue=0x56789a, painted_red=0xa3402e, painted_green=0x5f7a58, granite_red=0xb58a7a, porphyry=0x6b2f36, bronze_dark=0x6e5530)
 
 
 def field(s, x0, x1, z0, z1, mat, frame='marble', w=0.12, d=0.09):

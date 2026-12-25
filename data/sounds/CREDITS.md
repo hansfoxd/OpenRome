@@ -2,16 +2,18 @@
 
 The sounds in this folder, by who made them. The music is at the end, and its terms are different. All the other sounds are CC0 1.0 (public domain dedication, http://creativecommons.org/publicdomain/zero/1.0/): they may be used, changed and passed on, also with a game that is sold or open source, and no credit is needed. It is given all the same.
 
-`street.js`, `beds.js`, `games.js` and `water.js` are cut by `tools/sfx/build_recordings.py` from these, all on Freesound (read 23 Dec 2026):
+`street.js`, `beds.js`, `games.js` and `water.js` are cut by `tools/sfx/build_recordings.py` from these, all on Freesound (read 23 and 25 Dec 2026):
 
 | Sound | Recording | By |
 | --- | --- | --- |
+| A few people talking | [People Chatting in the Square of Scorrano, Puglia, Italy](https://freesound.org/people/bassimat/sounds/861594/) | bassimat |
 | Big crowd cheering | [CRWDReac-SOCCER_Millerntor Stadium Crowd Reaction Excited 01_PHILIPP FEIT_FCSP 29.546_Sound Of Sankt Pauli](https://freesound.org/people/itmightgetloud/sounds/829453/) | itmightgetloud |
 | Birds on the roofs | [FXSaSc Sparrows Close Chirp Exterior Birds.wav](https://freesound.org/people/Profispiesser/sounds/543827/) | Profispiesser |
 | Birds on the roofs | [Sparrows02.wav](https://freesound.org/people/Kimskell/sounds/628951/) | Kimskell |
 | Blow on a body | [stabs.wav](https://freesound.org/people/nicktermer/sounds/259542/) | nicktermer |
 | Blow on a body | [Sword hits the body.wav](https://freesound.org/people/vdovitsky/sounds/411122/) | vdovitsky |
 | Blow on a body | [Hit 4](https://freesound.org/people/ihitokage/sounds/395358/) | ihitokage |
+| Busy street, crowd murmur | [Ambiente gente plaza ciudad // Crowd people square city.WAV](https://freesound.org/people/Juan.Solo/sounds/461060/) | Juan.Solo |
 | Busy street, crowd murmur | [crowd ext medium lively walla terrasse hipster party2 Montreal, Canada.flac](https://freesound.org/people/kyles/sounds/452466/) | kyles |
 | Carpenter hammering | [Hammering_Wood.wav](https://freesound.org/people/CapsLok/sounds/204946/) | CapsLok |
 | Carpenter hammering | [Knocking on Wood](https://freesound.org/people/ominouswhoosh/sounds/679772/) | ominouswhoosh |
@@ -40,6 +42,7 @@ The sounds in this folder, by who made them. The music is at the end, and its te
 | Hens and cockerel | [Chickens_waiting_to_be_fed_farm_light_wind_bird_song](https://freesound.org/people/nickmaysoundmusic/sounds/724216/) | nickmaysoundmusic |
 | Horse galloping | [R13-10-Horse Gallop.wav](https://freesound.org/people/craigsmith/sounds/479682/) | craigsmith |
 | Horse walking | [R26-18-Foley Horse Hooves Walking.wav](https://freesound.org/people/craigsmith/sounds/481917/) | craigsmith |
+| Inside a tavern or cookshop | [German restaurant with a crowd.wav](https://freesound.org/people/BonnyOrbit/sounds/334140/) | BonnyOrbit |
 | Inside a tavern or cookshop | [restaurant2.wav](https://freesound.org/people/moxobna/sounds/28204/) | moxobna |
 | Knife on a board | [Cutting a Carrot](https://freesound.org/people/Erbsland-Music/sounds/634119/) | Erbsland-Music |
 | Knife on a board | [Chopping Board](https://freesound.org/people/Ultra-Edward/sounds/795433/) | Ultra-Edward |

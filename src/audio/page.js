@@ -42,13 +42,14 @@
   // [role or null when there is nothing to choose, title, when it is heard, how to hear it]
   const GROUPS = [
     ['All round', [
-      ['city.bed.street', 'Talk of the street', 'the more people are near, the louder, and from their side', bed('street')],
+      ['city.bed.street', 'Talk of the street', 'the more people are near, the louder, and from their side; its two recordings change over every few streets', bed('street')],
+      ['city.bed.group', 'A few people talking', 'by day, where only some are about', bed('group')],
       ['city.bed.market', 'Market', 'in its place in the market streets and halls', bed('market')],
-      ['city.bed.tavern', 'Talk in a popina', 'with its guests, loudest in the evening', bed('tavern')],
+      ['city.bed.tavern', 'Talk in a popina', 'with its guests, loudest in the evening; each house has one of the two', bed('tavern')],
       ['city.bed.dawn', 'Quiet lane, morning and evening', 'where few people are, more in gardens and fields', bed('dawn')],
       ['city.bed.noon', 'Quiet lane, midday', 'the same between about ten and five', bed('noon')],
       ['city.bed.night', 'Night, dogs far off', 'after dark, where few people are', bed('night')],
-      ['city.bed.wind', 'Wind', 'faint on the ground, louder the higher one flies', bed('wind')],
+      ['city.bed.wind', 'Wind', 'faint, in the streets and up high', bed('wind')],
       ['city.bed.rush', 'Air in flight', 'while flying, a little louder with the speed: here at the usual one, then at the fastest', flight],
       ['city.bed.river', 'The Tiber', 'within 70 m of its bank', bed('river')],
       ['city.bed.rain', 'Rain', 'in the open', bed('rain')],

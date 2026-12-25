@@ -148,3 +148,11 @@ src-0001). It stands apart from the chain above; how to fetch its six tiles is a
 seven peaks with their distance, bearing and height next to what the model has there. The true heights are
 in the file; the game draws them 2.2 times as high (`lift` in `mountains.js`), because true ones are only one to
 two degrees tall from the Forum.
+
+## The open country round the map
+
+`country.py` writes `data/country.js`: the ground 12 km each way from the anchor every 160 m, the line of the Tiber across
+it, and the distance of the sea on 450 bearings, from the Copernicus GLO-30 model and its water mask (src-0001). It stands
+apart from the chain above too; how to fetch its files is at the top of the script. `src/render/country.js` draws it
+from the air only. Between 3 and 10 km out its heights grow to the 2.2 times of the mountains behind it. The fields
+and woods on it are guesses made by the shader, and the coast is today's.

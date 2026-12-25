@@ -47,6 +47,7 @@
     cypress: { v: ['cypress_a', 'cypress_b'], r: 1.2, slope: 0.6, name: 'cypress', plural: 'cypresses' },
     holm_oak: { v: ['holm_oak_a', 'holm_oak_b'], r: 3.8, slope: FAR_SLOPE, name: 'holm oak', plural: 'holm oaks' },
     olive: { v: ['olive_a', 'olive_b'], r: 2.4, slope: 0.5, name: 'olive', plural: 'olives' },
+    fig: { v: ['fig_a', 'fig_b'], r: 2.2, slope: 0.5, name: 'fig', plural: 'figs' }, // only where data/city/plantings.js puts one
     laurel: { v: ['laurel_a', 'laurel_b'], r: 1.9, slope: FAR_SLOPE, name: 'bay laurel', plural: 'bay laurels' },
     myrtle: { v: ['myrtle'], r: 0.9, slope: 0.7, shrub: true, name: 'myrtle', plural: 'myrtles' },
     oleander: { v: ['oleander'], r: 1.0, slope: 0.7, shrub: true, name: 'oleander', plural: 'oleanders' },

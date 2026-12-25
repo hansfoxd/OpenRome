@@ -13,10 +13,11 @@ The things below come from others or have terms of their own. The MIT licence do
 | Recorded sounds (Freesound, Kenney, SFX Kit) | `data/sounds/*.js`, `data/Audio/` | CC0 1.0. Everyone is named in `data/sounds/CREDITS.md` |
 | The music "Sunlight on the Forum" | `data/sounds/sunlight-on-the-forum.mp3` | Generated with Google's Gemini. [Google's terms](https://policies.google.com/terms) apply; see `data/sounds/CREDITS.md` |
 | Paintings | `data/paintings/` | Public domain or CC0, from Wikimedia Commons. The source and terms of each are in `data/city/paintings.js` |
+| Photographs of the monuments | `data/photos/` | From Wikimedia Commons, scaled down: public domain, CC0, CC BY, CC BY-SA or CC SA. The author, the licence and the page of each are in `data/history.js`, and are shown under it in the game. Each stays under its own licence |
 | Ten surface textures from [ambientCG](https://ambientcg.com) | `tools/textures/ambientcg/`, and packed in `data/textures.js` | CC0 1.0 |
 | The brick texture | `data/new_brick.webp`, `data/new_brick_flat.webp`, and packed in `data/textures.js` | Generated with Google's AI. [Google's terms](https://policies.google.com/terms) apply |
 | Map data from OpenStreetMap | parts of `data/city/`, see below | Open Database License (ODbL) 1.0 |
-| Heights from the Copernicus DEM | `data/city/terrain.js`, `data/horizon.js` | The Copernicus notice below |
+| Heights from the Copernicus DEM | `data/city/terrain.js`, `data/horizon.js`, `data/country.js` | The Copernicus notice below |
 
 ## Map data
 

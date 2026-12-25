@@ -12,8 +12,9 @@ sys.path.insert(0, HERE)
 import lm_common as C
 import lm_forum_common as F
 import lm_cella as CE
+import lm_figures as G
 import lm_inside as I
-from lm_common import Sink, column, wall
+from lm_common import Sink, Turned, column, wall
 
 ARCH = 8
 
@@ -104,6 +105,31 @@ def atrium_vestae(lod=0):
 
 
 # ---------------------------------------------------------------- lm-0092 Rostra Augusti
+def prow(t, z, mat='bronze'):
+    """The bow of a warship cut off and set against a wall at y = 0, its keel at height z: the hull, the ram with its three blades, a small
+    second ram over it and the stem that curls back at the top."""
+    f = t.poly
+    A, B, C1, D1 = (-0.52, -0.05, z + 0.15), (0.52, -0.05, z + 0.15), (0.6, -0.05, z + 1.3), (-0.6, -0.05, z + 1.3)     # at the wall
+    k, m, h = (0.0, 0.95, z + 0.1), (0.0, 1.02, z + 0.62), (0.0, 1.2, z + 1.42)                                          # down the stem
+    for e, lo, hi in ((-1, A, D1), (1, B, C1)):
+        f([lo, k, m], (e, 0.4, -0.1), mat)
+        f([lo, m, hi], (e, 0.4, 0), mat)
+        f([hi, m, h], (e, 0.4, 0), mat)
+        G.limb(t, (e * 0.57, -0.03, z + 0.78), (e * 0.03, 1.1, z + 0.8), 0.06, 0.05, mat, 5)                                # wale
+        G.limb(t, (e * 0.62, -0.03, z + 1.27), (e * 0.03, 1.2, z + 1.4), 0.06, 0.05, mat, 5)
+        G.limb(t, (e * 0.3, 0.55, z + 1.02), (e * 0.36, 0.61, z + 1.02), 0.11, 0.08, mat, 8)                                 # the eye
+    f([A, B, k], (0, 0, -1), mat)
+    f([D1, C1, h], (0, 0, 1), mat)
+    f([A, B, C1, D1], (0, -1, 0), mat)
+    for i in range(3):
+        G.box(t, -0.2, 0.2, 0.75, 1.72, z + 0.14 + 0.15 * i, z + 0.22 + 0.15 * i, mat)
+    G.box(t, -0.09, 0.09, 0.7, 1.62, z + 0.12, z + 0.54, mat)
+    G.limb(t, (0, 0.95, z + 0.98), (0, 1.5, z + 1.02), 0.12, 0.09, mat, 6)
+    path = [(1.14, 1.32), (1.36, 1.66), (1.3, 1.95), (1.05, 2.02), (0.95, 1.86)]
+    for i in range(4):
+        G.limb(t, (0, path[i][0], z + path[i][1]), (0, path[i + 1][0], z + path[i + 1][1]), 0.12 - 0.018 * i, 0.102 - 0.018 * i, mat, 6)
+
+
 def rostra_augusti(lod=0):
     """The imperial Rostra: a speakers' platform 24 m long, 10 m deep and 3.5 m high (Platner and Ashby; Caesar's core 3.50 m),
     marble faced, with bronze ships' prows (rostra) on the front, a back parapet, a short flight at each end and honorific
@@ -125,12 +151,10 @@ def rostra_augusti(lod=0):
             a, b = sorted((sx * 12.0, sx * (12.0 + 0.34 * (15 - k))))
             s.box(a - 0.01, b + 0.01, 1.0 + 0.01 * k, 4.4 - 0.01 * k, -0.01 * k, 0.25 * k, 'marble')
     for i in range(7):                                                                  # the prows, on the front face
-        x = -9.0 + 3.0 * i
-        s.gbox(x - 0.8, x + 0.8, 5.3, 6.3, 1.4, 2.2, 'bronze')
-        s.gbox(x - 0.4, x + 0.4, 5.3, 6.9, 1.7, 2.0, 'bronze')
-    for x in (-6.0, 0.0, 6.0):
+        prow(Turned(s, -9.0 + 3.0 * i, 5.3), 1.1)
+    for x, who in ((-6.0, G.emperor), (0.0, G.citizen), (6.0, G.emperor)):
         s.gbox(x - 0.55, x + 0.55, 1.0, 2.1, 3.5, 4.5, 'marble')
-        statue(s, x, 1.55, 4.5, h=2.2, mat='bronze')
+        who(Turned(s, x, 1.55, flip=x > 0), 4.5, 1.25, 'bronze')
     return s
 
 
@@ -324,7 +348,7 @@ def umbilicus(lod=0):
 
 MODELS = [
     ('lm-0090_atrium_vestae', atrium_vestae, 30000),
-    ('lm-0092_rostra_augusti', rostra_augusti, 4000),
+    ('lm-0092_rostra_augusti', rostra_augusti, 6000),
     ('lm-0093_regia', regia, 3000),
     ('lm-0095_templum_divi_augusti', templum_divi_augusti, 30000),
     ('lm-0102_aedes_fidei', aedes_fidei, 6000),

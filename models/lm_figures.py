@@ -173,3 +173,142 @@ def pedestal(s, hx, hy, z, h, mat, foot=1.2):
     everything reaches `foot` below z, for ground that falls away."""
     for d, a, b in ((0.3, -foot, 0.2), (0.16, 0.1, 0.45), (0.0, 0.4, h - 0.22), (0.1, h - 0.3, h - 0.12), (0.18, h - 0.14, h)):
         box(s, -hx - d, hx + d, -hy - d, hy + d, z + a, z + b, mat)
+
+
+# ---------------------------------------------------------------- emperors, citizens, horses
+def emperor(s, z0, k, mat, turn=1):
+    """A general in cuirass and cloak: a spear upright in his raised hand, an orb in the other. `turn` -1 swaps the hands."""
+    l, D, B = _tools(s, z0, k, mat)
+    L = lambda p, q, rp, rq, n=6: l((turn * p[0], p[1], p[2]), (turn * q[0], q[1], q[2]), rp, rq, n)
+    _nude(l, D)
+    _head(D, B)
+    D(0, 0.0, 0.25, 0.165, 0.66, 1.0, 10)                              # the leather strips under the cuirass
+    D(0, 0.0, 0.17, 0.215, 0.97, 1.33, 10)
+    D(0, 0.0, 0.22, 0.09, 1.32, 1.48, 10)
+    L((0.19, 0.0, 1.39), (0.38, 0.03, 1.42), 0.065, 0.05)
+    L((0.38, 0.03, 1.41), (0.42, 0.14, 1.68), 0.05, 0.036)
+    L((0.43, 0.17, 0.0), (0.43, 0.17, 2.35), 0.022, 0.022, 5)
+    L((-0.19, 0.0, 1.39), (-0.3, -0.02, 1.1), 0.065, 0.05)
+    L((-0.3, -0.02, 1.11), (-0.27, 0.25, 1.14), 0.05, 0.036)
+    L((-0.27, 0.29, 1.15), (-0.27, 0.29, 1.29), 0.075, 0.05)
+    L((-0.2, -0.05, 1.42), (-0.32, -0.1, 0.45), 0.1, 0.13, 6)            # the cloak: over the shoulder, down the back
+    B(-0.22, 0.22, -0.23, -0.12, 0.5, 1.44)
+
+
+def citizen(s, z0, k, mat, turn=1):
+    """A man in a toga, one hand out as he speaks, a scroll in the other."""
+    l, D, B = _tools(s, z0, k, mat)
+    L = lambda p, q, rp, rq, n=6: l((turn * p[0], p[1], p[2]), (turn * q[0], q[1], q[2]), rp, rq, n)
+    _head(D, B)
+    D(0, 0.0, 0.24, 0.215, 0.05, 0.6, 10)
+    D(0, 0.0, 0.215, 0.2, 0.58, 1.05, 10)
+    D(0, 0.0, 0.2, 0.205, 1.03, 1.32, 10)
+    D(0, 0.0, 0.205, 0.085, 1.31, 1.48, 10)
+    for x in (-0.09, 0.1):
+        L((x, 0.02, 0.03), (x, 0.3, 0.03), 0.05, 0.035, 5)
+    for i in range(5):                                                # folds that hang from the left shoulder
+        a = math.radians(35 + 27 * i)
+        L((0.225 * math.cos(a), 0.225 * math.sin(a), 0.06), (0.1 * math.cos(a) - 0.09, 0.2 * math.sin(a), 0.98), 0.036, 0.022, 5)
+    L((0.2, 0.07, 0.8), (-0.14, 0.15, 1.38), 0.075, 0.07)               # the fold across the chest
+    L((0.18, 0.12, 0.78), (-0.17, 0.2, 0.86), 0.075, 0.06)
+    L((-0.18, 0.02, 1.38), (-0.27, 0.03, 0.5), 0.08, 0.06)
+    L((0.18, 0.0, 1.39), (0.33, 0.06, 1.16), 0.06, 0.05)
+    L((0.33, 0.06, 1.17), (0.4, 0.32, 1.3), 0.048, 0.034)
+    L((-0.21, 0.05, 1.12), (-0.19, 0.27, 1.07), 0.055, 0.04)
+    L((-0.25, 0.28, 1.09), (-0.12, 0.28, 1.09), 0.032, 0.032, 5)
+
+
+def janus(s, z0, k, mat):
+    """The god of the gates with his two bearded faces, one to each door, a staff in his right hand and a key in his left."""
+    L, D, B = _tools(s, z0, k, mat)
+    _robe(L, D, B)
+    D(0, 0.01, 0.06, 0.06, 1.44, 1.58, 7)
+    D(0, 0.0, 0.085, 0.115, 1.54, 1.66)
+    D(0, 0.0, 0.115, 0.07, 1.65, 1.79)
+    for e in (-1, 1):
+        a, b = sorted((e * 0.09, e * 0.14))
+        B(-0.017, 0.017, a, b, 1.62, 1.69)
+        a, b = sorted((e * 0.04, e * 0.13))
+        B(-0.065, 0.065, a, b, 1.49, 1.6)
+    L((0.17, 0.0, 1.39), (0.32, 0.05, 1.14), 0.062, 0.05)
+    L((0.32, 0.05, 1.15), (0.36, 0.25, 1.3), 0.05, 0.036)
+    L((0.36, 0.27, 0.0), (0.36, 0.27, 1.75), 0.022, 0.022, 5)
+    L((-0.17, 0.0, 1.39), (-0.31, 0.03, 1.12), 0.062, 0.05)
+    L((-0.31, 0.03, 1.13), (-0.27, 0.27, 1.08), 0.05, 0.036)
+    L((-0.27, 0.3, 0.85), (-0.27, 0.3, 1.18), 0.018, 0.018, 4)
+    B(-0.34, -0.26, 0.285, 0.315, 0.86, 0.94)
+
+
+def horse(s, z0, k, mat, x=0.0, y=0.0, n=6, legs='walk', plain=False):
+    """A horse facing +Y, 1.5 m at the withers for k = 1, one foreleg lifted. `plain` leaves out ears, bridle and hooves."""
+    at = lambda p: (x + p[0] * k, y + p[1] * k, z0 + p[2] * k)
+    L = lambda p, q, a, b, m=n: limb(s, at(p), at(q), a * k, b * k, mat, m)
+    L((0, -0.62, 1.2), (0, 0.05, 1.12), 0.31, 0.3)
+    L((0, 0.0, 1.12), (0, 0.6, 1.2), 0.29, 0.27)
+    L((0, -0.6, 1.2), (0, -0.88, 1.1), 0.3, 0.17)
+    L((0, 0.42, 1.22), (0, 0.86, 1.85), 0.27, 0.13)                      # neck, crest, head
+    L((0, 0.32, 1.45), (0, 0.72, 1.98), 0.09, 0.07, 4)
+    L((0, 0.76, 1.93), (0, 1.12, 1.6), 0.14, 0.085)
+    L((0, -0.92, 1.3), (0, -1.1, 0.95), 0.07, 0.1, 5)
+    L((0, -1.1, 0.97), (0, -1.08, 0.35), 0.1, 0.03, 5)
+    fore, up = (-1, 1) if legs == 'walk' else (1, -1)
+    for sx in (-1, 1):
+        L((sx * 0.15, -0.68, 1.12), (sx * 0.16, -0.62 + 0.08 * sx, 0.62), 0.16, 0.085, 5)
+        L((sx * 0.16, -0.62 + 0.08 * sx, 0.64), (sx * 0.16, -0.78 + 0.16 * sx, 0.0), 0.07, 0.055, 5)
+    L((fore * 0.15, 0.5, 1.1), (fore * 0.15, 0.52, 0.55), 0.13, 0.07, 5)
+    L((fore * 0.15, 0.52, 0.57), (fore * 0.15, 0.5, 0.0), 0.06, 0.055, 5)
+    L((up * 0.15, 0.5, 1.1), (up * 0.15, 0.92, 0.86), 0.13, 0.07, 5)
+    L((up * 0.15, 0.91, 0.88), (up * 0.15, 0.84, 0.42), 0.06, 0.05, 5)
+    if not plain:
+        for sx in (-1, 1):
+            L((sx * 0.07, 0.72, 2.0), (sx * 0.09, 0.7, 2.14), 0.04, 0.012, 4)
+        L((0, 1.0, 1.64), (0, 1.04, 1.68), 0.115, 0.115)                # noseband, girth and breast strap
+        L((0, 0.2, 1.14), (0, 0.27, 1.14), 0.315, 0.315, 8)
+
+
+def rider(s, z0, k, mat, fine=True):
+    """An emperor on horseback facing +Y about (0, 0), 2.75 m high at k = 1: his right hand raised in greeting, his cloak behind him.
+    `fine` False: for one that stands high up."""
+    horse(s, z0, k, mat, n=8 if fine else 5, plain=not fine)
+    at = lambda p: (p[0] * k, p[1] * k, z0 + p[2] * k)
+    L = lambda p, q, a, b, n=6: limb(s, at(p), at(q), a * k, b * k, mat, n if fine else 4)
+    D = lambda y, a, b, r0, r1, n=9: drum(s, 0.0, y * k, r0 * k, r1 * k, z0 + a * k, z0 + b * k, mat, n if fine else 6)
+    box(s, -0.27 * k, 0.27 * k, -0.42 * k, 0.24 * k, z0 + 1.34 * k, z0 + 1.45 * k, mat)       # saddle cloth
+    for sx in (-1, 1):
+        L((sx * 0.12, -0.08, 1.52), (sx * 0.36, 0.2, 1.16), 0.115, 0.085)
+        L((sx * 0.36, 0.19, 1.19), (sx * 0.38, 0.06, 0.74), 0.08, 0.05)
+        L((sx * 0.38, 0.0, 0.72), (sx * 0.39, 0.22, 0.7), 0.05, 0.035, 5)
+    D(-0.1, 1.4, 1.62, 0.24, 0.165)
+    D(-0.1, 1.6, 2.02, 0.165, 0.22)
+    D(-0.1, 2.01, 2.2, 0.225, 0.085)
+    D(-0.1, 2.16, 2.32, 0.06, 0.06, 7)
+    D(-0.09, 2.28, 2.44, 0.085, 0.115, 10)
+    D(-0.09, 2.43, 2.62, 0.115, 0.07, 10)
+    box(s, -0.02 * k, 0.02 * k, 0.0, 0.05 * k, z0 + 2.38 * k, z0 + 2.46 * k, mat)               # nose and beard
+    box(s, -0.07 * k, 0.07 * k, -0.07 * k, 0.025 * k, z0 + 2.23 * k, z0 + 2.35 * k, mat)
+    L((0.2, -0.1, 2.1), (0.42, 0.06, 2.08), 0.075, 0.058)                 # the greeting hand
+    L((0.42, 0.06, 2.07), (0.45, 0.32, 2.32), 0.055, 0.04)
+    L((0.45, 0.32, 2.31), (0.455, 0.38, 2.46), 0.045, 0.03, 5)
+    L((-0.2, -0.1, 2.1), (-0.33, -0.04, 1.8), 0.075, 0.055)                # the hand with the reins
+    L((-0.33, -0.04, 1.81), (-0.14, 0.26, 1.72), 0.052, 0.038)
+    L((-0.13, 0.28, 1.72), (-0.06, 0.95, 1.66), 0.014, 0.014, 4)
+    L((-0.1, -0.24, 2.12), (-0.06, -0.62, 1.5), 0.13, 0.24, 7)
+    L((-0.06, -0.6, 1.52), (-0.02, -0.72, 1.3), 0.24, 0.2, 7)
+
+
+def team(s, z0, k, mat, horses=6, riders=3):
+    """A state chariot facing +Y: `horses` abreast and up to three men on the car, the middle one the tallest."""
+    for i in range(horses):
+        horse(s, z0, k, mat, x=(i - (horses - 1) / 2) * 0.82 * k, y=(1.0 + 0.08 * (i % 2)) * k, n=5, legs=('walk', 'canter')[i % 2], plain=True)
+    b = lambda x0, x1, y0, y1, a, c: box(s, x0 * k, x1 * k, y0 * k, y1 * k, z0 + a * k, z0 + c * k, mat)
+    b(-1.0, 1.0, -1.45, -0.45, 0.5, 0.64)                                    # floor, curved front, sides
+    b(-0.8, 0.8, -0.56, -0.44, 0.6, 1.35)
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 0.9, sx * 1.02))
+        b(x0, x1, -1.3, -0.5, 0.6, 1.2)
+        limb(s, (sx * 1.04 * k, -1.0 * k, z0 + 0.52 * k), (sx * 1.16 * k, -1.0 * k, z0 + 0.52 * k), 0.52 * k, 0.52 * k, mat, 12)
+        limb(s, (sx * 1.1 * k, -1.0 * k, z0 + 0.52 * k), (sx * 1.24 * k, -1.0 * k, z0 + 0.52 * k), 0.13 * k, 0.09 * k, mat, 6)
+    limb(s, (0.0, -0.5 * k, z0 + 0.6 * k), (0.0, 1.6 * k, z0 + 1.05 * k), 0.05 * k, 0.04 * k, mat, 5)
+    from lm_relief import person
+    for x, h, kind in ((0.0, 1.98, 'toga'), (-0.62, 1.7, 'soldier'), (0.62, 1.7, 'soldier'))[:riders]:
+        person(s, x * k, z0 + 0.62 * k, h * k, mat, kind, turn=1 if x >= 0 else -1, y=-0.98 * k)

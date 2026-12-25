@@ -1,7 +1,7 @@
 /**
  * Map-marker icons for the monuments (ecs/systems/markers.js). One flat white glyph per landmark `use`
  * (plan/schema.js LANDMARK_USES) on a coloured pin, drawn once from SVG path data on a 24 by 24 grid into a
- * small canvas, so a frame only copies sprites. Colours come from the palette (icon*). The ways in to the games, and the paintings, have a painted
+ * small canvas, so a frame only copies sprites. A pin that a click would open turns into a cursive i, with its own glyph for the dot. Colours come from the palette (icon*). The ways in to the games, and the paintings, have a painted
  * medallion on a stand (render/emblems.js, render/gamestand.js).
  */
 (function (Rome) {
@@ -36,6 +36,7 @@
     figure: 'M12 2.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 21.5c0-6 3.5-9.5 8-9.5s8 3.5 8 9.5z', // person
   };
   const FALLBACK = 'civic';
+  const STEM = 'M6.6 13.3C8.6 10.6 11 8.9 13.6 8.6C15 8.5 15.3 9.6 14.9 11L12.9 18C12.6 19.1 13.1 19.4 13.9 18.9C15 18.2 16 17.2 16.9 16.1L17.7 16.9C15.8 19.6 13.5 21.6 11.2 21.7C9.4 21.8 8.8 20.6 9.3 18.8L11.2 12.2C11.4 11.4 11.1 11.1 10.4 11.5C9.4 12.1 8.4 13 7.5 14.1Z'; // a cursive i without its dot
   /** Names in the legend (ui/iconlegend.js) of the icons that are not a kind of place in the travel menu (plan/places.js GROUPS). */
   const TITLES = { popina: 'Eating houses', games: 'Arena games', races: 'Chariot races', shows: 'Theatre shows', dice: 'Dice games', history: 'Moments of history', painting: 'Paintings' };
 
@@ -49,10 +50,10 @@
   const width = (d) => Math.max(MIN_PX, Math.min(MAX_PX, (PX_AT_100M * 100) / d));
   const known = (use) => (GLYPHS[use] || Rome.emblems.has(use) ? use : FALLBACK);
 
-  /** A canvas holding the pin for this use (built once). */
-  function sprite(use) {
-    const key = GLYPHS[use] ? use : FALLBACK;
-    if (cache.has(key)) return cache.get(key);
+  /** A canvas holding the pin for this use (built once). `read` gives the one with the i, for a pin that is pointed at and has something to read. */
+  function sprite(use, read = false) {
+    const key = GLYPHS[use] ? use : FALLBACK, name = read ? key + ' i' : key;
+    if (cache.has(name)) return cache.get(name);
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
@@ -70,15 +71,20 @@
     g.lineWidth = 3;
     g.strokeStyle = hex(Rome.palette.iconGlyph);
     g.stroke();
-    // Glyph on the 24 grid, scaled to fit the disc.
-    const s = 1.35;
-    g.save();
-    g.translate(cx - 12 * s, cy - 12 * s);
-    g.scale(s, s);
-    g.fillStyle = hex(Rome.palette.iconGlyph);
-    g.fill(new Path2D(GLYPHS[key]), 'evenodd');
-    g.restore();
-    cache.set(key, cv);
+    // A shape on the 24 grid, its middle at (x, y).
+    const put = (path, x, y, s, fill) => {
+      g.save();
+      g.translate(x - 12 * s, y - 12 * s);
+      g.scale(s, s);
+      g.fillStyle = hex(fill);
+      g.fill(new Path2D(path), 'evenodd');
+      g.restore();
+    };
+    if (read) {
+      put(STEM, cx - 1.5, cy + 2.5, 1.55, Rome.palette.iconGlyph);
+      put(GLYPHS[key], cx + 4, cy - 12.2, 1, Rome.palette.iconGoldLight);
+    } else put(GLYPHS[key], cx, cy, 1.35, Rome.palette.iconGlyph);
+    cache.set(name, cv);
     return cv;
   }
 

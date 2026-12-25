@@ -262,7 +262,7 @@
     const statues = plan.records('statues').filter((s) => isPoint(s.position)).map((s) => s.position);
     const monuments = plan.records('landmarks').filter((l) => isPoint(l.position)).map((l) => l.position);
     for (const rec of plan.records('footprints')) {
-      if (!Rome.surfaces.isSquare(rec) || !Array.isArray(rec.polygon) || rec.polygon.length < 3 || !plan.builtRecord(rec)) continue;
+      if (!Rome.surfaces.isSquare(rec) || rec.drill || !Array.isArray(rec.polygon) || rec.polygon.length < 3 || !plan.builtRecord(rec)) continue; // soldiers have a drill ground to themselves (world/drill.js)
       const ring = Rome.surfaces.squareRing(plan, rec);
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of ring) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); }

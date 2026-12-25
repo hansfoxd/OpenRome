@@ -129,6 +129,8 @@
       this.nooks = [];
       /** The crowns of the trees and shrubs whose leaves are drawn apart (render/leaves.js), handed on in `mesh.userData.crowns`. Near chunks only. */
       this.crowns = [];
+      /** The flats one can climb to (flats/fit.js), handed on in `mesh.userData.flats`. Near chunks only. */
+      this.flats = [];
     }
 
     /**
@@ -173,6 +175,13 @@
 
     emit(e) {
       this.emitters.push(e);
+    }
+
+    /** Takes flat `f` of a house whose triangles come next: what it hides of them (`f.hide`) is counted from the first of those. */
+    flat(f) {
+      if (this.detail !== 'near') return;
+      for (const h of f.hide) { h[0] += this.count / 3; h[1] += this.count / 3; }
+      this.flats.push(f);
     }
 
     /** Makes room for more corners. */
@@ -411,6 +420,7 @@
       mesh.userData.colors = new ColourSets(base, order ? runsInOrder(grades, order).flatMap((q) => [q.from, q.colour]) : G, n);
       mesh.userData.owners = order ? runsInOrder(owners, order) : owners;
       if (order) mesh.userData.firm = this.firm;
+      if (order) for (const f of this.flats) for (const h of f.hide) { const by = shiftInOrder(h[0], order); h[0] += by; h[1] += by; }
       if (this._folds.length) mesh.userData.folds = order ? runsInOrder([{ from: 0, mark: 0 }].concat(this._folds), order) : this._folds; // for render/picking.js
       if (this.hardCount) mesh.userData.collision = this.hard.slice(0, this.hardCount);
       if (this.wet.length) mesh.userData.wet = this.wet;
@@ -448,6 +458,16 @@
       at += to - from;
     }
     return out;
+  }
+
+  /** How many places triangle `i` is moved when the triangles are put in `order`. */
+  function shiftInOrder(i, order) {
+    let at = 0;
+    for (let k = 0; k < order.length; k += 2) {
+      if (i >= order[k] && i < order[k + 1]) return at - order[k];
+      at += order[k + 1] - order[k];
+    }
+    return 0;
   }
 
   /** A colour channel, 0 to 1, as a 16-bit number. */
@@ -688,7 +708,10 @@
   }
 
   /** Lamps on the four corners of a gate's passage, both sides of the wall: [m from its middle along the wall, m out], by K04 part. */
-  const GATE_LAMPS = { gate_republican: [2.7, 3.3], gate_arch_single: [3.1, 2.7], gate_arch_triple: [3.1, 2.5], gate_agger: [2.7, 2.2] };
+  const GATE_LAMPS = {
+    gate_towers: [2.85, 3.3], gate_tower: [2.85, 2.9], gate_double: [2.85, 3.3], gate_aqueduct: [2.85, 2.55],
+    gate_arch_single: [3.1, 2.7], gate_arch_triple: [3.1, 2.5], gate_agger: [2.85, 2.3],
+  };
 
   /** True for the pieces of an absorbed wall that survive as a fragment: short runs, picked by position. */
   function isFragment(part) {
@@ -749,6 +772,7 @@
     if (parts && Rome.schema.gateShown(rec)) {
       mb.solid = true;
       addGateModel(mb, parts, [x, z], gate.dir, terrain.heightAt(x, z), grade, terrain);
+      if (gate.design.on && model[gate.design.on]) addGateModel(mb, model[gate.design.on], [x, z], gate.dir, terrain.heightAt(x, z), grade, terrain);
       mb.solid = false;
       const lamps = GATE_LAMPS[gate.design.model];
       if (lamps && Rome.emitters.oilLamp) for (const s of [-1, 1]) for (const t of [-1, 1]) {
@@ -1152,7 +1176,7 @@
   function* onLaid(mb, terrain, draw) {
     const c = mb.chunk, whole = function* (ground) { const steps = draw(ground); if (steps) yield* steps; };
     if (!terrain.laid || !c || !terrain.movedIn(c.col, c.row)) { yield* whole(terrain); return; }
-    const wet = mb.water, from = mb.count * 3, hard = mb.hardCount, pools = mb.wet.length, run = wet ? wet.count * 3 : 0, e = mb.emitters.length, t = mb.texts.length, sp = mb.spots.length, dr = mb.doors.length, cr = mb.crowns.length;
+    const wet = mb.water, from = mb.count * 3, hard = mb.hardCount, pools = mb.wet.length, run = wet ? wet.count * 3 : 0, e = mb.emitters.length, t = mb.texts.length, sp = mb.spots.length, dr = mb.doors.length, cr = mb.crowns.length, fl = mb.flats.length;
     yield* whole(terrain.laid);
     const shift = (l, i, end) => { for (; i < end; i += 3) l[i + 1] += terrain.shiftAt(l[i], l[i + 2]); };
     shift(mb.pos, from, mb.count * 3);
@@ -1165,6 +1189,7 @@
     for (let i = sp; i < mb.spots.length; i++) mb.spots[i] = moved(mb.spots[i]);
     for (let i = dr; i < mb.doors.length; i++) mb.doors[i] = moved(mb.doors[i]);
     for (let i = cr; i < mb.crowns.length; i++) mb.crowns[i] = moved(mb.crowns[i]);
+    for (let i = fl; i < mb.flats.length; i++) { const p = mb.flats[i].at(0.6, 0, 0); mb.flats[i].lift = terrain.shiftAt(p[0], p[2]); }
   }
 
   /** A piece of a derived source (plan/derived.js), in steps if the source has `drawSteps`. */
@@ -1237,6 +1262,7 @@
     if (mb.doors.length) mesh.userData.doors = mb.doors;
     if (mb.nooks.length) mesh.userData.nooks = mb.nooks;
     if (mb.crowns.length) mesh.userData.crowns = mb.crowns;
+    if (mb.flats.length) mesh.userData.flats = mb.flats;
     if (!mb.water.empty && flowMaterial) {
       const water = mb.water.build(flowMaterial);
       water.raycast = () => {}; // not solid, not pickable

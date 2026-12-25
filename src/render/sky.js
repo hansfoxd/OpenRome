@@ -79,6 +79,8 @@
      * Set the numbers to 0 (and normalBias, radius to the aerial values 0.5, 2.5) to switch the mode off.
      */
     street: { fill: -0.1, bounce: 0, exposure: 0, contrast: -0.3, normalBias: 0.2, radius: 1.5, seconds: 0.6 },
+    /** The haze by day as seen from high up: how far it turns to the blue of the low sky, and its sunny side to the other one. */
+    aloft: { blue: 0.45, even: 0.7 },
   };
 
   /**
@@ -388,8 +390,15 @@
       U.uHazeSun.value.lerp(U.uHazeShade.value, Math.min(1, g * 0.85));
       put(U.uHazeLow, 'smoke', 1);
       put(U.uGlow, 'sunGlow', s.glow * (1 - 0.8 * g));
+      const aloft = U.uAloft.value;
       put(U.uSkyZenith, 'skyZenith', s.sky, g * 0.8, 1 + g * 0.5);
       put(U.uSkyMid, 'skyMid', s.sky, g * 0.9, 1 + g * 0.35);
+      if (aloft > 0) { // from above, distance is blue by day: the yellow of the haze is the dust of the streets
+        const k = aloft * lerp(0.35 * smooth(-4, 4, el), 1, smooth(4, 24, el)) * (1 - g);
+        U.uHazeShade.value.lerp(U.uSkyMid.value, settings.aloft.blue * k);
+        U.uHazeSun.value.lerp(U.uHazeShade.value, settings.aloft.even * k);
+        U.uGlow.value.multiplyScalar(1 - 0.65 * aloft); // the glare in it as well, or a low sun drowns half the view
+      }
       put(U.uSunColor, 'sunGlow', 1, 0);
       put(U.uHorizon, 'horizon', 1, g * 0.8);
       put(U.uCloudLit, 'cloud', 1.5, g * 0.7, 1 - 0.35 * w.dark);

@@ -17,6 +17,7 @@
   const PIXELS = 105; // one unit on the screen
   const NEAR = 9; // px from an arrow or the ring that still take it
   const DISC = 14; // px round the middle
+  const KNOB = 17; // px round a footprint's knob
 
   function material(color) {
     return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true, side: THREE.DoubleSide });
@@ -86,7 +87,8 @@
 
   /**
    * The mark round a prop's foot: a ring with a pointer to its front (heading 0 looks north, to -Z).
-   * `place(at, color)`; `at` is { x, y, z, r, heading }, r the radius in metres, or null for none.
+   * `place(at, color)`; `at` is { x, y, z, r, heading, knob }, r the radius in metres, or null for none. With `knob`,
+   * the metres that a knob's radius measures, the ring can be taken hold of (`grip`): the knob stands before the front.
    */
   function footprint() {
     const group = new THREE.Group(), mat = material(Rome.palette.roadHandle);
@@ -100,6 +102,17 @@
       m.renderOrder = 1000;
       group.add(m);
     }
+    const nail = group.children[1], dark = material(Rome.palette.roadHandle), knob = new THREE.Group();
+    const tip = new THREE.BufferGeometry();
+    tip.setAttribute('position', new THREE.Float32BufferAttribute([-0.62, 0, -1.2, 0.62, 0, -1.2, 0, 0, -2.1], 3));
+    for (const [g, mat2, order] of [[new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), mat, 1001], [new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2), dark, 1002], [tip, mat, 1001]]) {
+      const m = new THREE.Mesh(g, mat2);
+      m.userData.castShadow = false;
+      m.frustumCulled = false;
+      m.renderOrder = order;
+      knob.add(m);
+    }
+    group.add(knob);
     group.visible = false;
     return {
       group,
@@ -110,11 +123,39 @@
         group.position.set(at.x, at.y + 0.04, at.z);
         group.rotation.set(0, (-at.heading * Math.PI) / 180, 0);
         group.scale.setScalar(at.r);
+        nail.visible = !at.knob;
+        knob.visible = !!at.knob;
+        if (at.knob) {
+          knob.scale.setScalar(at.knob / at.r);
+          knob.position.z = -knobAt(at) / at.r;
+        }
         group.updateMatrix();
         group.updateMatrixWorld(true);
       },
     };
   }
 
-  Rome.gizmo = { create, hit, footprint, PIXELS };
+  /** m from the middle of a footprint to the middle of its knob: just outside the ring. */
+  const knobAt = (at) => at.r * 1.07 + at.knob;
+
+  /**
+   * What of a footprint the pixel `px` is on: { part: 'knob', 'ring' or null, bearing: degrees from north of the place on the
+   * ring that is nearest, inside: it is within the ring }.
+   */
+  function grip(at, px, toScreen) {
+    const place = (deg, m) => { const a = (deg * Math.PI) / 180; return toScreen(at.x + Math.sin(a) * m, at.y, at.z - Math.cos(a) * m); };
+    const pts = [];
+    let best = Infinity, bearing = 0;
+    for (let i = 0; i <= SIDES; i++) {
+      const deg = (i / SIDES) * 360, q = place(deg, at.r * 1.035);
+      if (q) pts.push(q);
+      const d = i ? off(px, pts[pts.length - 2], q) : Infinity;
+      if (d < best) { best = d; bearing = deg - 180 / SIDES; }
+    }
+    const k = at.knob ? place(at.heading, knobAt(at)) : null, inside = pts.length > SIDES && Rome.geom.pointInRing(px[0], px[1], pts);
+    if (k && Math.hypot(k[0] - px[0], k[1] - px[1]) <= KNOB) return { part: 'knob', bearing: at.heading, inside };
+    return { part: at.knob && best <= NEAR ? 'ring' : null, bearing, inside };
+  }
+
+  Rome.gizmo = { create, hit, footprint, grip, PIXELS };
 })(window.Rome);

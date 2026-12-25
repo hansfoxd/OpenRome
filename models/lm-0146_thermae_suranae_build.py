@@ -352,6 +352,7 @@ def inside(s):
     TH.statue(s, 10.5, -28.9, 315, 1.0, 1.9, 0.45)
     TH.lamp(s, 10.1, -14.6); TH.lamp(s, 21.0, -14.6); TH.lamp(s, 21.0, -29.4)
     TH.STEAM.extend([(24.6, y, 0.6, 1.3) for y in (-27.0, -22.0, -17.0)] + [(17.6, -25.4, 1.1, 0.8)])
+    TH.air(1, R_HOT, 13.4, 1.0); TH.air(1, R_WARM, 7.2, 0.3)
     # --- cold hall: two pools, a basin in the middle
     TH.floor(s, *R_COLD, 'marble', 'marble_cipollino', 'marble_giallo', 3.4)
     TH.dado(s, R_COLD, 2.4, 'marble_cipollino', n=[(0.0, 3.4), (6.4, 11.6), (14.6, 18.0)], k=[(1.8, 4.2)], r=[(-7.4, -4.6)])
@@ -387,6 +388,7 @@ def inside(s):
     H.bench(s, -26.0, -17.6, -YI + 0.05, -YI + 0.7); H.bench(s, -16.6, -15.95, -28.6, -16.0); H.bench(s, -22.4, -17.4, -14.15, -13.5)
     TH.lamp(s, -16.5, -14.4); TH.lamp(s, -26.2, -14.2); TH.lamp(s, -16.5, -29.5)
     TH.STEAM.extend([(-29.6, y, 0.6, 1.2) for y in (-26.5, -21.8, -17.0)] + [(-19.8, -21.4, 1.1, 0.7)])
+    TH.air(1, R_WHOT, 12.4, 1.0)
 
 
 def people():

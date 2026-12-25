@@ -11,6 +11,9 @@
  *
  * Light, hour, weather and haze come from the shared uniforms of render/atmosphere.js. The feet of the hills melt into
  * the haze that also ends the map, so there is no edge between the two. Strengths are in `settings`.
+ *
+ * From the air (`uAloft`, ecs/systems/sight.js) that haze is gone, and the land is drawn whole, down to the plain and out to the
+ * sea, in the colours of render/country.js: `whole(on)` of the mesh says which.
  */
 (function (Rome) {
   'use strict';
@@ -33,11 +36,11 @@
 
   const f = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
-  /** The fan as positions, normals and triangles, far to near. */
+  /** The fan as positions, normals and triangles, far to near; `whole` holds the low land too. */
   function geometry(data) {
-    const { cols, unit, rings, heights } = data, R = rings.length, s = settings;
+    const { cols, unit, rings, heights } = data, R = rings.length, s = settings, coast = Rome.country.coast();
     const h = (r, c) => parseInt(heights[r].substr(((c + cols) % cols) * 2, 2), 36) * unit;
-    const pos = new Float32Array(R * cols * 3), nor = new Float32Array(R * cols * 3), index = [];
+    const pos = new Float32Array(R * cols * 3), nor = new Float32Array(R * cols * 3), sea = new Float32Array(R * cols), index = [], whole = [];
     const n = new THREE.Vector3();
     for (let r = 0, o = 0; r < R; r++) {
       const inner = Math.max(0, r - 1), outer = Math.min(R - 1, r + 1);
@@ -46,6 +49,7 @@
         pos[o] = east * rings[r];
         pos[o + 1] = s.plain + (h(r, c) - s.plain) * s.lift;
         pos[o + 2] = -north * rings[r];
+        sea[o / 3] = rings[r] - coast(c / cols);
         // the slope outwards and clockwise
         const out = ((h(outer, c) - h(inner, c)) * s.lift) / (rings[outer] - rings[inner]);
         const round = ((h(r, c + 1) - h(r, c - 1)) * s.lift) / (rings[r] * ((4 * Math.PI) / cols));
@@ -55,15 +59,17 @@
     for (let r = R - 2; r >= 0; r--) {
       for (let c = 0; c < cols; c++) {
         const d = (c + 1) % cols;
-        if (Math.max(h(r, c), h(r, d), h(r + 1, c), h(r + 1, d)) < s.least) continue;
         const a = r * cols + c, b = r * cols + d, e = a + cols, g = b + cols;
-        index.push(a, g, e, a, b, g);
+        whole.push(a, g, e, a, b, g);
+        if (Math.max(h(r, c), h(r, d), h(r + 1, c), h(r + 1, d)) >= s.least) index.push(a, g, e, a, b, g);
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('aSea', new THREE.BufferAttribute(sea, 1));
     geo.setIndex(index);
+    geo.userData.index = [geo.index, new THREE.BufferAttribute(new Uint32Array(whole), 1)];
     return geo;
   }
 
@@ -74,15 +80,20 @@
     const s = settings, P = Rome.palette, A = Rome.atmosphere;
     const lifted = (h) => f(s.plain + (h - s.plain) * s.lift);
     const mat = new THREE.ShaderMaterial({
-      vertexShader: `varying vec3 vWorld;
+      uniforms: Object.assign({}, Rome.country.uniforms),
+      vertexShader: `attribute float aSea;
+        varying float vSea;
+        varying vec3 vWorld;
         varying vec3 vUp;
         void main() {
           vWorld = position;
           vUp = normal;
+          vSea = aSea;
           gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
           gl_Position.z = gl_Position.w * 0.99999; // inside the far plane, wherever it is
         }`,
-      fragmentShader: A.glsl(far) + `
+      fragmentShader: A.glsl(far) + Rome.country.glsl() + `
+        varying float vSea;
         varying vec3 vWorld;
         varying vec3 vUp;
         void main() {
@@ -93,15 +104,25 @@
           float patches = romeNoise(vWorld.xz * 0.0011) * 0.6 + romeNoise(vWorld.xz * 0.0037) * 0.4;
           vec3 land = mix(${A.vec3(P.mountainWood, 1)}, ${A.vec3(P.mountainField, 1)}, smoothstep(0.45, 0.7, patches) * (1.0 - smoothstep(${lifted(300)}, ${lifted(900)}, vWorld.y)));
           land = mix(land, ${A.vec3(P.mountainRock, 1)}, smoothstep(${lifted(s.rock[0])}, ${lifted(s.rock[1])}, vWorld.y + (patches - 0.5) * 900.0));
+          float water = 0.0;
+          if (uAloft > 0.0) { // the plain between the city and the hills, and the sea beyond it
+            float px = max(length(dFdx(vWorld.xz)), length(dFdy(vWorld.xz)));
+            vec3 low = romeLand(vWorld.xz, 0.0, (1.0 - normalize(vUp).y) * 0.4, px);
+            land = mix(land, mix(low, land, smoothstep(${lifted(150)}, ${lifted(450)}, vWorld.y)), uAloft);
+            water = smoothstep(-150.0, 150.0, vSea) * uAloft;
+            land = mix(land, ${A.vec3(P.sea, 1)}, water);
+          }
           float sun = max(dot(normalize(vUp), uLightDir), 0.0) * (1.0 - 0.5 * uCloudCover);
           vec3 c = land * (uLightColor * sun * ${f(A.settings.sun / Math.PI)} + uSkyLight * 0.3);
           // the eye sees no colour by moonlight, and far land is darker than the sky
           c = mix(c, uSkyLight * dot(c, vec3(0.2126, 0.7152, 0.0722)) * 1.1, uNight);
+          c = mix(c, romeSkyClear(vec3(d.x, abs(d.y), d.z)), water * 0.45);
           // the air in front: what the sky dome shows there, with some of the sky's blue
           vec3 air = romeSky(d, cameraPosition.y, romeSkyClear(d), 0.0);
           float foot = smoothstep(${lifted(s.foot[0])}, ${lifted(s.foot[1])}, vWorld.y);
+          foot = mix(foot, 1.0, uAloft);
           air = mix(air, uSkyMid, ${f(s.blue)} * foot);
-          c = mix(air, c, exp(-t * uFogMul * uClear / ${f(s.clear)}) * foot);
+          c = mix(air, c, mix(exp(-t * uFogMul * uClear / ${f(s.clear)}), exp(-romeOpticalAloft(cameraPosition, d, t)), uAloft) * foot);
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -115,6 +136,7 @@
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     mesh.raycast = () => {}; // nothing aims at it
+    mesh.whole = (on) => mesh.geometry.setIndex(mesh.geometry.userData.index[on ? 1 : 0]);
     return mesh;
   }
 

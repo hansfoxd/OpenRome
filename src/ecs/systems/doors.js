@@ -16,6 +16,7 @@
     lean: 2.4, // m one can stand from the wall beyond the sweep of the leaves
     side: 0.6, // m beside the opening
     up: 2.5, // m over or under its floor
+    frame: 0.3, // m round the opening that still count as aiming at the door
     clear: 0.5, // m from the plane of the door in which a body keeps it from shutting
   };
   const PLAYER = ['PlayerControlled', 'Transform'];
@@ -29,6 +30,7 @@
       this.landmarks = new Map(); // record -> { at, doors }
       this.near = null; // the one V works on: { d, open, blocked }
       this._since = 1e9;
+      this._ahead = new THREE.Vector3();
     }
 
     /** True if door `d` stands open at this hour with nobody touching it, or because somebody comes home. */
@@ -111,6 +113,15 @@
       return best;
     }
 
+    /** True while the middle of the view is on the opening of door `d`, or its frame. */
+    _aimed(d) {
+      const cam = this.game.render.camera, look = cam.getWorldDirection(this._ahead), [a, n] = this._from(d, cam.position), F = settings.frame;
+      const t = -n / (look.x * d.ox + look.z * d.oz); // m along the view to the plane of the door
+      if (!(t > 0 && t < Infinity)) return false;
+      const y = cam.position.y + look.y * t - d.y;
+      return Math.abs(a + (look.x * d.ax + look.z * d.az) * t) < d.w / 2 + F && y > -F && y < d.h + F;
+    }
+
     /** Opens the door the player stands at, or shuts it. */
     use() {
       const s = this.near && !this.near.blocked && this.all.get(this.near.d.id);
@@ -124,7 +135,7 @@
       if (!this.near) return [];
       const { d, open, blocked } = this.near, what = d.noun === 'door' && d.leaves > 1 && d.kind === 'landmarks' ? 'doors' : d.noun, it = what === 'doors' ? 'them' : 'it';
       const line = blocked ? 'Step out of the doorway to shut ' + it : (open ? 'Shut' : 'Open') + ' the ' + what + ' of ' + d.of;
-      return [{ id: 'door:' + d.id, rank: 2, verb: '', line, small: true, idle: blocked, at: [d.x, d.y + HANDLE, d.z], open: () => this.use() }];
+      return [{ id: 'door:' + d.id, rank: 2, verb: '', line, small: true, idle: blocked, aimed: this._aimed(d), at: [d.x, d.y + HANDLE, d.z], open: () => this.use() }];
     }
 
     update(dt, world) {

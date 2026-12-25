@@ -3,27 +3,37 @@
  * colours of the monument pins, and the places that fit with a button to go there. The list is plan/places.js, read again each
  * time the menu opens; the journey is ecs/systems/travel.js, behind the cover that is drawn here. While the menu is open every
  * key is its own: the letters go into the search box and nothing reaches the game.
+ * A place that has a history (ui/history.js) has an i, which opens it over the menu (ui/docs.js), and can be sifted by what is left of it.
  * The person's own markers (ui/usermarks.js) are a kind of place too: placed, edited and deleted here, and kept in a file.
  */
 (function (Rome) {
   'use strict';
 
+  const FADE = 350; // ms in which the cover goes, as in game.css
   const ui = Rome.ui;
   const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   const LARGER = 'Not in the part of the city you loaded. Choose more of it in the settings (O).';
+
+  /** What one can sift the places by: [key, title, tip, whether a place fits]. Both ask the history of the place. */
+  const SIFTS = [
+    ['stands', 'Still standing today', 'Something of it can still be seen in Rome, if only a ruin', (h) => h.stands],
+    ['photos', 'Has photos', 'Its history has photos of what is left', (h) => h.photos > 0],
+  ];
 
   const sizeOf = (p) => (Rome.modelBox(p.rec.modelId) || { r: 0 }).r;
   const hours = (h) => Math.floor(h) + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
 
   class TravelPanel {
-    /** `root` and `cover` are the empty #travel and #travelling. `say` shows a line for a moment. */
-    constructor(root, cover, game, say) {
+    /** `root` and `cover` are the empty #travel and #travelling. `say` shows a line for a moment. `docs` is the window with the history. */
+    constructor(root, cover, game, say, docs) {
+      this.docs = docs;
       this.root = root;
       this.cover = cover;
       this.game = game;
       this.say = say;
       this.open = false;
       this.group = ''; // the kind that is chosen, '' for all
+      this.sifts = new Set(); // the keys of SIFTS that are on
       this.places = [];
       this.shown = [];
       this.at = 0; // the row that Enter goes to
@@ -48,26 +58,47 @@
       const body = ui.el('div', 'travel-body');
       this.kinds = ui.el('nav', 'travel-kinds');
       this.list = ui.el('div', 'travel-list');
-      body.append(this.kinds, this.list);
+      this.bar = ui.el('div', 'travel-sifts');
+      this.chips = SIFTS.map(([key, title, tip]) => {
+        const b = ui.el('button', null, title);
+        b.type = 'button';
+        b.title = tip;
+        b.addEventListener('click', () => { if (!this.sifts.delete(key)) this.sifts.add(key); this.at = 0; this._show(); });
+        return b;
+      });
+      this.bar.append(...this.chips);
+      const main = ui.el('div', 'travel-main');
+      main.append(this.bar, this.list);
+      body.append(this.kinds, main);
       this.foot = ui.el('p', 'travel-foot');
       box.append(head, body, this.foot);
       this.root.append(box);
       this.root.addEventListener('mousedown', (e) => { if (e.target === this.root) this.close(); });
-      this.root.addEventListener('click', () => { if (this.open && !this.form) this.input.focus({ preventScroll: true }); });
+      this.root.addEventListener('click', () => { if (this.open && !this.form && !this.docs.open) this.input.focus({ preventScroll: true }); });
       this.file = ui.el('input');
       this.file.type = 'file';
       this.file.accept = '.json,application/json';
       this.file.addEventListener('change', () => this._load());
       this.message = ui.el('p');
-      const wait = ui.el('div');
+      const logo = ui.el('div', 'travel-logo'), wait = ui.el('div', 'travel-wait');
+      for (const [file, alt] of [['logo', ''], ['name', 'OpenRome']]) { // as on the start screen
+        const img = ui.el('img');
+        img.src = 'src/ui/' + file + '.svg';
+        img.alt = alt;
+        logo.append(img);
+      }
       wait.append(ui.el('i'), this.message);
-      this.cover.append(wait);
+      this.cover.append(logo, wait);
     }
 
     _key(e) {
       if (this.game.travel.busy) { e.stopImmediatePropagation(); if (!e.ctrlKey && !e.metaKey) e.preventDefault(); return; }
-      if (!this.open) return;
+      if (!this.open || document.querySelector('.photo-veil')) return; // a photo over it all takes the keys itself
       e.stopImmediatePropagation();
+      if (this.docs.open) { // the history of a place over the menu: the rest of the keys scroll it
+        if (e.code === 'Escape' || (e.code === 'KeyI' && !e.ctrlKey && !e.metaKey)) { this.docs.close(); e.preventDefault(); }
+        return;
+      }
       if (this.form) { // writing a marker: the keys are those of its fields
         if (e.code === 'Escape') this._show();
         else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && (e.target === this.form.name || e.ctrlKey || e.metaKey)) this.form.keep();
@@ -75,6 +106,7 @@
         e.preventDefault();
         return;
       }
+      if (e.target.closest && e.target.closest('.travel-box button') && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) return; // a button reached with Tab
       const move = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.code];
       if (e.code === 'Escape') this.close(false);
       else if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (!e.repeat) this.go(this.shown[this.at]); }
@@ -99,12 +131,14 @@
       this.aim = c && c.active && c.hit ? { at: [c.x, c.y, c.z], text: c.title + ', ' + Math.round(c.distance) + ' m away' } : null; // before the mouse is let go
       this._gather();
       this.input.value = this.group = '';
+      this.sifts.clear();
       this.at = 0;
       this.said = null;
       this.root.hidden = false;
       if (document.pointerLockElement) document.exitPointerLock();
       this._show();
       this.input.focus({ preventScroll: true });
+      if (!this.told) Rome.placeHistory.load().then(() => { this.told = true; if (this.open && !this.form) this._show(); }, () => {});
       if (this.onToggle) this.onToggle(true);
     }
 
@@ -129,16 +163,30 @@
       if (this.onToggle) this.onToggle(false);
     }
 
+    /** What is written about a place, else null: { stands, photos }. A door is in a building that has the history. */
+    _history(p) { return this.told ? Rome.placeHistory.about((p.rec.host || p.rec).id) : null; }
+
+    /** The history of a place, over the menu. */
+    _read(p) {
+      const rec = p.rec.host || p.rec, kind = p.rec.host ? 'landmarks' : p.kind;
+      this.docs.show(rec, { kind, title: p.name, category: rec.category, tag: '', description: rec.description },
+        { go: p.open ? () => this.go(p) : null, back: () => { if (this.open) this.input.focus({ preventScroll: true }); } });
+      this.docs.body.focus({ preventScroll: true });
+    }
+
     go(place) {
       if (!place || !place.open) return;
       this.message.textContent = 'Travelling to ' + place.name;
+      clearTimeout(this._fading); // of the journey before
+      this.cover.classList.remove('gone');
       this.cover.hidden = false;
       this.game.travel.go(place);
       this.close();
     }
 
     _arrived(place) {
-      this.cover.hidden = true;
+      this.cover.classList.add('gone'); // it fades, and nothing in it takes the mouse any more
+      this._fading = setTimeout(() => { this.cover.hidden = true; }, FADE);
       if (this.onToggle) this.onToggle(false);
       const away = this._away(place);
       this.say(away ? place.name + ': not here now. Comes out from ' + away + '. T moves the hour' : place.name, away ? 6000 : 2500);
@@ -155,7 +203,10 @@
       if (this.form) this.input.focus({ preventScroll: true });
       this.form = null;
       this.box.classList.remove('writing');
-      const found = Rome.places.search(this.places, this.input.value), count = new Map();
+      this.bar.hidden = !this.told;
+      SIFTS.forEach(([key], i) => { const on = this.sifts.has(key); this.chips[i].classList.toggle('on', on); this.chips[i].setAttribute('aria-pressed', on); });
+      const sifts = SIFTS.filter(([key]) => this.sifts.has(key)), fits = (p) => { const h = this._history(p); return !!h && sifts.every((s) => s[3](h)); };
+      const all = Rome.places.search(this.places, this.input.value), found = sifts.length ? all.filter(fits) : all, count = new Map();
       for (const [id] of Rome.places.GROUPS) count.set(id, found.filter((p) => Rome.places.inGroup(p, id)).length);
       this.shown = found.filter((p) => Rome.places.inGroup(p, this.group));
       if (this.group === 'special' && !this.input.value) this.shown.sort((a, b) => sizeOf(b) - sizeOf(a)); // the great ones before the small baths
@@ -171,7 +222,7 @@
       this.rows = this.shown.map((p, i) => this._row(p, i));
       this.list.replaceChildren(...(this.group === 'marks' ? [this._tools()] : []), ...this.rows);
       if (!this.rows.length && this.group === 'marks' && !this.input.value) this.list.append(ui.el('p', 'travel-none', 'No markers yet. Place a marker puts one where you are or where you aim.'));
-      else if (!this.rows.length) this.list.append(ui.el('p', 'travel-none', 'No place fits. Try fewer letters' + (this.group ? ', or choose All places.' : '.')));
+      else if (!this.rows.length) this.list.append(ui.el('p', 'travel-none', 'No place fits. Try fewer letters' + (this.group ? ', or choose All places' : '') + (sifts.length ? ', or switch off ' + sifts.map((s) => s[1]).join(' and ') + '.' : '.')));
       this.list.scrollTop = 0;
       const off = this.shown.filter((p) => !p.open).length;
       this.foot.textContent = '↑ ↓ choose · Enter teleport · Esc close' + (off ? ' · ' + off + ' lie outside the map you loaded; the settings (O) have larger ones' : '');
@@ -198,6 +249,12 @@
       row.title = p.open ? p.about : LARGER;
       row.append(this._icon(p.icon), words, ui.el('small', null, p.open ? p.far : 'not on this map'));
       if (p.kind === 'marks') row.append(ui.button('Edit', () => this._write(p.rec)), ui.button('Delete', () => this._delete(p.rec)));
+      if (this._history(p)) {
+        const i = ui.button('i', () => this._read(p), 'travel-info');
+        i.title = 'History and photos';
+        i.setAttribute('aria-label', 'History of ' + p.name);
+        row.append(i);
+      }
       const b = ui.button('Teleport', () => this.go(p));
       b.disabled = !p.open;
       b.setAttribute('aria-label', 'Teleport to ' + p.name);
@@ -237,6 +294,7 @@
         this.game.pins.hold(m.id);
         this.said = this.game.marks.kept ? [(mark ? 'Changed “' : 'Placed “') + m.name + '”.' + (this.game.markers.enabled ? '' : ' Y shows your markers, with the other icons.')] : ['This browser does not keep “' + m.name + '” after you close the game. Save your markers to a file.'];
         this.group = 'marks';
+        this.sifts.clear();
         this.input.value = '';
         this.at = 0;
         this._gather();

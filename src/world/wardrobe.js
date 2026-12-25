@@ -106,6 +106,7 @@
     ['tunic', 'short hair', 'load on the back'], ['work tunic', 'short hair', 'amphora'], ['work tunic', 'short hair', 'crate'], ['work tunic', 'short hair', 'yoke'], ['tunic', 'short hair', 'tray on the head'],
     ['long dress', 'hair in a bun', 'jar on the head'], ['stola and mantle', 'veil', 'nothing'], ['plate armour', 'helmet', 'shield and spear'], ['mail armour', 'helmet', 'shield and spear'], ['mail armour', 'wolf skin', 'standard'],
     ['work tunic', 'straw hat', 'hoe'], ['work tunic', 'straw hat', 'nothing'], // at work in the fields: swinging a hoe, and bent to the ground (`atWork`)
+    ['mail armour', 'helmet', 'shield before'], ['mail armour', 'helmet', 'shield overhead'], ['mail armour', 'helmet', 'shield to the right'], ['mail armour', 'helmet', 'shield to the left'], ['work tunic', 'short hair', 'wooden sword'], // on the drill ground
   ];
   const USUAL = { 'hooded cloak': 'hood', 'eastern coat': 'pointed cap', 'trousers and cloak': 'long hair and moustache', 'plate armour': 'helmet', 'mail armour': 'helmet', "officer's armour": 'crested helmet', 'linen robe': 'shaved', 'Greek mantle': 'beard' };
   const WOMENS = new Set(['long dress', 'stola and mantle', 'dress and shawl', 'dress and apron', 'two-coloured dress', "woman's towel"].map((g) => G.indexOf(g)));
@@ -197,11 +198,14 @@
     return look[1] >= 0 ? ROLE.cloak : ROLE.plain;
   }
 
-  /** The dress row of a soldier of `kind` (praetorian, cohort or guard) in `role` (0: off duty); `r` from 0 to 1 picks the armour. */
-  function soldier(kind, role, r) {
+  /** The share of the soldiers of each kind in plate armour; the others wear mail. The legions on the Danube had turned to mail by the time Severus filled the Guard from them. */
+  const PLATE = { praetorian: 0.8, guard: 0, 'from the legions': 0.25 };
+
+  /** The dress row of a soldier of `kind` (a key of PLATE, or cohort) in `role` (0: off duty); `r` from 0 to 1 picks the armour. `holds`: something else than shield and spear. */
+  function soldier(kind, role, r, holds) {
     if (role === 3 || role === 4) return ROLE[role];
     if (role !== 2) return row('soldier off duty', r < 0.5 ? 'short hair' : r < 0.8 ? 'beard' : 'full hair', r * 7 % 1 < 0.6 ? 'sword' : 'nothing', 'none', 'dark');
-    return row(r < (kind === 'praetorian' ? 0.8 : kind === 'guard' ? 0 : 0.35) ? 'plate armour' : 'mail armour', 'helmet', 'shield and spear', 'none', r * 5 % 1 < 0.5 ? 'brown' : 'dark');
+    return row(r < (kind in PLATE ? PLATE[kind] : 0.35) ? 'plate armour' : 'mail armour', 'helmet', holds || 'shield and spear', 'none', r * 5 % 1 < 0.5 ? 'brown' : 'dark');
   }
 
   /** The dress row of a character (plan/schema.js `characters`), or null if the record leaves it to its plain dress. */

@@ -5,8 +5,10 @@
  * when one comes near and never at the start. It is drawn as one merged mesh apart from the chunk's, built a few
  * milliseconds a frame, and taken away when one has gone. A model has an interior when it is in `MODELS`; nothing else names one.
  *
- *   { id, parts, lamps: [[x, y, z, glow, 1 for one lit after dark only]], steam: [[x, y, z, width]], people, water, texts, drawings }    all in the
+ *   { id, parts, lamps: [[x, y, z, glow, 1 for one lit after dark only]], steam: [[x, y, z, width]], air, people, water, texts, drawings }    all in the
  *   model's frame: x east, y north, z up; `people` is for world/bathers.js. Any of them may be missing.
+ *   steam     wisps; those a metre wide and more stand over a hot pool, and are spread over its water
+ *   air       rooms full of steam: [x0, x1, y0, y1, z0, z1, amount], 1 for a hot room, less for a warm one (render/steam.js)
  *   water     running water, as the emitters `jet` and `spray` (world/emitters.js) but with `at` [x, y, z] and `d` [x, y]
  *   texts     words on the walls: { entry, at: the middle, o: [x, y] out of the wall, w, h } (world/writing.js, `onWall`)
  *   drawings  pictures scratched into plaster: { o, pen: width of a line in m, lines: [[[x, y, z], ...]] }
@@ -59,7 +61,16 @@
   function emitters(rec, raw, place) {
     const out = [];
     for (const [x, y, z, s, dusk] of raw.lamps || []) { const p = place(x, y, z); out.push({ t: 'lamp', x: p[0], y: p[1], z: p[2], s, day: !dusk }); } // `day`: the flames of a bath burn by day too
-    for (const [x, y, z, w] of raw.steam || []) { const p = place(x, y, z); const e = Object.assign({ t: 'smoke', x: p[0], y: p[1], z: p[2] }, Rome.emitters.PLUME.steam); e.s *= w; out.push(e); }
+    const wisp = (x, y, z, w, kind) => { const p = place(x, y, z), e = Object.assign({ t: 'smoke', x: p[0], y: p[1], z: p[2], indoors: true }, Rome.emitters.PLUME[kind]); e.s *= w; out.push(e); };
+    for (const [x, y, z, w] of raw.steam || []) {
+      if (w < 1) wisp(x, y, z, w, 'steam');
+      else {
+        const [x0, x1, y0, y1] = (raw.air || []).find((b) => x > b[0] && x < b[1] && y > b[2] && y < b[3]) || [-1e4, 1e4, -1e4, 1e4], m = 1.6 * w; // m from the walls, so that none comes out through them
+        for (let i = 0; i < 4; i++) wisp(Math.max(x0 + m, Math.min(x1 - m, x + w * Math.cos(i * 1.5708 + y))), Math.max(y0 + m, Math.min(y1 - m, y + w * Math.sin(i * 1.5708 + y))), z, w, 'pool');
+      }
+    }
+    const turn = turned(rec, 1, 0), back = ([x, y, z]) => [x * turn[0] + z * turn[1], y, z * turn[0] - x * turn[1]];
+    for (const [x0, x1, y0, y1, z0, z1, amount] of raw.air || []) out.push({ t: 'air', low: back(place(x0, y1, z0)), high: back(place(x1, y0, z1)), turn, amount });
     for (const w of raw.water || []) {
       const p = place(...w.at), d = w.d ? turned(rec, ...w.d) : [0, 0];
       out.push(Object.assign({}, w, { x: p[0], y: p[1], z: p[2], dx: d[0], dz: d[1] }));

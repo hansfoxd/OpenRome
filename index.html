@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenRome</title>
   <link rel="stylesheet" href="vendor/cinzel.css">
+  <link rel="stylesheet" href="vendor/eb-garamond-greek.css">
   <link rel="stylesheet" href="src/game.css">
   <link rel="stylesheet" href="src/ui/workspace.css">
 </head>
@@ -102,6 +103,7 @@
   <script src="data/city/district-nb-0001.js"></script>
   <script src="data/city/groundpaint.js"></script>
   <script src="data/city/props.js"></script>
+  <script src="data/city/fences.js"></script>
   <script src="data/city/tombs.js"></script>
   <script src="data/city/clearings.js"></script>
   <script src="data/city/groundshape.js"></script>
@@ -339,6 +341,7 @@
   <script src="src/geo/geometry.js"></script>
   <script src="src/geo/outlines.js"></script>
   <script src="src/plan/propkinds.js"></script>
+  <script src="src/plan/fencekinds.js"></script>
   <script src="src/plan/schema.js"></script>
   <script src="src/plan/merge.js"></script>
   <script src="src/plan/roadkinds.js"></script>
@@ -367,6 +370,8 @@
   <script src="src/render/lod.js"></script>
   <script src="src/render/openings.js"></script>
   <script src="src/render/ornament.js"></script>
+  <script src="src/render/riverwater.js"></script>
+  <script src="src/render/ripples.js"></script>
   <script src="src/render/textures.js"></script>
   <script src="src/render/atmosphere.js"></script>
   <script src="src/render/mountains.js"></script>
@@ -399,12 +404,15 @@
   <script src="src/render/context.js"></script>
   <script src="src/world/terrain.js"></script>
   <script src="src/world/water.js"></script>
+  <script src="src/world/shore.js"></script>
+  <script src="src/world/wading.js"></script>
   <script src="src/world/polychromy.js"></script>
   <script src="src/world/models.js"></script>
   <script src="src/world/modelplants.js"></script>
   <script src="src/world/doors.js"></script>
   <script src="src/world/foundations.js"></script>
   <script src="src/world/footways.js"></script>
+  <script src="src/world/benches.js"></script>
   <script src="src/world/roads.js"></script>
   <script src="src/world/tracks.js"></script>
   <script src="src/world/occupancy.js"></script>
@@ -420,6 +428,7 @@
   <script src="src/world/waterworks.js"></script>
   <script src="src/world/quays.js"></script>
   <script src="src/world/river.js"></script>
+  <script src="src/world/warships.js"></script>
   <script src="src/world/canals.js"></script>
   <script src="src/world/drains.js"></script>
   <script src="src/world/writing.js"></script>
@@ -427,6 +436,7 @@
   <script src="src/world/shoplife.js"></script>
   <script src="src/world/greenery.js"></script>
   <script src="src/world/lanes.js"></script>
+  <script src="src/world/washing.js"></script>
   <script src="src/world/worksites.js"></script>
   <script src="src/world/blocks.js"></script>
   <script src="src/world/livedin.js"></script>
@@ -436,6 +446,7 @@
   <script src="src/world/yards.js"></script>
   <script src="src/world/farms.js"></script>
   <script src="src/world/statues.js"></script>
+  <script src="src/world/bankstones.js"></script>
   <script src="src/world/decor.js"></script>
   <script src="src/world/groundcover.js"></script>
   <script src="src/world/vegetation.js"></script>
@@ -458,9 +469,13 @@
   <script src="src/world/farmwork.js"></script>
   <script src="src/world/couriers.js"></script>
   <script src="src/world/boats.js"></script>
+  <script src="src/world/boathulls.js"></script>
+  <script src="src/world/unloading.js"></script>
+  <script src="src/world/fishing.js"></script>
   <script src="src/world/cartyards.js"></script>
   <script src="src/world/tombs.js"></script>
   <script src="src/world/streetlife.js"></script>
+  <script src="src/world/ruts.js"></script>
   <script src="src/world/streetdirt.js"></script>
   <script src="src/world/publicrooms.js"></script>
   <script src="src/world/seating.js"></script>
@@ -471,6 +486,7 @@
   <script src="src/world/streettalk.js"></script>
   <script src="src/world/bathers.js"></script>
   <script src="src/world/propkit.js"></script>
+  <script src="src/world/fencing.js"></script>
   <script src="src/world/props/trade.js"></script>
   <script src="src/world/props/home.js"></script>
   <script src="src/world/props/public.js"></script>
@@ -485,6 +501,7 @@
   <script src="src/world/props/people.js"></script>
   <script src="src/world/props/cat.js"></script>
   <script src="src/render/props.js"></script>
+  <script src="src/render/fences.js"></script>
   <script src="src/render/doors.js"></script>
   <script src="src/render/livedin.js"></script>
   <script src="src/render/leaves.js"></script>
@@ -498,6 +515,7 @@
   <script src="src/world/factories.js"></script>
   <script src="src/ecs/systems/order.js"></script>
   <script src="src/ecs/systems/player.js"></script>
+  <script src="src/ecs/systems/wading.js"></script>
   <script src="src/ecs/systems/world.js"></script>
   <script src="src/ecs/systems/maxrender.js"></script>
   <script src="src/ecs/systems/velarium.js"></script>
@@ -522,6 +540,7 @@
   <script src="src/ecs/systems/travelmark.js"></script>
   <script src="src/ecs/systems/audio.js"></script>
   <script src="src/ecs/systems/speech.js"></script>
+  <script src="src/ecs/systems/translation.js"></script>
   <script src="src/ecs/systems/editsession.js"></script>
   <script src="src/ecs/systems/roadedit.js"></script>
   <script src="src/ecs/systems/buildedit.js"></script>
@@ -531,11 +550,14 @@
   <script src="src/ecs/systems/paintedit.js"></script>
   <script src="src/ecs/systems/terrainedit.js"></script>
   <script src="src/ecs/systems/props.js"></script>
+  <script src="src/ecs/systems/fences.js"></script>
   <script src="src/ecs/systems/propedit.js"></script>
+  <script src="src/ecs/systems/fenceedit.js"></script>
   <script src="src/ecs/systems/recordedit.js"></script>
   <script src="src/ui/screen.js"></script>
   <script src="src/ui/widgets.js"></script>
   <script src="src/ui/quality.js"></script>
+  <script src="src/render/looks.js"></script>
   <script src="src/ui/progress.js"></script>
   <script src="src/ui/citymap.js"></script>
   <script src="src/ui/ringmap.js"></script>
@@ -548,6 +570,7 @@
   <script src="src/ui/explorepanel.js"></script>
   <script src="src/ui/coins.js"></script>
   <script src="src/ui/shot.js"></script>
+  <script src="src/ui/speechprint.js"></script>
   <script src="src/ui/photo.js"></script>
   <script src="src/ui/speechlog.js"></script>
   <script src="src/ui/iconlegend.js"></script>

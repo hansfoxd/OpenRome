@@ -1,5 +1,5 @@
 /**
- * SoundPanel: how loud the effects and the music are, and the switch for both, in a small panel over the key bar (P). Up and
+ * SoundPanel: how loud the effects and the music are, and the switch for both, in a small panel over the key bar, above Settings (P). Up and
  * down choose a slider, left and right move it, Space switches the sound off and on, and P or Esc closes the panel. The
  * settings have the same controls (ui/settings.js).
  *

@@ -1,5 +1,5 @@
 /**
- * What people say. A line is Latin with its English: "Date viam! | Make way!". The lines of the
+ * What people say. A line is Latin, or Greek in its own letters, with its English: "Date viam! | Make way!". The lines of the
  * troop leaders are the plan's `speech` records, chosen by who speaks and by what the column is doing; a named
  * character (world/characters.js) carries its own. Nothing here draws: ecs/systems/speech.js shows the bubbles.
  *
@@ -15,8 +15,11 @@
     wayAside: 2.6,
   };
 
-  /** Languages besides Latin that a character can speak: how the card names them, and whether they are written in runes. */
-  const LANGUAGES = { Germanic: { name: 'early West Germanic', runes: true } };
+  /**
+   * Languages besides Latin that people speak: how the card names them, whether they are written in runes, and whether their speakers
+   * are so `few` that they are asked to talk before the others (world/streettalk.js). Greek is written in Greek letters in the records.
+   */
+  const LANGUAGES = { Germanic: { name: 'early West Germanic', runes: true, few: true }, Greek: { name: 'Greek' } };
 
   /**
    * The runes of the Elder Futhark, drawn as strokes 10 high, so that they show without a font that has them:
@@ -58,8 +61,11 @@
     return out;
   }
 
-  /** A Latin line as it was carved: capitals, with V for U and I for J. For show only; the records keep the plain spelling. */
-  const carved = (text) => text.toUpperCase().replace(/U/g, 'V').replace(/J/g, 'I');
+  /**
+   * A line as it was carved: capitals, in Latin with V for U and I for J, in Greek without accents and breathings. One line may hold
+   * both. For show only; the records keep the plain spelling.
+   */
+  const carved = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/U/g, 'V').replace(/J/g, 'I');
 
   const cache = new Map();
 
@@ -145,27 +151,38 @@
 
   /**
    * What has been heard to the end: ids of `talks` records, kept in the browser, so that a later visit begins with what is new
-   * and a talk that follows another (`after`) can come. `heardAt` is when, by the game's clock, for those of this visit.
+   * and a talk that follows another (`after`) can come. `heardAt` is when, by the game's clock, for those of this visit. `begun`:
+   * those that were broken off after words of theirs had been on the screen, kept in the same way. They are not new any more.
    */
-  const HEARD = 'rome-heard', heard = new Set(), heardAt = new Map();
-  try { for (const id of JSON.parse(window.localStorage.getItem(HEARD) || '[]')) heard.add(id); } catch (e) { /* nothing kept, or no store */ }
+  const HEARD = 'rome-heard', BEGUN = 'rome-begun', heard = new Set(), begun = new Set(), heardAt = new Map();
+  for (const [key, set] of [[HEARD, heard], [BEGUN, begun]]) {
+    try { for (const id of JSON.parse(window.localStorage.getItem(key) || '[]')) set.add(id); } catch (e) { /* nothing kept, or no store */ }
+  }
+  function keep(key, set, id) {
+    if (set.has(id)) return;
+    set.add(id);
+    try { window.localStorage.setItem(key, JSON.stringify(Array.from(set))); } catch (e) { /* full, or no store */ }
+  }
 
   function hear(id, now) {
     heardAt.set(id, now);
-    if (heard.has(id)) return;
-    heard.add(id);
-    try { window.localStorage.setItem(HEARD, JSON.stringify(Array.from(heard))); } catch (e) { /* full, or no store */ }
+    keep(HEARD, heard, id);
   }
 
-  /** When a record was last said, for the choice of the next: `used` holds this visit, an earlier visit is long ago, and never is longest. */
-  const lastSaid = (used, id) => (used.has(id) ? used.get(id) : heard.has(id) ? -5e5 : -1e6);
+  /**
+   * When a record was last said, for the choice of the next: `used` holds this visit, an earlier visit is long ago, what was only
+   * begun before the player is longer ago, and never is longest.
+   */
+  const lastSaid = (used, id) => (used.has(id) ? used.get(id) : heard.has(id) ? -5e5 : begun.has(id) ? -7.5e5 : -1e6);
 
   /**
-   * A talk that was broken off, or said where the player did not see it, is as if it had not begun: `before` is what `used` held for it
-   * (undefined for nothing). It may be tried again after `wait` seconds.
+   * A talk that was said where the player did not see it is as if it had not begun: `before` is what `used` held for it (undefined
+   * for nothing). It may be tried again after `wait` seconds. One that was broken off after words of it were on the screen (`shown`)
+   * stays said: the player knows how it begins, and would meet the same words again and again where few records suit the place.
    */
   const later = new Map();
-  function unsaid(used, id, before, now, wait) {
+  function unsaid(used, id, before, now, wait, shown) {
+    if (shown) { keep(BEGUN, begun, id); return; }
     if (before === undefined) used.delete(id); else used.set(id, before);
     later.set(id, now + wait);
   }

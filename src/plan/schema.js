@@ -271,6 +271,7 @@
         { key: 'type', label: 'Type', type: 'select', options: WATER_TYPES, required: true },
         { key: 'state', label: 'State in AD 211', type: 'select', options: WATER_STATES, required: true },
         { key: 'surface', label: 'Water surface (m above sea level)', type: 'number' },
+        { key: 'stepsEdges', label: 'Steps down to the water', type: 'ints', hint: 'Open basin only. Edge numbers, edge 0 runs from corner 0 to 1: steps there instead of a wall and a parapet (world/canals.js)' },
       ].concat(identity, provenance),
     },
     watercourses: {
@@ -485,7 +486,7 @@
   /** Density variants (plan/blocks.js, VARIANTS): auto follows the density region. */
   const NB_DENSITIES = ['auto', 'dense', 'ordinary', 'sparse', 'outskirts', 'patrician', 'industrial', 'central', 'monumental'];
   /** Trades of an industrial quarter (plan/blocks.js, TRADES). */
-  const NB_TRADES = ['general', 'horrea', 'docks', 'tanning', 'pottery', 'mills', 'shipyard'];
+  const NB_TRADES = ['general', 'horrea', 'docks', 'tanning', 'pottery', 'mills', 'shipyard', 'riverside'];
   /** What sets a quarter apart: its trades, people, litter and sounds (plan/quarters.js, CHARACTERS). */
   const NB_CHARACTERS = ['auto', 'plain', 'subura', 'books', 'incense', 'velabrum', 'jewels', 'fashion', 'produce', 'port', 'marble', 'tanners', 'potters', 'mills', 'across', 'shows', 'road', 'quiet'];
   KINDS.neighbourhoods = {
@@ -498,7 +499,7 @@
       { key: 'place', label: 'Name on the screen', type: 'text', hint: 'What the place is called under the clock when the player is in it (plan/whereabouts.js). Blank takes the title' },
       { key: 'density', label: 'Density', type: 'select', options: NB_DENSITIES,
         hint: 'dense: tall court insulae, narrow alleys; ordinary: 2 to 3 floor shophouses and insulae; sparse: low houses, workshops, yards and gardens; outskirts: low houses, timber yards, garden plots, gaps; industrial: warehouses, quay sheds, workshops, open stacks (set a Trade); patrician: great houses with atrium and peristyle, horti, quiet wide lanes (K10); central: the monumental core, brick blocks of 3 to 5 floors wall to wall over an arcade of shops, paved lanes and courts (K34); monumental: no housing, shops behind tall stone arcades on a stepped platform, court warehouses and public halls, for the processional street (K38). Blank or auto follows the density region' },
-      { key: 'trade', label: 'Trade', type: 'select', options: NB_TRADES, hint: 'Industrial density only. horrea: court stores and long halls; docks: quay sheds and stacks; tanning: tanneries and vats; pottery: potters and kilns; mills: mills and granaries; shipyard: slip sheds and timber yards' },
+      { key: 'trade', label: 'Trade', type: 'select', options: NB_TRADES, hint: 'Industrial density only. horrea: court stores and long halls; docks: quay sheds and stacks; tanning: tanneries and vats; pottery: potters and kilns; mills: mills and granaries; shipyard: slip sheds and timber yards; riverside: stores and shops behind a covered walk along a street with arcades, and the bank before them kept open' },
       { key: 'character', label: 'Character', type: 'select', options: NB_CHARACTERS, hint: 'Which trades, people, litter and sounds are common here. Changes no building. Blank or auto follows the density and the trade' },
       { key: 'quality', label: 'State of repair', type: 'select', options: NB_QUALITIES, hint: 'Blank or auto takes it from the density region' },
       { key: 'mix', label: 'Mix', type: 'select', options: NB_MIXES, hint: 'tenements: more and taller insulae; houses: more shophouses and domus; trades: more workshops and taberna rows' },
@@ -618,7 +619,7 @@
       { key: 'title', label: 'Title', type: 'text', hint: 'What they are, for example Town crier; shown when aimed at' },
       { key: 'name', label: 'Name (a real person)', type: 'text', hint: 'Only for someone known from the sources; leave the title blank then' },
       { key: 'lines', label: 'Lines', type: 'longtext', required: true, hint: LINES_HINT },
-      { key: 'language', label: 'Language', type: 'select', options: ['Germanic'], hint: 'Blank is Latin. Germanic: the bubble is in runes, so write the line in Latin letters (\u00fe for th)' },
+      { key: 'language', label: 'Language', type: 'select', options: ['Germanic', 'Greek'], hint: 'Blank is Latin. Germanic: the bubble is in runes, so write the line in Latin letters (\u00fe for th). Greek: lines in Greek letters are shown in Greek capitals, the others as Latin' },
       { key: 'talksWith', label: 'Talks with', type: 'ids', ref: 'characters', single: true, hint: 'Another character close by, who names this one too: they answer each other, line for line' },
       { key: 'dress', label: 'Dress', type: 'select', options: ['tunic', 'toga', 'long dress', 'soldier', 'officer', 'towel'], hint: 'The plain clothes; Garment below says it more closely' },
       { key: 'garment', label: 'Garment', type: 'select', options: CLOTHES.GARMENTS, hint: 'In place of the plain one' },
@@ -672,7 +673,8 @@
       { key: 'staff', label: 'First speaker', type: 'text', hint: 'With staff above: the title of a character in a bath or a popina, for example Masseur. Blank: two bathers or guests' },
       { key: 'who', label: 'Hours', type: 'select', options: ['any', 'women', 'men'], required: true, hint: 'women: only in the women\u2019s hours; men: only in the men\u2019s. In the street: only between women, or men' },
       { key: 'lines', label: 'Lines', type: 'longtext', required: true, hint: LINES_HINT + '. The two speakers take turns, the first line is the first speaker\u2019s' },
-      { key: 'language', label: 'Language', type: 'select', options: ['Germanic'], hint: 'Blank is Latin. Germanic: only between those who speak it, in runes, so write the line in Latin letters (\u00fe for th)' },
+      { key: 'language', label: 'Language', type: 'select', options: ['Germanic', 'Greek'], hint: 'Blank is Latin. Only between those who speak it. Germanic: in runes, so write the line in Latin letters (\u00fe for th). Greek: write the line in Greek letters, with ; for a question' },
+      { key: 'mixed', label: 'Across two languages (1 = yes)', type: 'int', min: 0, max: 1, hint: 'In the street, with a language above: only the first speaker has it, and the lines of the second are in Latin' },
       { key: 'at', label: 'Only in these buildings', type: 'ids', ref: 'landmarks', hint: 'Blank: in all of them. In the street: only near these' },
       { key: 'hourFrom', label: 'Said from (hour, 0 to 24)', type: 'number', min: 0, max: 24, hint: 'Blank: at every hour. 19 to 5 runs through the night' },
       { key: 'hourTo', label: 'Said until (hour, 0 to 24)', type: 'number', min: 0, max: 24 },
@@ -737,6 +739,29 @@
       { key: 'description', label: 'Short description', type: 'text', maxLength: DESCRIPTION_LENGTH, hint: 'Shown under the crosshair in place of the usual words' },
       { key: 'unlisted', label: 'Left off map and menus (1 = yes)', type: 'int', min: 0, max: 1, hint: 'For a find: no name on the map, no icon, not in the travel menu. One has to come upon it' },
     ].concat(identity.filter((f) => f.key !== 'description')),
+  };
+
+  /**
+   * Fences, railings, low walls and hedges drawn in the builder (render/fences.js), of the kinds in plan/fencekinds.js. Besides the fields:
+   * `openings`, the gaps in it: [{ at: [x, z], width, gate: 'open' or 'shut', or none }]; `lifts`, how far each of its posts stands
+   * above the bare ground, on steps and floors; left out if all stand on the ground.
+   */
+  const FENCES = Rome.fenceKinds || null; // as PROPS above
+  const fenceOf = (r) => (FENCES && FENCES.get(r.kind)) || null;
+  KINDS.fences = {
+    label: 'Fence', plural: 'Fences', prefix: 'fence', category: 'street furniture',
+    defaults: { kind: 'marble' },
+    title: (r) => r.name || (fenceOf(r) ? fenceOf(r).title : r.kind),
+    about: (r) => (fenceOf(r) ? fenceOf(r).about : ''),
+    tag: () => 'Invented',
+    geometry: { key: 'points', shape: 'line', frame: 'world' },
+    fields: [
+      { key: 'kind', label: 'Type', type: 'select', options: FENCES ? FENCES.names : [], required: true },
+      { key: 'name', label: 'Name', type: 'text', hint: 'For one with a name of its own; blank is the name of the type' },
+      { key: 'height', label: 'Height (m)', type: 'number', min: FENCES ? FENCES.HEIGHT[0] : 0.4, max: FENCES ? FENCES.HEIGHT[1] : 3, hint: 'Blank is usual for the type' },
+      { key: 'closed', label: 'Joined into a ring (1 = yes)', type: 'int', min: 0, max: 1, hint: 'The last corner is joined to the first' },
+      { key: 'description', label: 'Short description', type: 'text', maxLength: DESCRIPTION_LENGTH, hint: 'Shown under the crosshair in place of the usual words' },
+    ],
   };
 
   /**

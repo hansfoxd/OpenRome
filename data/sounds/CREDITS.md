@@ -2,7 +2,7 @@
 
 The sounds in this folder, by who made them. The music is at the end, and its terms are different. All the other sounds are CC0 1.0 (public domain dedication, http://creativecommons.org/publicdomain/zero/1.0/): they may be used, changed and passed on, also with a game that is sold or open source, and no credit is needed. It is given all the same.
 
-`street.js`, `beds.js` and `games.js` are cut by `tools/sfx/build_recordings.py` from these, all on Freesound (read 23 Dec 2026):
+`street.js`, `beds.js`, `games.js` and `water.js` are cut by `tools/sfx/build_recordings.py` from these, all on Freesound (read 23 Dec 2026):
 
 | Sound | Recording | By |
 | --- | --- | --- |
@@ -72,6 +72,10 @@ The sounds in this folder, by who made them. The music is at the end, and its te
 | Thunder | [Distant Thunder 2](https://freesound.org/people/Fission9/sounds/581123/) | Fission9 |
 | War horn or trumpet | [war horn.wav](https://freesound.org/people/adharca/sounds/539956/) | adharca |
 | War horn or trumpet | [Distant War Horn.wav](https://freesound.org/people/DeVern/sounds/512490/) | DeVern |
+| Water: splash | [jump into water splash sound.wav](https://freesound.org/people/NIkhill%20Kumar/sounds/320330/) | NIkhill Kumar |
+| Water: splash | [Big Water Splash](https://freesound.org/people/qubodup/sounds/442773/) | qubodup |
+| Water: swimming | [POOL SWIMMING R-L](https://freesound.org/people/tbsounddesigns/sounds/530158/) | tbsounddesigns |
+| Water: wading | [Wading in Shallow Water.wav](https://freesound.org/people/ryansitz/sounds/342932/) | ryansitz |
 | Weapon swung | [Swinging staff whoosh (strong) 05.wav](https://freesound.org/people/Nightflame/sounds/422510/) | Nightflame |
 | Weapon swung | [Whoosh 03](https://freesound.org/people/velcronator/sounds/733890/) | velcronator |
 | Whip | [Mixed Whip Crack 1.wav](https://freesound.org/people/peterbullmusic/sounds/351267/) | peterbullmusic |

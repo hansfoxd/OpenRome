@@ -22,15 +22,26 @@
   function material(key, make) {
     return mats[key] || (mats[key] = make());
   }
+  let rimmed = null; // a square with a dark rim, which keeps it in sight on pale ground
+  const rim = () => {
+    if (rimmed) return rimmed;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = c.height = 32;
+    g.fillStyle = '#1c1812';
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle = '#fff';
+    g.fillRect(5, 5, 22, 22);
+    return (rimmed = new THREE.CanvasTexture(c));
+  };
   const points = (color, size) => material('p' + color + ',' + size, () => new THREE.PointsMaterial({
-    color, size, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false,
+    color, map: size > 7 ? rim() : null, size: size > 7 ? size + 3 : size, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false,
   }));
   const lines = (color, opacity) => material('l' + color + ',' + opacity, () => new THREE.LineBasicMaterial({
     color, depthTest: false, depthWrite: false, fog: false, transparent: true, opacity,
   }));
 
   /** The mark where a point would be added: a plus on a square. */
-  const plus = () => material('plus', () => {
+  const plus = (color = P.roadHandleHot, size = 18) => material('plus' + color + ',' + size, () => {
     const c = document.createElement('canvas'), g = c.getContext('2d');
     c.width = c.height = 32;
     g.fillStyle = '#fff';
@@ -38,7 +49,7 @@
     g.fillStyle = '#1c1812';
     g.fillRect(13, 5, 6, 22);
     g.fillRect(5, 13, 22, 6);
-    return new THREE.PointsMaterial({ color: P.roadHandleHot, map: new THREE.CanvasTexture(c), size: 18, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false });
+    return new THREE.PointsMaterial({ color, map: new THREE.CanvasTexture(c), size, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false });
   });
 
   const POST = 12; // metres a post stands above its point
@@ -53,6 +64,8 @@
    *   mids              the places halfway that add a point
    *   hot, sel          the point under the pointer, and the one that was clicked last (indexes or -1)
    *   hotMid            the halfway place under the pointer
+   *   marked            further places that can be taken hold of: [{ p, on, plus }], `on` if it is picked or under the pointer
+   *   width             of the thing being edited, if it is shown as a band
    *   draft             { points, closed, width, next } of what is being drawn, or null; `next` is where the pointer adds
    *   adds              where a right click would add a point: [x, z] or null
    *   cursor            [x, z] or null
@@ -85,8 +98,15 @@
     };
     const shapeOf = (pts, closed, straight) => (closed ? pts.concat([pts[0]]) : straight || pts.length < 2 ? pts : Rome.roadnet.curve(pts, 2));
 
+    /** A line as wide as it is. */
+    const strip = (path, width) => {
+      put(sheet(P.roadCursor, 0.35), band(terrain, path, width, LIFT), THREE.Mesh);
+      for (const side of [-1, 1]) put(lines(P.roadCursor, 0.8), along(offset(path, (side * width) / 2), []), THREE.LineSegments);
+    };
+
     const pts = state.points || [];
     if (state.record && pts.length) {
+      if (state.width && pts.length > 1) strip(shapeOf(pts, state.closed, state.straight), state.width);
       if (pts.length > 1) put(lines(P.roadLine, 0.85), along(shapeOf(pts, state.closed, state.straight), []), THREE.LineSegments);
       const box = state.kind === 'landmarks' ? modelOutline(state.record) : null;
       if (box) put(lines(P.roadLine, 0.85), along(box.concat([box[0]]), []), THREE.LineSegments);
@@ -103,8 +123,10 @@
         put(points(P.roadHandleHot, 18), hot, THREE.Points);
         const mids = [], midHot = [];
         (state.mids || []).forEach((m, i) => (i === state.hotMid ? midHot : mids).push(...at(m[0], m[1], 0.4)));
-        put(points(P.roadLine, 6), mids, THREE.Points);
+        put(points(P.roadLine, state.width ? 8 : 6), mids, THREE.Points);
         put(points(P.roadHandleHot, 14), midHot, THREE.Points);
+        for (const on of [false, true]) put(points(on ? P.roadHandleHot : P.roadCursor, on ? 17 : 13), (state.marked || []).filter((m) => m.on === on && !m.plus).flatMap((m) => at(m.p[0], m.p[1], 0.4)), THREE.Points);
+        for (const on of [false, true]) put(plus(on ? P.roadHandleHot : P.roadCursor, on ? 22 : 18), (state.marked || []).filter((m) => m.on === on && m.plus).flatMap((m) => at(m.p[0], m.p[1], 0.4)), THREE.Points);
         if (state.adds) put(plus(), at(state.adds[0], state.adds[1], 0.4), THREE.Points);
       }
     }
@@ -114,8 +136,7 @@
       if (all.length > 1) {
         const path = shapeOf(all, d.closed && all.length > 2, d.straight);
         put(lines(P.roadLine, 0.95), along(path, []), THREE.LineSegments);
-        if (d.width) put(sheet(P.roadCursor, 0.35), band(terrain, path, d.width, LIFT), THREE.Mesh);
-        if (d.width) for (const side of [-1, 1]) put(lines(P.roadCursor, 0.8), along(offset(path, (side * d.width) / 2), []), THREE.LineSegments);
+        if (d.width) strip(path, d.width);
       }
       put(points(P.roadHandle, 11), d.points.flatMap((p) => at(p[0], p[1], 0.4)), THREE.Points);
     }

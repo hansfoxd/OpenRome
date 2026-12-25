@@ -9,7 +9,8 @@
  *   ends      a headwall with an arch where a covered canal carries on; a sill where a basin feeds it; else a plain wall
  *
  * An open basin (`waters.js`, type `basin`, no `surface`) is dug out the same way: its water lies just over the lowest ground
- * on its outline (world/water.js draws it), so without the cut any higher ground would bury it.
+ * on its outline (world/water.js draws it), so without the cut any higher ground would bury it. Along the edges in `stepsEdges` it has steps
+ * down into the water instead of a wall.
  *
  * Covered canals draw nothing. Grade D for every dimension but the width.
  */
@@ -30,6 +31,7 @@
     deck: 0.35,       // thickness of a street's paving over the water
     rail: 0.35,       // thickness of the parapets along a crossing street
     arch: { r: 1.3, tunnel: 4, under: 0.35 },
+    steps: { rise: 0.24, tread: 0.36, under: 0.6 }, // at most so high, so deep, and so far down under the water
   };
   const UP = [0, 1, 0];
 
@@ -248,6 +250,8 @@
       const k = D.wall / Math.max(0.3, 1 + a[0] * b[0] + a[1] * b[1]);
       return [p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k];
     });
+    // the edges with steps, by the numbers of the record's own outline
+    const turned = ring !== rec.polygon, stepped = new Set((rec.stepsEdges || []).map((k) => (turned ? (2 * n - 2 - k) % n : k)));
     const contour = off.map((q) => new THREE.Vector2(q[0], q[1]));
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) cover.push([off[i], off[j], off[k]]);
     for (let i = 0; i < n; i++) {
@@ -266,13 +270,28 @@
       cuts.sort((p, q) => p - q);
       const at = (o, f) => (o ? [oa[0] + (ob[0] - oa[0]) * f, oa[1] + (ob[1] - oa[1]) * f] : [a[0] + d[0] * d[2] * f, a[1] + d[1] * d[2] * f]);
       const out = [d[1] * flip, 0, -d[0] * flip], inn = [-out[0], 0, -out[2]];
+      const high = (f) => Math.max(...[0, 1].map((o) => { const q = at(o, f); return ground.heightAt(q[0], q[1]); }));
+      const low = y - D.steps.under, flight = stepped.has(i) ? Math.ceil((Math.max(...cuts.map(high)) - low) / D.steps.rise) : 0;
       for (let k = 0; k < cuts.length - 1; k++) {
         const f0 = cuts[k], f1 = cuts[k + 1], m = (f0 + f1) / 2;
         if (f1 - f0 < 1e-6 || gaps.some((g) => m > g[0] && m < g[1])) continue;
-        const g = [f0, f1].map((f) => Math.max(...[0, 1].map((o) => { const q = at(o, f); return ground.heightAt(q[0], q[1]); })));
+        const g = [f0, f1].map(high);
         const V = (o, j, h) => { const q = at(o, j ? f1 : f0); return [q[0], h, q[1]]; };
         const items = [];
         const quad = (p, q, r, s, nn, key) => items.push({ v: [p, q, r], n: nn, k: key, solid: true }, { v: [p, r, s], n: nn, k: key, solid: true });
+        if (flight) { // the coping, level with the ground, and the steps from it into the water, all as long as the edge
+          const S = (s, j, h) => { const q = at(0, j ? f1 : f0); return [q[0] + inn[0] * s * D.steps.tread, h, q[1] + inn[2] * s * D.steps.tread]; };
+          const H = (s) => g.map((h) => h + 0.02 - ((h + 0.02 - low) * s) / flight);
+          quad(S(0, 0, g[0] + 0.02), S(0, 1, g[1] + 0.02), V(1, 1, g[1] + 0.02), V(1, 0, g[0] + 0.02), UP, 'travertine');
+          quad(V(1, 0, g[0] - D.skirt), V(1, 1, g[1] - D.skirt), V(1, 1, g[1] + 0.02), V(1, 0, g[0] + 0.02), out, 'travertine');
+          for (let s = 0; s < flight; s++) {
+            const a = H(s), b = H(s + 1);
+            quad(S(s, 0, b[0]), S(s, 1, b[1]), S(s, 1, a[1]), S(s, 0, a[0]), inn, 'travertine');
+            quad(S(s, 0, b[0]), S(s, 1, b[1]), S(s + 1, 1, b[1]), S(s + 1, 0, b[0]), UP, 'travertine');
+          }
+          put(rec, at(0, m), items, 'waters');
+          continue;
+        }
         const line = g.map((h) => Math.max(h - D.coping, y + 0.05)), top = g.map((h) => h + D.parapet);
         quad(V(0, 0, y - D.below), V(0, 1, y - D.below), V(0, 1, line[1]), V(0, 0, line[0]), inn, 'tufa');
         quad(V(0, 0, line[0]), V(0, 1, line[1]), V(0, 1, top[1]), V(0, 0, top[0]), inn, 'travertine');

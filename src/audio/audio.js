@@ -8,6 +8,7 @@
  *   running   what goes on without a break: the talk of a street, a market or a popina, a quiet lane, the night, the wind, the river,
  *             rain, and from their own places fountains, carts and a horse at a gallop   city.bed.*
  *   step      the walker's feet, one per half stride, both on landing       city.step.*, city.land
+ *   wade      the same in water, stroke a swimmer's arms, splash a fall into it   city.wade, city.stroke, city.splash
  *   work      the trades of the shops and houses round one                  city.hammer, city.mallet, city.work.*; chime made in code
  *   call      animals: sparrows, pigeons, dogs, hens, donkeys, flies        city.bird, city.coo, city.wings, city.dog, city.hens, city.donkey, city.fly
  *   hoof      the horse of a courier at a trot, one stride at a time        city.hoof
@@ -334,6 +335,21 @@
       if (ground === 'grass') this._play('step.rustle', this.master, { level: v * (1 - 0.4 * wet) });
       // On wet ground the foot slaps through a film of water: a short, soft, bright splash.
       if (wet > 0.3) this._burst(this.master, 'bandpass', 2600 * (0.85 + Math.random() * 0.3), 0.6, 0.09, 0.06 * v * wet);
+    }
+
+    /** One step through water, `depth` m deep: duller the deeper it is. */
+    wade(speed, depth) {
+      if (this.live) this._play('wade', this.master, { level: 0.5 + 0.5 * Math.min(1, speed / 4), rate: 1.08 - 0.16 * Math.min(1, depth / 1.3) + 0.06 * Math.min(1, speed / 5) });
+    }
+
+    /** One stroke of a swimmer. */
+    stroke(speed) {
+      if (this.live) this._play('stroke', this.master, { level: 0.6 + 0.4 * Math.min(1, speed / 3) });
+    }
+
+    /** A fall into water: `strong` 0 (a step down) to 1 (off a bridge). */
+    splash(strong) {
+      if (this.live) this._play('splash', this.master, { level: 0.3 + 0.7 * strong, rate: 1.25 - 0.3 * strong });
     }
 
     /**

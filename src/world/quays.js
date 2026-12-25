@@ -9,7 +9,7 @@
  *   mooring   a travertine block that bulges from the face every 9 m, for the ships' ropes
  *   steps     a stair down to the water every 70 m, as the Emporium had (Wikipedia, Roman Emporium)
  *
- *   cranes    a wooden tripod crane with a treadwheel house, a jib over the water and a hanging load, every 120 m
+ *   cranes    the platform of a crane every 120 m; the crane that turns on it works with the boats (world/unloading.js)
  *   barges    a flat river barge moored along a straight run of the face, every 90 m, one in three with amphorae aboard
  *   amphorae  a stack of amphorae (K19 part) on the paving strip, every 36 m
  *   outlet    the arched mouth of the Cloaca Maxima where its line meets the river bank (K36)
@@ -31,17 +31,20 @@
     set: 0.15,         // the face stands this far inside the water's edge
     wall: 1.2,         // thickness of the face
     paving: 3.5,       // width of the paved strip, coping included
+    guests: 58,        // m at the end of the longest quay kept clear of steps, cranes and barges, for ships on a visit (world/warships.js)
+    open: 9,           // depth of the working ground along the edge, which nothing is built on
     coping: 0.9,       // width of the travertine coping
     freeMin: 1.8,      // quay top above the water, at least
     freeMax: 4.5,      // and at most
+    stepUp: 0.3,       // from one piece to the next, at most
     mooringEvery: 9,
     mooring: { len: 0.7, proud: 0.35, deep: 0.15, high: 0.4, drop: 0.5 },
     stairEvery: 70,
     stair: { half: 1.5, rise: 0.2, tread: 0.32 },
     bridgeMargin: 6,   // a quay keeps this far from the side of a bridge (cutwaters, parapets)
-    crane: { every: 120, first: 45, leg: 1.0, high: 6.0, jib: 6.4, mast: 2.9, house: [1.1, 1.2, 2.4] },
-    barge: { every: 90, first: 25, len: 11, half: 1.5, halfBottom: 1.1, high: 0.65, draft: 0.45, off: 0.9, rake: 1.0, aligned: 0.985 },
-    amph: { every: 36, first: 14, in: 1.3 },
+    crane: { every: 120, first: 45, in: 2.2, half: 1.15, clear: 12 }, // its post stands this far in from the face, on a platform of twice `half`
+    barge: { every: 90, first: 25, len: 11, half: 1.5, halfBottom: 1.1, high: 0.65, draft: 0.45, off: 0.9, rake: 1.0, aligned: 0.985, clear: 9 },
+    amph: { every: 36, first: 14, in: 2.7 },
     outlet: { reach: 80, half: 4.5, depth: 3.0, tunnel: 3.5, r: 1.65, ring: 0.5, invert: 0.15, springing: 1.3, headTop: 4.4 },
     landing: { reach: 18, ramp: 5, rampTread: 1.0, tread: 0.4 }, // wide landing steps (Portus Tiberinus) and the ramp beside them
   };
@@ -71,6 +74,9 @@
     );
     return { rivers, zones };
   }
+
+  /** The quarters that keep the bank before them open without a quay: stores and shops that look on the river over a covered walk (plan/blocks.js, TRADES). */
+  const openBanks = (plan) => plan.records('neighbourhoods').filter((r) => r.density === 'industrial' && r.trade === 'riverside' && ringOk(r.polygon));
 
   /** Bridge landmarks (`bridge` {length, width, landing}): centre, axis, left normal and the half width kept clear. */
   function bridges(plan) {
@@ -110,8 +116,8 @@
    * Bank pieces: [{ id, a, b, n, water, zone }] with a to b along the edge and `n` the unit normal pointing
    * onto the land. Edges are cut into pieces of at most D.step.
    */
-  function banks(plan) {
-    const { rivers, zones } = sources(plan);
+  function banks(plan, zones = sources(plan).zones, near = D.near) {
+    const { rivers } = sources(plan);
     const out = [];
     const brs = bridges(plan);
     const lands = landings(brs, rivers);
@@ -135,7 +141,7 @@
           const cx = (p[0] + q[0]) / 2 + n[0] * 3, cz = (p[1] + q[1]) / 2 + n[1] * 3;
           const mx2 = (p[0] + q[0]) / 2, mz2 = (p[1] + q[1]) / 2;
           if (brs.some((br) => onBridge(br, mx2, mz2) || onBridge(br, cx, cz))) continue; // never wall across a bridge
-          let zone = zones.find((z) => ringDistance(cx, cz, z.polygon) <= D.near);
+          let zone = zones.find((z) => ringDistance(cx, cz, z.polygon) <= near);
           const land = lands.find((l) => Math.hypot(mx2 - l.p[0], mz2 - l.p[1]) <= D.landing.reach);
           if (!zone && land) zone = { id: 'landing-' + land.id };
           if (!zone) continue;
@@ -197,6 +203,25 @@
     }
   }
 
+  /**
+   * How high each piece lies, as `top`, with `low`, the lowest ground under its paving. The top is the ground a few metres inland,
+   * within bounds, so the paving never sinks below it; along a run it changes by no more than a step a person can take.
+   */
+  function level(list, ground) {
+    for (const b of list) {
+      let hi = -Infinity, lo = Infinity;
+      for (const back of [1, 3, D.paving]) for (const u of [0, 0.5, 1]) {
+        const h = ground.heightAt(b.a[0] + (b.b[0] - b.a[0]) * u + b.n[0] * (D.set + back), b.a[1] + (b.b[1] - b.a[1]) * u + b.n[1] * (D.set + back));
+        hi = Math.max(hi, h); lo = Math.min(lo, h);
+      }
+      b.top = Math.min(Math.max(hi + 0.05, b.water + D.freeMin), b.water + D.freeMax);
+      b.low = lo;
+    }
+    const joined = (p, q) => Math.hypot(p.b[0] - q.a[0], p.b[1] - q.a[1]) < 0.1;
+    for (let k = 1; k < list.length; k++) if (joined(list[k - 1], list[k])) list[k].top = Math.max(list[k].top, list[k - 1].top - D.stepUp);
+    for (let k = list.length - 2; k >= 0; k--) if (joined(list[k], list[k + 1])) list[k].top = Math.max(list[k].top, list[k + 1].top - D.stepUp);
+  }
+
   /** The face, paving and moorings of one piece, and the stairs when `stairAt` is a metre along it. */
   function build(b, ground, items, stairAt) {
     const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
@@ -206,16 +231,7 @@
     const sg = b.n[0] * -d[1] + b.n[1] * d[0] > 0 ? 1 : -1;
     const tr = (t0, t1) => (sg > 0 ? [t0, t1] : [-t1, -t0]);
 
-    // The quay top: the ground a few metres inland, within bounds, so the paving never sinks below it.
-    let hi = -Infinity, lo = Infinity;
-    for (const back of [1, 3, D.paving]) {
-      for (const s of [0, len / 2, len]) {
-        const q = sh.p(s, 0, sg * (D.set + back));
-        const h = ground.heightAt(q[0], q[2]);
-        hi = Math.max(hi, h); lo = Math.min(lo, h);
-      }
-    }
-    const top = Math.min(Math.max(hi + 0.05, b.water + D.freeMin), b.water + D.freeMax);
+    const top = b.top, lo = b.low;
     const base = b.water - D.below;
 
     const w = tr(D.set, D.set + D.wall);
@@ -270,35 +286,12 @@
     return { len, d, sg };
   }
 
-  /**
-   * A wooden crane at `s` metres along the piece, on the paving: a tripod of three legs, a treadwheel house
-   * beside it, a jib reaching over the water with a brace, a counter-arm, and a rope with a block of stone.
-   */
-  function crane(b, top, s, items, seed) {
-    const { d, sg } = frame(b);
-    const C = D.crane, y0 = top - 0.05;
-    const sh = new Shape(b.a, d, items);
-    const T = (tl) => sg * tl;
-    const m = D.set + C.mast;
-    const peak = [s, y0 + C.high, T(m)];
-    sh.prism([s - C.leg, y0 - 0.3, T(D.set + 1.9)], peak, 0.3, 'timber', true);
-    sh.prism([s + C.leg, y0 - 0.3, T(D.set + 1.9)], peak, 0.3, 'timber', true);
-    sh.prism([s, y0 - 0.3, T(D.set + 4.4)], peak, 0.3, 'timber', true);
-    sh.prism([s, y0 + C.high - 0.7, T(m)], [s, y0 + C.high + 1.1, T(D.set - C.jib + 3)], 0.32, 'wood_weathered');
-    sh.prism([s, y0 + 3.6, T(m)], [s, y0 + C.high + 0.6, T(D.set - 1.7)], 0.16, 'wood_weathered');
-    sh.prism([s, y0 + C.high - 0.7, T(m)], [s, y0 + C.high - 1.5, T(D.set + 4.4)], 0.25, 'wood_weathered');
-    // the treadwheel house, against the legs
-    const [hs, ht, hy] = C.house;
-    const t0 = D.set + 2.4;
-    const tt = sg > 0 ? [T(t0), T(t0 + ht)] : [T(t0 + ht), T(t0)];
-    sh.box(s + C.leg + 0.4, s + C.leg + 0.4 + hs * 1.6, tt[0], tt[1], y0 - 0.2, y0 + hy, 'timber');
-    // rope and a stone block over the water; the block is lowered on some cranes
-    const tip = D.set - C.jib + 3;
-    const drop = 3.1 + seed * 2.2;
-    sh.prism([s, y0 + C.high + 1.0, T(tip)], [s, y0 + C.high + 1.0 - drop, T(tip)], 0.06, 'hemp');
-    const by = y0 + C.high + 1.0 - drop;
-    const bt = sg > 0 ? [T(tip - 0.45), T(tip + 0.45)] : [T(tip + 0.45), T(tip - 0.45)];
-    sh.box(s - 0.45, s + 0.45, bt[0], bt[1], by - 0.6, by, 'travertine', false);
+  /** The platform of a crane at `s` metres along the piece, and the ring on it that the crane turns on: what turns is drawn by render/boats.js, as it works (world/unloading.js). */
+  function crane(b, top, s, items) {
+    const { d, sg } = frame(b), C = D.crane, y0 = top - 0.05, sh = new Shape(b.a, d, items), m = D.set + C.in;
+    const at = (w) => (sg > 0 ? [m - w, m + w] : [-m - w, -m + w]);
+    for (const [w, h0, h1, k] of [[C.half, -0.2, 0.3, 'timber'], [C.half * 0.62, 0.3, 0.42, 'wood_weathered']]) { const t = at(w); sh.box(s - w, s + w, t[0], t[1], y0 + h0, y0 + h1, k); }
+    return { x: b.a[0] + d[0] * s + b.n[0] * m, z: b.a[1] + d[1] * s + b.n[1] * m, top: y0, n: b.n };
   }
 
   /** A flat river barge lying along the face at `s` (its middle), the water at `water`. */
@@ -454,28 +447,42 @@
 
     // Walk each reach's edges in order, so that moorings, steps and gear keep their spacing along a run.
     let cum = 0, nextStair = D.stairEvery / 2;
+    const last = { stair: -99, crane: -99, barge: -99 }; // m along the walk: steps keep clear of the boats that lie at a crane or are moored for good
+    plan._quayStairs = []; // where steps go down to the water, [x, z]
     let nextCrane = D.crane.first, nextBarge = D.barge.first, nextAmph = D.amph.first;
     const list = banks(plan);
+    level(list, ground);
     const same = (p, q) => p && q && p.rec === q.rec && Math.hypot(p.b[0] - q.a[0], p.b[1] - q.a[1]) < 0.01;
     const dirOf = (p) => { const l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) || 1; return [(p.b[0] - p.a[0]) / l, (p.b[1] - p.a[1]) / l]; };
+    plan._quayTops = []; // the pieces with a paved strip, and how high it lies; and where the cranes stand (world/unloading.js)
+    plan._quayCranes = [];
     plan._quayBarges = []; // where the moored barges lie, [x, z]: the boats of the river keep off them (world/boats.js)
+    const visit = new Set(guests(list, bridges(plan)));
+    plan._quayGuests = Array.from(visit);
     list.forEach((b, k) => {
       const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
       b.cum = cum;
       let stairAt = null;
-      if (cum + len > nextStair) { stairAt = Math.max(0, nextStair - cum); nextStair += D.stairEvery; }
+      const steps = Math.max(0, nextStair - cum);
+      if (steps < len && !visit.has(b) && cum + steps - last.crane > D.crane.clear && cum + steps - last.barge > D.barge.clear) {
+        stairAt = steps; last.stair = cum + steps; nextStair = Math.max(nextStair, cum) + D.stairEvery;
+        plan._quayStairs.push([b.a[0] + ((b.b[0] - b.a[0]) * steps) / len, b.a[1] + ((b.b[1] - b.a[1]) * steps) / len]);
+      }
       const items = [];
       const { top } = build(b, ground, items, stairAt);
+      plan._quayTops.push({ a: b.a, b: b.b, n: b.n, top });
       const seed = hash(b.id);
       if (!b.landing) {
+        const taken = visit.has(b);
         if (cum + len > nextAmph) { const s = Math.min(Math.max(nextAmph - cum, 1), len - 1); amphorae(b, top, s, items, seed); nextAmph += D.amph.every; }
-        if (cum + len > nextCrane && stairAt === null && len > 6) { crane(b, top, Math.min(Math.max(nextCrane - cum, 3), len - 3), items, seed); nextCrane += D.crane.every; }
-        if (cum + len > nextBarge && len > 6) {
+        if (!taken && cum + len > nextCrane && cum - last.stair > D.crane.clear && len > 6) { last.crane = cum + len; plan._quayCranes.push(crane(b, top, Math.min(Math.max(nextCrane - cum, 3), len - 3), items)); nextCrane += D.crane.every; }
+        if (!taken && cum + len > nextBarge && len > 6 && cum + len / 2 - last.stair > D.barge.clear) {
           // only along a straight run, where the hull lies parallel to the face
           const p = list[k - 1], q = list[k + 1], dd = dirOf(b);
           const ok = same(p, b) && same(b, q) && dirOf(p)[0] * dd[0] + dirOf(p)[1] * dd[1] > D.barge.aligned && dirOf(q)[0] * dd[0] + dirOf(q)[1] * dd[1] > D.barge.aligned;
           nextBarge += ok ? D.barge.every : 10;
           if (ok) {
+            last.barge = cum + len / 2;
             barge(b, len / 2, items, hash(b.id + 'b'));
             const out = D.barge.off + D.barge.half;
             plan._quayBarges.push([(b.a[0] + b.b[0]) / 2 - b.n[0] * out, (b.a[1] + b.b[1]) / 2 - b.n[1] * out]);
@@ -487,7 +494,32 @@
       put('quay-' + b.rec.id + '~' + b.zone.id, mid, items);
     });
     outlet(plan, ground, sources(plan).rivers, put);
-    return { pieces: Array.from(pieces.values()), cover: [], standins };
+    return { pieces: Array.from(pieces.values()), cover: [], standins, shapes: working(list.concat(banks(plan, openBanks(plan), 2).filter((b) => !b.landing && !list.some((q) => q.id === b.id)))) };
+  }
+
+  /** The pieces of the stretch for ships on a visit: the end of the longest run of quay that is nearer to a bridge. */
+  function guests(list, brs) {
+    let run = [], best = [], long = 0;
+    const length = (r) => r.reduce((t, b) => t + Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]), 0);
+    list.forEach((b, k) => {
+      const p = list[k - 1];
+      if (!p || p.rec !== b.rec || Math.hypot(p.b[0] - b.a[0], p.b[1] - b.a[1]) > 0.1) run = [];
+      run.push(b);
+      if (length(run) > long) { long = length(run); best = run; }
+    });
+    if (long < D.guests * 3 || !brs.length) return [];
+    const far = (p) => Math.min(...brs.map((br) => Math.hypot(br.c[0] - p[0], br.c[1] - p[1]))), from = far(best[0].a) < far(best[best.length - 1].b) ? best.slice() : best.slice().reverse(), out = [];
+    while (from.length && length(out) < D.guests) out.push(from.shift());
+    return out;
+  }
+
+  /** The open ground along the quays and before the riverside stores, as occupancy shapes: the houses and stores laid out after them stand back from it. */
+  function working(list) {
+    return list.filter((b) => !b.landing).map((b) => {
+      const l = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]), d = [(b.b[0] - b.a[0]) / l, (b.b[1] - b.a[1]) / l];
+      const at = (s, m) => [b.a[0] + d[0] * s + b.n[0] * m, b.a[1] + d[1] * s + b.n[1] * m]; // a metre over at either end closes the bends
+      return { kind: 'quays', record: null, ring: [at(-1, 0), at(l + 1, 0), at(l + 1, D.open), at(-1, D.open)], cover: false };
+    });
   }
 
   /** Draws a piece into `mb`. Model parts (amphorae) are left out beyond the near level of detail. */

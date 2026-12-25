@@ -11,8 +11,8 @@
 
   const REACH = 12; // m from a place or a line that still picks it
   // Kinds left out: `fragments` are outlines on the Marble Plan's wall, not in the city: editor.html has those.
-  // `groundshape` has the Terrain tab, which comes after this one.
-  const NOT_HERE = new Set(['fragments', 'groundshape']);
+  // `groundshape` and `fences` have tabs of their own, which come after this one.
+  const NOT_HERE = new Set(['fragments', 'groundshape', 'fences']);
 
   /** By kind: what `(mode, live)` draws again; it returns chunk keys. `live`: while something is dragged. */
   const REDRAW = {

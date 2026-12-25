@@ -302,7 +302,8 @@ LANDFORMS = [
 ]
 
 # name, type, state, width, waypoints routed along the lowest ground, grade, source keys, short description, notes
-EURIPUS = [(-860, -440), (-1083, -433), (-1380, -640), (-1649.9, -909.9)]
+EURIPUS_HEAD = [(-846, -424), (-934, -425), (-955, -436.5), (-1054.9, -433.9)]  # from the lake, south of the Odeon of Domitian
+EURIPUS = [EURIPUS_HEAD[0], (-1083, -433), (-1380, -640), (-1649.9, -909.9)]
 WATERCOURSES = [
     ('Cloaca Maxima', 'sewer', 'covered', 3.0, [(560, -300), (150, -20), (60, 60), (-90, 330), (-330, 440)], 'C',
      ['brock2021', 'bersani2013', 'corazza2015', 'cic.nd3.52'],
@@ -331,7 +332,7 @@ WATERCOURSES = [
      'low ground of the Campus Martius. Modern writers call it the Aqua Sallustiana. Drawn along the valley floor of '
      'the terrain as far as the plain.'),
     # The Euripus in three stretches; an open one is built by src/world/canals.js.
-    ('Euripus', 'canal', 'open', 3.3, EURIPUS[:1] + [(-1054.9, -433.9)], 'C', ['euripus.web', 'coarelli1977', 'osm'],
+    ('Euripus', 'canal', 'open', 3.3, EURIPUS_HEAD, 'C', ['euripus.web', 'coarelli1977', 'osm'],
      'Agrippa\'s canal from the Stagnum to the Tiber.',
      'Agrippa\'s canal from the Stagnum to the Tiber, drawn as straight runs past the Palazzo della Cancelleria, where a stretch is preserved, and along Corso Vittorio Emanuele II. '
      'The open channel leaving the Stagnum: about 3.3 m wide between walls, as found; the level is an estimate. '
@@ -351,13 +352,12 @@ WATERCOURSES = [
 TIBER_DESCRIPTION = 'The Tiber, drawn in its modern embanked channel until the ancient banks are entered.'
 
 # name, type, state, polygon, grade, source keys, short description, notes
-STAGNUM = Polygon([(-860, -540), (-700, -540), (-700, -380), (-860, -380)])
+STAGNUM = Polygon([(-846, -622), (-700, -622), (-700, -416), (-846, -416)])
+STEPS = {'Stagnum Agrippae': [0]}  # the edges with steps down to the water, of the outline as written
 WATERS = [
     ('Stagnum Agrippae', 'basin', 'open', STAGNUM, 'C', ['tac.ann15.37', 'coarelli1977', 'osm'],
-     'Agrippa\'s lake west of his baths. Its size and shape are not attested, so the outline is a placeholder.',
-     'Agrippa\'s lake west of his baths. The outline is a placeholder: a 160 m square between Sant\'Andrea della Valle '
-     'and the Baths of Agrippa. Neither its size nor its shape is attested. Last mentioned in AD 64; nothing records '
-     'its end, so it is assumed open in AD 211. Check against Coarelli 1977 before building on it.'),
+     'Agrippa\'s lake west of his baths, with steps down to the water on its north side.',
+     "Agrippa's lake west of his baths. The south shore is the line on the marble plan (fragment 39ac) north of the street along the Hall of the Hundred Columns; the north shore is where steps and a wall were found at Piazza di Sant'Eustachio. The west and east shores are estimates, kept clear of the Odeon of Domitian and the Baths of Agrippa; modern estimates of the size run from about 210 by 90 m to 240 by 190 m. That the steps ran along the whole north side is a guess. Last mentioned in AD 64; nothing records its end, so it is assumed open in AD 211."),
     ('Palus Caprae', 'marsh', 'gone', Point(-642, -690).buffer(150, 6), 'C', ['ov.fast2.491', 'festus.petronia'],
      'The Goat Marsh, in the hollow where the Pantheon was later built, drained by the Augustan period.',
      'The Goat Marsh, in the hollow where the Pantheon was later built. Drained by the Augustan period. The outline is '
@@ -648,6 +648,8 @@ for n, p in enumerate(pieces):
 for name, typ, state, poly, grade, src, description, notes in WATERS:
     rec = {'id': 'wat-%04d' % (len(waters) + 1), 'polygon': ring(poly), 'name': name, 'type': typ, 'state': state,
            'category': 'water', 'description': description, 'grade': grade, 'sourceIds': ids(*src), 'notes': notes}
+    if name in STEPS:
+        rec['stepsEdges'] = STEPS[name]
     waters.append(rec)
 
 land = np.where(in_river, 1e3, ancient)      # streams stay out of the river until their last point

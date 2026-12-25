@@ -805,19 +805,26 @@
       this.heap.push(r.at, slot, ++this.gen[slot]);
     }
 
-    /** Lets the people in `box` ([x0, z0, x1, z1]), where solids came, look again whether their way is free (`recheck` of a person). */
-    recheck(box, now) {
-      const a = this.seg1, b = this.seg2;
-      for (let slot = 0; slot < this.high; slot++) {
+    /**
+     * Lets the people in `box` ([x0, z0, x1, z1]), where solids came, look again whether their way is free (`recheck` of a person).
+     * The people of a whole chunk take up to 25 ms: with `ms` it stops once that many milliseconds are spent and returns the
+     * slot to go on from, which the next call takes as `from`. It returns -1 when all have looked.
+     */
+    recheck(box, now, from, ms) {
+      const a = this.seg1, b = this.seg2, start = ms ? performance.now() : 0;
+      for (let slot = from || 0; slot < this.high; slot++) {
         const p = this.people[slot];
         if (!p || !p.recheck) continue;
         const i = slot * 4, x0 = Math.min(a[i], b[i]), x1 = Math.max(a[i], b[i]), z0 = Math.min(a[i + 2], b[i + 2]), z1 = Math.max(a[i + 2], b[i + 2]);
         if (x1 < box[0] || x0 > box[2] || z1 < box[1] || z0 > box[3]) continue;
         const r = p.recheck(now, [a[i], a[i + 1], a[i + 2], a[i + 3], b[i], b[i + 1], b[i + 2], b[i + 3]]);
-        if (!r) continue;
-        this._take(slot, r);
-        this.heap.push(r.at, slot, ++this.gen[slot]);
+        if (r) {
+          this._take(slot, r);
+          this.heap.push(r.at, slot, ++this.gen[slot]);
+        }
+        if (ms && performance.now() - start >= ms) return slot + 1;
       }
+      return -1;
     }
 
     /**

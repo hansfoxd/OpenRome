@@ -4,9 +4,14 @@
  * A type chosen in the card (or N, for the type that was drawn last) is in the hand: a ring as wide as the road follows
  * the pointer, and every click puts down a point of the road, which is shown as wide and as curved as it will be up to the pointer.
  * A right click, Enter or a click on the last point ends it there; N, another tool and closing the builder keep it too, only Escape throws
- * it away. Ctrl+Z and Delete take back the last point. It is then picked, and pressing on any spot of it and
- * dragging bends it there; the point this takes is put in by itself, and goes again when the road is pulled straight. An
- * end is dragged the same way. Where roads meet, the picked one is taken before the others (`_ownAt`). A road that starts or ends near another is brought onto it, so that they join; one that
+ * it away. Ctrl+Z and Delete take back the last point.
+ *
+ * The picked road is shown as one being drawn is, as a band seen through all that stands before it, and that band alone follows the
+ * pointer: the paving comes after it once it is let go. Pressing on any spot of a road and dragging bends it there, also when it was not
+ * picked before; the point this takes is put in by itself, and goes again when the road is pulled straight. The small marks halfway
+ * are only there to show that. An end is dragged the same way, and with Shift held the whole road moves. A click on a point picks it, for
+ * Delete. The plus beyond each end draws on from there. Roads that end on the picked one come along when it is moved from under them,
+ * unless `alone` (`_follow`). Where roads meet, the picked one is taken before the others (`_ownAt`). A road that starts or ends near another is brought onto it, so that they join; one that
  * starts at the end of a road of its own type makes that road longer. The bends in between join a road only on its paving or right beside
  * it (`BEND`). On the
  * road that is picked it adds a point or deletes the one there, and beside it lets go of the road. [ and ] change the type, - and = the width; paving, name and the rest are under
@@ -33,9 +38,13 @@
   const SHORTEST = 3; // m: a road is at least this long
   const STRAIGHT = 0.6; // m: a point this near the line between its neighbours bends nothing
   const DRAG = 6; // px the pointer moves before a press becomes a drag
+  const FIRST = 12; // px: the same for the press that also picks the road
   const PART = 4; // m: no part of a cut road is shorter
   const NEARBY = 30; // m round a road in which others may meet it: a curve swings out beyond its points
   const HOLD = 4; // m from a cut a point is put in, so that the road keeps its course there
+  const LONG = 8; // m: a stretch between two points that is longer has a mark halfway
+  const PLUS = 42; // px from an end to the plus that draws on from it
+  const HELD = 0.5; // m: an end of a road this near the paving of another is on it
   const ASKEW = 0.12; // fall across a road, of its width, that is mentioned
 
   /** What the kinds of road are called on the screen. */
@@ -58,6 +67,8 @@
       this.plain = this.ends = true;
       this.fresh = { kind: 'footpath', width: Rome.roadkinds.of('footpath').width }; // what is drawn next
       this.cutting = false; // the next click on the picked road cuts it
+      this.alone = false; // the roads that end on the picked one stay where they are when it is moved
+      this.through = true; // the picked road is taken through the houses before it, as its band is seen through them
       this._routes = 0; // the marks of the routes through squares
       this._routesOf = null; // the road network and the ground they were made for
       this._all = 0; // the bands on all roads
@@ -73,8 +84,10 @@
     get holding() { return !!(this.draft || this.drag || this.record); }
 
     cancel() {
-      if (!this.cutting) return super.cancel();
+      const from = this.draft && this.draft.from;
+      if (!this.cutting) super.cancel();
       this.cutting = false;
+      if (from) this.select('streets', from); // nothing was drawn on from it
       this.session.tell();
     }
 
@@ -83,7 +96,45 @@
       super.select(kind, rec, g);
     }
     gizmoAt() { return null; }
-    mids() { return []; }
+
+    /** The places halfway along the longer stretches of the picked road: [{ p, i }], `i` the stretch. */
+    get _halves() {
+      if (!this.record || this.draft || this.cutting) return [];
+      const { path, at } = this._course(), out = [];
+      for (let i = 0; i < at.length - 1; i++) if (at[i + 1] - at[i] > LONG) out.push({ p: path[Math.round((at[i] + at[i + 1]) / 2)], i });
+      return out;
+    }
+
+    mids() { return this._halves.map((h) => h.p); }
+
+    /**
+     * The places beyond the two ends of the picked road where a click draws on, some way off on the screen from every distance:
+     * [{ p, i }], `i` 0 for the first end. None on the paving of another road, where a click picks that one.
+     */
+    get _pluses() {
+      const r = this.record, eye = this._eye;
+      if (!r || !eye || this.draft || this.drag || this.cutting) return [];
+      const path = Rome.roadnet.curve(r.points, FINE), n = path.length;
+      return [[path[0], path[Math.min(2, n - 1)]], [path[n - 1], path[Math.max(0, n - 3)]]].map(([p, q], i) => {
+        const far = Math.hypot(eye.x - p[0], eye.y - this.terrain.heightAt(p[0], p[1]), eye.z - p[1]), l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+        const by = Math.max(3, Math.min(60, 2 ** (Math.round(Math.log2(this.render.metresPerPixel(far) * PLUS) * 2) / 2))); // in steps, so that the marks are not made anew all the time
+        return { p: [p[0] + ((p[0] - q[0]) / l) * by, p[1] + ((p[1] - q[1]) / l) * by], i };
+      }).filter((e) => !this._streetAt(e.p, 0, r));
+    }
+
+    marked() { return this._pluses.map(({ p, i }) => ({ p, on: !!this.hot && this.hot.type === 'end' && this.hot.i === i, plus: true })); }
+
+    recordWidth() { return this.record && !this.draft ? this.record.width || 4 : 0; }
+
+    handleAt(ray) {
+      if (!this.record || this.cutting) return null;
+      const i = this.nearRay(ray, this.record.points);
+      if (i >= 0) return { type: 'point', i };
+      const ends = this._pluses, e = this.nearRay(ray, ends.map((x) => x.p));
+      if (e >= 0) return { type: 'end', i: ends[e].i };
+      const m = this.nearRay(ray, this.mids());
+      return m >= 0 ? { type: 'mid', i: m } : null;
+    }
 
     // ---------------------------------------------------------------- finding
 
@@ -187,12 +238,37 @@
     }
 
     draftBack() {
+      if (this.draft.from && this.draft.points.length < 2) return this.cancel();
       super.draftBack();
       if (this.draft && !this.draft.points.length) this.draft.grows = null;
       this.message = '';
     }
 
-    remove() { if (this.draft) this.draftBack(); else if (this.record && !this.drag) this.removeRecord(); }
+    /** Draws on from end `end` (0 the first, 1 the last) of the picked road. */
+    goOn(end, ray) {
+      const rec = this.record, i = end ? rec.points.length - 1 : 0;
+      this.startDraft();
+      Object.assign(this.draft, { grows: { rec, end: i }, from: rec, points: [rec.points[i].slice()] });
+      if (ray) this._press = { px: ray.px }; // it can be pulled out as well
+      this.session.tell();
+    }
+
+    /** Delete: the point that was clicked last, or else the whole road. */
+    remove() {
+      if (this.draft) return this.draftBack();
+      if (!this.record || this.drag) return;
+      if (this.sel < 0) return this.removeRecord();
+      if (this.record.points.length > this.least) return this.clickPoint({ i: this.sel });
+      this.sel = -1;
+      this.message = 'A road needs two points. Press Delete again to take the whole road away.';
+      this._key = '';
+      this.session.tell();
+    }
+
+    removePoint(i, soon) {
+      const rec = this.record, was = rec.points.slice(), said = super.removePoint(i, soon);
+      return said || (this.record === rec && i > 0 && i < was.length - 1 ? this._follow(was) : '');
+    }
 
     // ---------------------------------------------------------------- the pointer
 
@@ -212,29 +288,84 @@
         return;
       }
       if (p) {
-        if (!input.isDown('Mouse0')) this._press = null;
-        else if (g && p.on && far(p.px)) { this._press = null; this._bend(p.on, ray); }
+        if (!input.isDown('Mouse0')) {
+          this._press = null;
+          const sel = p.again && p.on && p.on.i >= 0 ? p.on.i : -1;
+          if (sel !== this.sel) { this.sel = sel; this._key = ''; this.session.tell(); }
+        } else if (g && p.on && far(p.px, p.again ? DRAG : FIRST)) {
+          this._press = null;
+          if (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) this._carry(p.g); else this._bend(p.on, ray);
+        }
         return;
       }
       this.hot = this.handleAt(ray);
       if (!click) return;
+      const hot = this.hot;
+      if (hot && hot.type === 'end') return this.goOn(hot.i, ray);
+      if (hot && hot.type === 'mid') {
+        this._press = { px: ray.px, g, again: true, on: { rec: this.record, half: this._halves[hot.i].i, p: this._halves[hot.i].p } };
+        return;
+      }
       const on = g && (this._ownAt(ray, g) || this._streetAt(g, 0) || this._streetAt(g, SNAP));
       if (!on) { if (this.record) this.select(this.kind, null); return; }
       if (this.cutting && on.rec === this.record) return this.cutAt(on.p);
-      if (on.rec !== this.record) this.select('streets', on.rec, g);
-      this._press = { px: ray.px, on };
+      const again = on.rec === this.record;
+      if (!again) this.select('streets', on.rec, g);
+      this._press = { px: ray.px, g, on, again };
+    }
+
+    /** The road that has just been picked by a press is held by it at once. */
+    grab(ray, g) { this._press = { px: ray.px, g, on: this._ownAt(ray, g), again: false }; }
+
+    /** The whole road is taken along from `g`. */
+    _carry(g) {
+      const start = JSON.parse(JSON.stringify(this.record));
+      this.note();
+      this.sel = -1;
+      this.drag = { type: 'free', start, centre: g, now: g, grab: [0, 0] };
+      this.session.tell();
+    }
+
+    /**
+     * The roads that end on the picked one, whose points were `was`, are brought onto it again where it has gone from under them, as one step of
+     * undo with the change itself. `by`: how far the whole road was moved; `loose`: the place of an end that was pulled away from what
+     * it met. Returns what there is to say.
+     */
+    _follow(was, by, loose) {
+      const rec = this.record, s = this.session, last = s.done[s.done.length - 1], half = (rec.width || 4) / 2, near = Rome.editPath.nearestOnPath;
+      if (this.alone || !last || last.id !== rec.id) return '';
+      const old = Rome.roadnet.curve(was, FINE), now = Rome.roadnet.curve(rec.points, FINE), names = [];
+      for (const o of this.plan.records('streets')) {
+        if (o === rec || !Array.isArray(o.points) || o.points.length < 2) continue;
+        const to = {}, n = o.points.length;
+        for (const i of [0, n - 1]) {
+          const p = o.points[i];
+          if (farFrom(p, { points: was, width: rec.width }, HELD) || near(p, old).d > half + HELD || (loose && Math.hypot(p[0] - loose[0], p[1] - loose[1]) < half + HELD)) continue;
+          const on = by ? { p: [p[0] + by[0], p[1] + by[1]], d: Infinity } : near(p, now), next = o.points[i ? i - 1 : 1];
+          if (on.d > half + HELD && Math.hypot(on.p[0] - next[0], on.p[1] - next[1]) > 1) to[i] = on.p.map((v) => this.round(v));
+        }
+        if (!Object.keys(to).length) continue;
+        last.step = last.step || ++s._steps;
+        s.step = last.step;
+        s.note(this, 'streets', o.id, JSON.stringify(o));
+        s.step = 0;
+        for (const i of Object.keys(to)) o.points[i] = to[i];
+        this.changed('streets', o.id);
+        names.push(this.nameOf('streets', o));
+      }
+      return !names.length ? '' : (names.length === 1 ? names[0] + ', which meets it, came along.' : names.length + ' roads that meet it came along.') + ' Ctrl+Z puts all back.';
     }
 
     /** The picked road is taken hold of where it was pressed: at a point it has there, or at a new one. */
     _bend(on, ray) {
       if (on.i >= 0) return this.beginDrag({ type: 'point', i: on.i }, ray);
-      const pts = this.record.points, eye = this._eye, p = on.p;
+      const pts = this.record.points, eye = this._eye, p = on.p, half = on.half !== undefined;
       const reach = Math.max(2.5, eye ? this.render.metresPerPixel(Math.hypot(eye.x - p[0], eye.y - this.terrain.heightAt(p[0], p[1]), eye.z - p[1])) * 14 : 0);
-      let i = -1, best = reach;
+      let i = -1, best = half ? 0 : reach;
       pts.forEach((q, k) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; i = k; } });
       if (i >= 0) return this.beginDrag({ type: 'point', i }, ray);
       const start = JSON.parse(JSON.stringify(this.record));
-      i = Rome.editPath.stretchOf(pts, on.at, FINE); // of the curve, where it was pressed
+      i = half ? on.half : Rome.editPath.stretchOf(pts, on.at, FINE); // of the curve, where it was pressed
       this.note();
       pts.splice(i + 1, 0, p.map((v) => this.round(v)));
       this.sel = i + 1;
@@ -349,6 +480,7 @@
     dragTo(ray, g) {
       const pts = this.record.points, i = this.drag.i;
       if (!g) return;
+      if (this.drag.type === 'free') return super.dragTo(ray, g);
       const p = i === 0 || i === pts.length - 1 ? this.joined(g, this.record) : g.map((v) => this.round(v)), next = pts[i ? i - 1 : 1];
       if ((p[0] === pts[i][0] && p[1] === pts[i][1]) || Math.hypot(p[0] - next[0], p[1] - next[1]) < 1) return;
       pts[i] = p;
@@ -356,13 +488,18 @@
     }
 
     endDrag(cancel) {
-      const pts = this.record.points, i = this.drag.i, a = pts[i - 1], b = pts[i + 1];
+      const d = this.drag, was = d.start.points, pts = this.record.points, i = d.i, a = pts[i - 1], b = pts[i + 1], end = i === 0 || i === pts.length - 1;
       if (!cancel && a && b && Rome.editPath.along(pts[i], a, b).d < STRAIGHT) { pts.splice(i, 1); this.changed(); } // pulled straight: the point is not needed
       this.sel = -1;
       this.joins = null;
+      const said = cancel ? '' : this._follow(was, d.type === 'free' ? [pts[0][0] - was[0][0], pts[0][1] - was[0][1]] : null, end ? was[i ? was.length - 1 : 0] : null);
       super.endDrag(cancel);
+      this.message = said;
       this._key = '';
     }
+
+    /** While it is dragged only the band moves: working the paving out again would hold up the pointer. */
+    redraw(force) { if (force || !this.drag) super.redraw(force); }
 
     /** Before the first click: a ring as wide as the road. */
     _markers(ray) {
@@ -387,7 +524,7 @@
     /** The type of the picked road, or of the one to draw, which is then in the hand. A road as wide as its type gets the width of the new one. */
     setKind(kind) {
       const width = Rome.roadkinds.of(kind).width, r = this.record, unseen = Rome.roadkinds.of(kind).unseen;
-      if (r) return this.change((rec) => { if (!unseen && rec.width === Rome.roadkinds.of(rec.kind || 'vicus').width) rec.width = width; rec.kind = kind; });
+      if (r) return this.change((rec) => { if (!unseen && rec.width === Rome.roadkinds.of(rec.kind || 'vicus').width) rec.width = width; rec.kind = kind; }, true);
       this.fresh = { kind, width };
       if (this.draft && this.draft.grows && (this.draft.grows.rec.kind || 'vicus') !== kind) this.draft.grows = null; // a road of its own then
       if (!this.draft) this.startDraft(); else { this._key = ''; this.session.tell(); }
@@ -395,7 +532,7 @@
 
     setWidth(width) {
       width = Math.max(1, Math.round(width * 2) / 2);
-      if (this.record) this.change((rec) => { rec.width = width; });
+      if (this.record) this.change((rec) => { rec.width = width; }, true);
       else { this.fresh.width = width; this.session.tell(); }
     }
 
@@ -415,6 +552,7 @@
       if (r || d) list.push({ label: 'Width', keys: '- =', step: 0.5, unit: ' m', value: r ? r.width || 4 : this.fresh.width, set: (v) => this.setWidth(v) });
       if (r && !d) {
         for (const q of this._squares().filter((s) => s.cuts.length)) list.push({ label: 'It is partly on ' + q.name, button: 'Make that part a route', set: () => this.routeThrough(q) });
+        list.push({ label: 'Roads that end on it', options: [[0, 'Come along'], [1, 'Stay']], value: this.alone ? 1 : 0, set: (v) => { this.alone = !!v; this.session.tell(); } });
         list.push({ label: '', button: this.cutting ? 'Do not cut it' : 'Cut it in two', set: () => { this.cutting = !this.cutting; this.session.tell(); } });
       }
       return list;
@@ -423,9 +561,9 @@
     hint() {
       if (this.cutting) return 'Click the road where it is to be cut. A right click cancels.';
       const d = this.draft, j = this.joins, meets = j && (d || this.drag) ? ' It joins ' + this.nameOf('streets', j.rec) + ' here (not with Ctrl held).' : '';
-      if (!d && this.spotText) return this.spotText + (this.spot.p ? ', dragging bends the road.' : ', dragging moves it.');
+      if (this.drag && this.drag.type === 'free') return 'Let go to put the road down, a right click puts it back.';
       if (this.drag) return 'Let go to keep it so, a right click puts it back.' + meets;
-      if (!d) return this.record ? 'Drag any spot of the road to bend it. A right click on it adds a point, on a point it deletes that, and beside the road it lets go of it.' : 'Choose a type at the left to draw a road, or click a road to change it.';
+      if (!d) return this.record ? this.sel >= 0 ? 'Delete takes the picked point away. Drag it to move it.' : 'Drag the road to bend it, with Shift to move it all. A plus draws on from there. Right click beside it lets go.' : 'Choose a type at the left to draw a road, or press on a road and drag to change it.';
       if (!d.points.length) return 'Click where the road starts.' + (j && j.end >= 0 && (j.rec.kind || 'vicus') === this.fresh.kind ? ' It makes ' + this.nameOf('streets', j.rec) + ' longer.' : meets) + ' A right click cancels.';
       const all = d.next ? d.points.concat([d.next]) : d.points;
       const l = all.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) : 0), 0);
@@ -433,10 +571,14 @@
         : !d.next && this.cursor ? 'Click to end the road here.' : 'Click for each bend.' + meets);
     }
 
-    /** Beside the pointer: a road that is long enough is ended by a right click, wherever that is. */
+    /** Beside the pointer: a road that is long enough is ended by a right click, wherever that is; on the picked one what can be done there. */
     get spotText() {
-      const d = this.draft;
-      return d ? (d.points.length > 1 ? 'Right click ends the road' : '') : super.spotText;
+      const d = this.draft, s = this.spot, h = this.hot;
+      if (d) return d.points.length > 1 ? 'Right click ends the road' : '';
+      if (this.drag) return this.joins ? 'Joins ' + this.nameOf('streets', this.joins.rec) : '';
+      if (h && h.type === 'end') return 'Click to draw on from here';
+      if (!s || this._press) return '';
+      return s.p ? 'Drag to bend it, right click adds a point' : 'Drag to move it' + (this.record.points.length > this.least ? ', right click deletes it' : '');
     }
 
     help() {

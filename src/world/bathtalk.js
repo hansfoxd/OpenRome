@@ -54,7 +54,7 @@
   function choose(plan, house, places, staff, women, tongue) {
     let best = null, when = Infinity;
     for (const r of plan.records('talks')) {
-      if ((r.staff || '') !== staff || (r.language || '') !== (tongue || '') || (!staff && !places.includes(r.place))) continue;
+      if ((r.staff || '') !== staff || (r.language || '') !== (tongue || '') || r.mixed || (!staff && !places.includes(r.place))) continue;
       if (r.who === (women ? 'men' : 'women') || (Array.isArray(r.at) && r.at.length && !r.at.includes(house.rec.id)) || !Rome.speech.timely(r)) continue;
       if (!Rome.speech.due(r, Rome.clock.t, settings.again)) continue; // broken off just now, or it follows one that is still to be heard
       const last = Rome.speech.lastSaid(used, r.id), t = last + Math.random() * 20 - (Rome.speech.timed(r) ? 5e4 : 0); // what is new comes first, and words about this hour or this weather
@@ -86,7 +86,7 @@
   function end(talk, now) {
     talk.over = true;
     if (talk.step >= talk.turns && (talk.read || 0) >= talk.turns - 1) Rome.speech.hear(talk.rec.id, now); // said to the end, with its lines on the screen
-    else Rome.speech.unsaid(used, talk.rec.id, talk.before, now, settings.retry);
+    else Rome.speech.unsaid(used, talk.rec.id, talk.before, now, settings.retry, talk.read > 0);
     for (const s of talk.sides) {
       s.person.voice = s.own || null;
       s.person.towards = null;

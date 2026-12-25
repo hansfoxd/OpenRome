@@ -59,6 +59,7 @@
     uniform float uExposure; uniform float uBloom; uniform float uLevels;
     uniform vec3 uShadowTint; uniform vec3 uLightTint;
     uniform float uContrast; uniform float uSaturation; uniform float uVignette;
+    uniform float uCurve; uniform float uMute; uniform vec3 uBlur; uniform vec2 uPixel; uniform vec2 uLens; uniform highp sampler2D tDepth;
     varying vec2 vUv;
     // ACES filmic curve (the fit by Stephen Hill).
     vec3 filmic(vec3 x) {
@@ -76,18 +77,62 @@
     }
     void main() {
       vec3 c = texture2D(tScene, vUv).rgb;
+      if (uBlur.x + uBlur.y > 0.0) { // a little smoother, and more so far off, where fine lines shimmer (render/looks.js)
+        float d = texture2D(tDepth, vUv).r, z = uLens.x * uLens.y / (uLens.y - d * (uLens.y - uLens.x));
+        vec2 o = uPixel * mix(uBlur.x, uBlur.y, d >= 1.0 ? 0.0 : smoothstep(0.1, 1.0, z / uBlur.z));
+        vec3 most = vec3(6.0); // a glint does not spread
+        c = min(c, most) * 0.2 + 0.2 * (min(texture2D(tScene, vUv + vec2(o.x, o.y * 0.5)).rgb, most) + min(texture2D(tScene, vUv + vec2(-o.x * 0.5, o.y)).rgb, most)
+          + min(texture2D(tScene, vUv - vec2(o.x, o.y * 0.5)).rgb, most) + min(texture2D(tScene, vUv - vec2(-o.x * 0.5, o.y)).rgb, most)) + max(c - most, vec3(0.0));
+      }
       c += texture2D(tBloom, vUv).rgb * (uBloom / uLevels);
-      c = filmic(c * uExposure / 0.6);
+      c *= uExposure / 0.6;
+      if (uCurve < 1.0) { // dark parts rise towards middle grey, and bright ones come down a third as much, so that sunlit stone stays bright
+        float r = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.004) / 0.35;
+        c *= pow(r, (uCurve - 1.0) * (r < 1.0 ? 1.0 : 0.3));
+      }
+      c = filmic(c);
       // Split toning: shade leans to blue, light to gold.
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c *= mix(uShadowTint, uLightTint, smoothstep(0.05, 0.75, l));
-      c = mix(vec3(l), c, uSaturation);
+      float vivid = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+      float red = uMute * smoothstep(0.05, 0.6, vivid) * smoothstep(-0.1, 0.15, c.r - c.b); // reds and yellows go to sand, not to pink; the sky stays blue
+      c = mix(l * mix(vec3(1.0), vec3(1.12, 1.0, 0.62), smoothstep(0.0, 0.1, red)), c, uSaturation * (1.0 - red));
       c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
       vec2 v = vUv - 0.5;
       c *= 1.0 - uVignette * dot(v, v) * 2.0;
       c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       c += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
       gl_FragColor = vec4(c, 1.0);
+    }`;
+
+  /**
+   * A brush: of the four squares of pixels that meet here, the mean of the evenest counts most, so that flat parts run together and edges stay
+   * (Kuwahara's filter). How even they are is judged by eye brightness, not by light.
+   */
+  const PAINT = `uniform sampler2D tScene; uniform vec2 uTexel; uniform float uBrush;
+    varying vec2 vUv;
+    void main() {
+      vec4 sum[4]; vec2 two[4];
+      for (int k = 0; k < 4; k++) { sum[k] = vec4(0.0); two[k] = vec2(0.0); }
+      for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) {
+        vec2 o = vec2(i, j);
+        if (dot(o, o) > 13.5) continue;
+        vec3 c = min(texture2D(tScene, vUv + o * uTexel * uBrush / 3.0).rgb, vec3(12.0));
+        float e = sqrt(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+        for (int k = 0; k < 4; k++) {
+          vec2 s = vec2(k & 1, k >> 1) * 2.0 - 1.0;
+          if (o.x * s.x < 0.0 || o.y * s.y < 0.0) continue;
+          sum[k] += vec4(c, 1.0);
+          two[k] += vec2(e, e * e);
+        }
+      }
+      vec4 c = vec4(0.0);
+      for (int k = 0; k < 4; k++) {
+        float n = sum[k].a, m = two[k].x / n, v = max(two[k].y / n - m * m, 0.0);
+        float w = 1.0 / (0.00001 + v * v * 400.0 + v * 0.02);
+        c += vec4(sum[k].rgb / n * w, w);
+      }
+      gl_FragColor = vec4(c.rgb / c.a, 1.0);
     }`;
 
   class PostChain {
@@ -124,7 +169,10 @@
         uExposure: { value: s.exposure }, uBloom: { value: s.bloom }, uLevels: { value: LEVELS },
         uShadowTint: { value: new THREE.Color(P.gradeShadow) }, uLightTint: { value: new THREE.Color(P.gradeLight) },
         uContrast: { value: s.contrast }, uSaturation: { value: s.saturation }, uVignette: { value: s.vignette },
+        uCurve: { value: 1 }, uMute: { value: 0 }, uBlur: { value: new THREE.Vector3() }, uPixel: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector2(1, 2) }, tDepth: { value: this.sceneTarget.depthTexture },
       });
+      this.paintMat = pass(PAINT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() }, uBrush: { value: 3 } });
+      this.painted = null; // made when a look wants it
       // The grade tints are multipliers round white, not colours to be linearised.
       this.finalMat.uniforms.uShadowTint.value.setHex(P.gradeShadow, THREE.LinearSRGBColorSpace);
       this.finalMat.uniforms.uLightTint.value.setHex(P.gradeLight, THREE.LinearSRGBColorSpace);
@@ -139,6 +187,7 @@
       this.quadScene.add(this.quad);
       this.quadCamera = new THREE.Camera();
       this._size = new THREE.Vector2();
+      this._warm = new THREE.Color();
       this.light = Rome.DepthLight ? new Rome.DepthLight(this) : null;
     }
 
@@ -164,6 +213,7 @@
 
     render(scene, camera) {
       this.draw(scene, camera);
+      this.finalMat.uniforms.uLens.value.set(camera.near, camera.far);
       this.finish(this.lit(this.sceneTarget, camera));
     }
 
@@ -191,12 +241,29 @@
       const r = this.renderer;
       const shadows = r.shadowMap.autoUpdate;
       r.shadowMap.autoUpdate = false;
+      const look = Rome.looks.now, f = this.finalMat.uniforms;
+      f.uCurve.value = look.curve;
+      f.uMute.value = look.mute;
+      f.uBlur.value.set(look.blur[0], look.blur[1], Rome.looks.FAR);
+      f.uPixel.value.set(1 / source.width, 1 / source.height);
+      f.uShadowTint.value.setHex(Rome.palette.gradeShadow, THREE.LinearSRGBColorSpace).lerp(this._warm.setHex(Rome.palette.gradeShadowWarm, THREE.LinearSRGBColorSpace), look.warm);
+      f.uLightTint.value.setHex(Rome.palette.gradeLight, THREE.LinearSRGBColorSpace).lerp(this._warm.setHex(Rome.palette.gradeLightGold, THREE.LinearSRGBColorSpace), look.gold);
+      if (look.paint) {
+        if (!this.painted) this.painted = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+        if (this.painted.width !== source.width || this.painted.height !== source.height) this.painted.setSize(source.width, source.height);
+        const p = this.paintMat.uniforms;
+        p.tScene.value = source.texture;
+        p.uTexel.value.copy(f.uPixel.value);
+        p.uBrush.value = look.paint;
+        this._pass(this.paintMat, this.painted);
+        source = this.painted;
+      }
       const d = this.downMat.uniforms;
       let src = source;
       for (let i = 0; i < LEVELS; i++) {
         d.tSrc.value = src.texture;
         d.uTexel.value.set(1 / src.width, 1 / src.height);
-        d.uKnee.value = i === 0 ? this.settings.knee : 0;
+        d.uKnee.value = i === 0 ? this.settings.knee * look.knee : 0;
         this._pass(this.downMat, this.down[i]);
         src = this.down[i];
       }

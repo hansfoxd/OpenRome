@@ -1,7 +1,7 @@
 /**
  * The button of what one can do here (ecs/systems/actions.js): play a game, see a painting, open a door. It hangs under the icon or on
- * the door, and works by the Enter key, by a click with the mouse free, or with the mouse captured by a click while the crosshair is on
- * it or on its icon. What takes a moment to load says so, and what fails says why for a while.
+ * the door, and works by the left button of the mouse, which is drawn on it, or by the Enter key. While the mouse is captured a click
+ * does it wherever the crosshair is; a free mouse clicks the button or the icon, as beside them a click captures the mouse. What takes a moment to load says so, and what fails says why for a while.
  */
 (function (Rome) {
   'use strict';
@@ -12,18 +12,20 @@
   const TOP = 120, FOOT = 70, WAIT = 170; // px kept free over it, for the compass, and under it, more of them where it waits, for the lines at the foot of the view
   const SORRY = 4000; // ms an error stays up
 
+  const MOUSE = '<svg viewBox="0 0 14 18" role="img" aria-label="Left click"><path class="left" d="M7 1A6 6 0 0 0 1 7V8H7z"/><path d="M7 1a6 6 0 0 1 6 6v4a6 6 0 0 1-12 0V7a6 6 0 0 1 6-6zM7 1v7M1 8h12"/></svg>'; // its left button filled
+
   const style = document.createElement('style');
   style.textContent = '#action{position:fixed;left:0;top:0;z-index:3;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:54px;padding:4px 12px 5px 14px;white-space:nowrap;text-align:left;border:2px solid #e9b44a;border-radius:9px;background:linear-gradient(#8f2430,#5a121c);box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,230,163,.45);cursor:pointer;will-change:transform}#action[hidden]{display:none}' // under the crosshair (game.css), which is the cursor while the mouse is captured
     + '#action b{display:block;font:600 19px/22px Cinzel,Georgia,serif;letter-spacing:.06em;color:#ffe6a3}#action small{display:block;overflow:hidden;max-width:min(460px,70vw);text-overflow:ellipsis;font:13px/17px Georgia,serif;color:#f4ecd8}'
-    + '#action kbd{padding:2px 9px 3px;font:600 13px/17px system-ui,sans-serif;color:#231d12;background:#e9b44a;border-radius:5px;box-shadow:0 2px 0 rgba(0,0,0,.45)}'
+    + '#action kbd{padding:3px 7px;color:#231d12;background:#e9b44a;border-radius:5px;box-shadow:0 2px 0 rgba(0,0,0,.45)}#action svg{display:block;width:16px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}#action .left{fill:currentColor;stroke:none}'
     + '#action:hover,#action.aimed{border-color:#fff6dc;background:linear-gradient(#c23a45,#861c29);box-shadow:0 0 0 3px rgba(255,230,163,.35),0 4px 14px rgba(0,0,0,.55)}#action:active{filter:brightness(.85)}'
-    + '#action.small{height:34px;gap:10px;padding:2px 8px 3px 12px;border:1px solid rgba(241,217,138,.6);border-radius:6px;background:rgba(30,22,14,.82);box-shadow:none}#action.small b{display:none}#action.small small{font-size:15px}#action.small:hover,#action.small.aimed{border-color:#fff6dc;background:rgba(74,50,28,.92)}'
-    + '#action.busy{cursor:progress}#action.idle{cursor:default}#action.busy kbd,#action.failed kbd,#action.idle kbd{display:none}';
+    + '#action.small{height:34px;gap:10px;padding:2px 8px 3px 12px;border:1px solid rgba(241,217,138,.6);border-radius:6px;background:rgba(30,22,14,.82);box-shadow:none}#action.small b{display:none}#action.small small{font-size:15px}#action.small kbd{padding:2px 6px}#action.small:hover,#action.small.aimed{border-color:#fff6dc;background:rgba(74,50,28,.92)}'
+    + '#action.busy{cursor:progress}#action.idle{cursor:default}#action.busy kbd,#action.failed kbd,#action.idle kbd{display:none}@media (hover:none) and (pointer:coarse){#action kbd{display:none}}'; // a finger taps the button
   document.head.appendChild(style);
 
   const box = document.createElement('button');
   box.id = 'action'; box.type = 'button'; box.tabIndex = -1; box.hidden = true;
-  box.innerHTML = '<span><b></b><small></small></span><kbd>Enter</kbd>';
+  box.innerHTML = '<span><b></b><small></small></span><kbd>' + MOUSE + '</kbd>';
   document.body.appendChild(box);
   const [verb, line] = box.querySelectorAll('b, small');
 
@@ -83,18 +85,19 @@
 
   box.addEventListener('mousedown', (e) => e.preventDefault()); // it never takes the keyboard
   box.addEventListener('click', () => { if (ready()) Rome.ui.act(now); });
-  // A captured mouse clicks what the crosshair was on when the button went down: the hand moves a little before it lets go. A free one clicks the icon as well.
-  let pressed = false;
+  // What the button said when the mouse went down is what is done: the hand moves a little before it lets go.
+  let pressed = null; // the id of that action
   window.addEventListener('mousedown', (e) => {
     const g = Rome.game;
-    pressed = !e.button && !!g && !!g.input && ready() && (g.input.locked ? box.classList.contains('aimed') : e.target === g.canvas && onIcon(e.clientX, e.clientY));
+    pressed = !e.button && !!g && !!g.input && ready() && (g.input.locked || (e.target === g.canvas && onIcon(e.clientX, e.clientY))) ? now.id : null;
   }, true);
   window.addEventListener('click', (e) => {
-    if (!pressed || e.button) return;
-    pressed = false;
-    if (e.target === box) return; // it has heard of it itself
+    const id = pressed;
+    if (e.button) return;
+    pressed = null;
+    if (!id || e.target === box) return; // the button hears of a click on itself
     e.preventDefault(); e.stopImmediatePropagation();
-    if (ready()) Rome.ui.act(now);
+    if (ready() && now.id === id) Rome.ui.act(now);
   }, true);
   window.addEventListener('keydown', (e) => {
     if (!ENTER.includes(e.code) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || Rome.Input.typing(e) || !ready()) return;

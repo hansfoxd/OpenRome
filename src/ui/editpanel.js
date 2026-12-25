@@ -189,7 +189,7 @@
         return g;
       };
       const row = ui.el('div', 'edit-row');
-      const tabs = group(...s.modes.map((m, i) => button(m.title, String(i + 1), () => s.open(m), { on: m === mode, cls: 'edit-tab', tip: m.about })));
+      const tabs = group(...s.modes.map((m, i) => button(m.title, i < 9 ? String(i + 1) : '', () => s.open(m), { on: m === mode, cls: 'edit-tab', tip: m.about })));
       const waiting = this.waiting.length > 0;
       const tools = mode.draft
         ? group(
@@ -202,7 +202,7 @@
           button('Redo', 'Ctrl+Y', () => s.redo(), { off: !s.canRedo }),
           mode.picks ? button(mode.hasVertices && mode.sel >= 0 ? 'Delete point' : 'Delete', 'Del', () => mode.remove(), { off: !mode.record }) : null,
           mode.picks && !mode.plain ? button('Deselect', 'Esc', () => mode.select(mode.kind, null), { off: !mode.record }) : null,
-          ...mode.actions().map((a) => button(a.title, '', a.set, { off: a.off, cls: a.main ? 'main' : '', tip: a.tip })));
+          ...mode.actions().concat(mode.rebuilding ? [] : s.modes.filter((m) => m.rebuilding).map((m) => m.rebuilding())).map((a) => button(a.title, '', a.set, { off: a.off, cls: a.main ? 'main' : '', tip: a.tip })));
       row.append(
         tabs, tools,
         group(

@@ -123,11 +123,12 @@
       });
       this.glass.addEventListener('pointerdown', (e) => { this.glass.setPointerCapture(e.pointerId); this.held = true; this.moved = 0; });
       this.glass.addEventListener('pointermove', (e) => {
+        if (!e.buttons) this.held = false; // let go outside the window
         if (!this.held) return;
-        const l = this.show.look;
-        this.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
-        l[0] -= e.movementX * LOOK;
-        l[1] = Math.max(-1.2, Math.min(1.2, l[1] + e.movementY * LOOK));
+        const l = this.show.look, [x, y] = this.show.game.input.moved(e);
+        this.moved += Math.abs(x) + Math.abs(y);
+        l[0] -= x * LOOK;
+        l[1] = Math.max(-1.2, Math.min(1.2, l[1] + y * LOOK));
       });
       const up = (e) => { if (this.held && this.moved < 5 && e.type === 'pointerup') this.toggle(); this.held = false; };
       this.glass.addEventListener('pointerup', up);

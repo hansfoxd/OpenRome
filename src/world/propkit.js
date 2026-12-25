@@ -359,8 +359,8 @@
     },
     laundry(s) {
       for (const x of [-1.6, 1.6]) s.box(x, -0.4, 0, 0.09, 2.55, 0.09, 'timber');
-      s.bar([-1.6, 2.08, 0], [1.6, 2.08, 0], 0.025, 'hemp');
-      for (const [x, w, h, k] of [[-1.1, 0.6, 1, 'woolWhite'], [-0.35, 0.7, 0.85, 'woolUndyed'], [0.4, 0.5, 1.1, 'woolRed'], [1.05, 0.62, 0.9, 'woolWhite']]) s.box(x, 2.08 - h, 0, w, h + 0.02, 0.03, k);
+      const E = { quad(a, b, c, d, n, key) { for (const [p, q] of [[b, c], [c, d]]) s.mb.tri(a.slice(0, 3), p.slice(0, 3), q.slice(0, 3), n[0], n[1], n[2], surf(key), GRADE); } }; // a prop stands still
+      Rome.washing.line(E, Rome.shoplife.frameCtx([0, 0], [1, 0], [0, 1]), -1.6, 1.6, 0, 2.12, Rome.blocks.rng(5));
     },
   };
 

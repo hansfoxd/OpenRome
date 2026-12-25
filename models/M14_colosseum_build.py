@@ -229,8 +229,8 @@ def build_L0():
         for i in range(NB):
             s.arch_wall(i, 0, st['zb'], st['cb'], st['sill'], st['spring'], 1, T)
             s.reveal(i, st['sill'], st['spring'], T)
-            if si == 0:
-                s.arch_wall(i, -PIER, infl, ceil, infl, st['spring'], -1, T)
+            # the same wall seen from the ambulatory, with a parapet under the upper arches
+            s.arch_wall(i, -PIER, infl, ceil, st['sill'], st['spring'], -1, T)
             # wall behind the ambulatory
             fr = bayf(i)
             xa, xb = xr(i, -AMB)
@@ -272,16 +272,16 @@ def build_L0():
                 fr = bayf(i)
                 xc, o, z0 = W[i] / 2, -1.2, st['sill']
                 M = 'marble'
-                s.box(fr, xc - 0.5, xc + 0.5, o - 0.5, o + 0.5, z0, z0 + 0.9, 'flr', M)
+                s.box(fr, xc - 0.5, xc + 0.5, o - 0.5, o + 0.5, z0, z0 + 0.9, 'fklr', M)
                 zb_, zt_ = z0 + 0.9, z0 + 2.9
                 b = [(-0.42, -0.28), (0.42, -0.28), (0.42, 0.28), (-0.42, 0.28)]
                 t = [(-0.32, -0.2), (0.32, -0.2), (0.32, 0.2), (-0.32, 0.2)]
-                for k, h in ((1, fr.t), (2, fr.n), (3, -fr.t)):
+                for k, h in ((0, -fr.n), (1, fr.t), (2, fr.n), (3, -fr.t)):
                     k2 = (k + 1) % 4
                     s.add([fr.pt(xc + b[k][0], o + b[k][1], zb_), fr.pt(xc + b[k2][0], o + b[k2][1], zb_),
                            fr.pt(xc + t[k2][0], o + t[k2][1], zt_), fr.pt(xc + t[k][0], o + t[k][1], zt_)], h, M)
                 s.add([fr.pt(xc + q[0], o + q[1], zt_) for q in t], Z, M)
-                s.box(fr, xc - 0.17, xc + 0.17, o - 0.17, o + 0.17, zt_, zt_ + 0.45, 'flru', M)
+                s.box(fr, xc - 0.17, xc + 0.17, o - 0.17, o + 0.17, zt_, zt_ + 0.45, 'fklru', M)
     # ---- attic
     s.sweep([
         (0.2, ATT0, 0.2, ATT1, T, 1, 0),

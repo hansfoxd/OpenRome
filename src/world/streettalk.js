@@ -3,6 +3,8 @@
  * lines to each other, or one says something to themselves, a few such talks at a time. The words are the plan's `talks` records of the places `street`
  * (two people) and `alone`, or `latrine` for two who sit in one; the people are the ordinary crowd (world/crowdgen.js, world/errands.js), who stand still for as
  * long as it lasts and then go on. ecs/systems/speech.js shows the lines. The like for indoors is world/bathtalk.js.
+ * Two who share a language of their own talk in it. One who has such a language and one who has not may talk across the two, in a
+ * record that is `mixed`: the first speaker's lines are in that language and the second's in Latin.
  *
  * Some of it answers the player, each with remarks of a place of its own: two who talk break off when the player stands in their faces
  * (`noticed`), somebody who comes towards the player may say a word (`greeting`), and somebody the player keeps walking behind turns
@@ -22,11 +24,18 @@
     apart: 6,
     /** Talks at once near the camera; no more than one of them is one person's remark. */
     most: 3,
-    /** Seconds from the beginning of one talk to the next, and the share of them that is one person's remark. */
-    gap: [3, 8],
-    alone: 0.35,
-    /** How often those with a language of their own (`tongue`) are asked before the others, so that they are heard although they are few. */
+    /** Nobody begins while the camera goes faster than this, m/s, as in fast flight: the words would be left behind at once. */
+    rush: 15,
+    /**
+     * Seconds from the beginning of one talk to the next, and the share of them that is one person's remark. Rarer since 24 Dec 2026:
+     * about four lines in ten fewer are shown on a walk than before, and most of what is left is conversation.
+     */
+    gap: [12, 22],
+    alone: 0.12,
+    /** How often those whose language has few speakers (world/speech.js LANGUAGES) are asked before the others, so that they are heard. */
     foreign: 0.5,
+    /** The chance that one with a language of their own and one without talk across the two, when they meet. */
+    mixed: 0.15,
     /** Seconds a remark stays theirs, until a talk that nobody hears is given up, and the longest one may take. */
     remark: 8,
     unheard: 10,
@@ -53,7 +62,7 @@
   const SIT = 1.35, TALL = 1.8, CHILD = 0.8; // height of a head, m; a smaller `scale` than CHILD is a child
   const used = new Map(); // talks record -> when it was last begun
   const talks = []; // those going on near the camera
-  let quiet = 0, count = 0, greetAt = 0, followAt = 0, trail = null, was = [0, 0]; // `trail`: whom the player walks behind, and since when; `was`: where the camera was
+  let quiet = 0, count = 0, greetAt = 0, followAt = 0, trail = null, was = [0, 0, 0]; // `trail`: whom the player walks behind, and since when; `was`: where the camera was at the last scan, and when
 
   const between = (r) => r[0] + (r[1] - r[0]) * Math.random();
   const woman = (p) => Rome.wardrobe.WOMENS.has(p.dress && p.dress[0]) || p.misc[3] === 1;
@@ -80,18 +89,19 @@
 
   /**
    * The record said longest ago of those that suit the place and the people, or null: in the language they share, else in Latin.
-   * `as`: the place of the records for one who answers the player, in place of `alone`.
+   * `as`: the place of the records for one who answers the player, in place of `alone`. `chosen` does it for one language; `mixed`:
+   * of the records in which only the first speaker has it.
    */
   function choose(plan, people, at, as) {
     const tongue = Rome.speech.tongueOf(people);
     return (tongue && chosen(plan, people, at, tongue, as)) || chosen(plan, people, at, '', as);
   }
 
-  function chosen(plan, people, at, tongue, as) {
+  function chosen(plan, people, at, tongue, as, mixed) {
     let best = null, when = Infinity;
     const room = roomOf(people[0]), place = people.length > 1 ? room || 'street' : room ? '' : as || 'alone', area = districtAt(plan, at), now = Rome.clock.t, P = Rome.processions;
     for (const r of plan.records('talks')) {
-      if (r.place !== place || (r.language || '') !== tongue) continue;
+      if (r.place !== place || (r.language || '') !== tongue || !r.mixed !== !mixed) continue;
       if (Rome.speech.parse(r.lines).length < people.length) continue; // its lines are commented out
       if (r.who === 'women' && !people.every(woman) || r.who === 'men' && people.some(woman) || !Rome.speech.timely(r) || !Rome.speech.due(r, now, settings.sequel)) continue; // or it follows one still to be heard
       if (r.procession && !(P && P.spoken(r.procession, at[0], at[2]))) continue; // none of that kind goes by or is due
@@ -108,8 +118,8 @@
   }
 
   /**
-   * `sides`: one or two of { person, slot, at }; the first begins. `also`: more of them, who stand by and look on. `to`: the place they
-   * all turn to in place of each other, which is the player's.
+   * `sides`: one or two of { person, slot, at }; the first begins, and in a `mixed` record the language is theirs alone. `also`: more of
+   * them, who stand by and look on. `to`: the place they all turn to in place of each other, which is the player's.
    */
   function begin(crowd, rec, sides, now, also, to) {
     const lines = Rome.speech.parse(rec.lines), two = sides.length > 1;
@@ -125,7 +135,7 @@
         title: (woman(p) ? 'Woman' : 'Man') + ' in the ' + (roomOf(p) || 'street'), category: 'person', tag: 'Invented', kind: 'speech', recordId: '',
         description: rec.description || 'One of the people of Rome, in the summer of AD 210.',
         height: p.misc[3] === 8 ? SIT : TALL * p.look[3], now: () => said,
-      }, rec.language);
+      }, rec.mixed && i ? '' : rec.language);
       if (two) Object.assign(p.voice, { id: 'street ' + count + ' ' + i, partner: 'street ' + count + ' ' + (1 - i), talk, side: i });
       if (!two && !to) return; // they say it as they go
       p.chat = to || sides[1 - i].at;
@@ -137,11 +147,15 @@
     }
   }
 
-  /** Ends `talk`. What was said to the end with its lines on the screen (`read`, ecs/systems/speech.js) counts as heard; what was broken off or said behind the player's back may soon come again. */
+  /**
+   * Ends `talk`. What was said to the end with its lines on the screen (`read`, ecs/systems/speech.js) counts as heard. What was said
+   * behind the player's back may soon come again; what was broken off after a line of it was on the screen does not (`shown`).
+   */
   function end(crowd, talk, now) {
-    const done = talk.turns ? talk.step >= talk.turns && (talk.read || 0) >= talk.turns - 1 : talk.sides.some((s) => s.person.say && s.person.say.key === talk.key && s.person.say.read);
+    const shown = talk.read > 0 || talk.sides.some((s) => s.person.say && s.person.say.key === talk.key && s.person.say.read);
+    const done = talk.turns ? talk.step >= talk.turns && (talk.read || 0) >= talk.turns - 1 : shown;
     if (done) Rome.speech.hear(talk.rec.id, now);
-    else Rome.speech.unsaid(used, talk.rec.id, talk.before, now, settings.retry);
+    else Rome.speech.unsaid(used, talk.rec.id, talk.before, now, settings.retry, shown);
     if (done && talk.rec.procession && Rome.processions) Rome.processions.bring(talk.rec.procession); // what they spoke of comes
     for (const s of talk.sides.concat(talk.also)) {
       const p = s.person;
@@ -168,6 +182,7 @@
 
   /** Ends and begins the talk near the camera. Called twice a second by CrowdSystem. */
   function scan(plan, crowd, camera, now) {
+    if (Rome.clock.paused) return; // the talk stands still with the people, however far the camera goes (ui/photo.js)
     const cam = camera.position, far = (p) => Math.hypot(p[0] - cam.x, p[1] + 1.6 - cam.y, p[2] - cam.z);
     let caught = null;
     for (let i = talks.length - 1; i >= 0; i--) {
@@ -182,7 +197,9 @@
       if (pressed) caught = talk;
     }
     if (caught && answer(plan, crowd, cam, caught.sides.slice().sort((a, b) => far(crowd.placeOf(a.slot, now)) - far(crowd.placeOf(b.slot, now))), 'noticed', now)) return;
-    if (now < quiet || talks.length >= settings.most) return;
+    const pace = Math.hypot(cam.x - was[0], cam.z - was[1]) / Math.max(now - was[2], 0.01), moved = pace > 0.4;
+    was = [cam.x, cam.z, now];
+    if (now < quiet || talks.length >= settings.most || pace > settings.rush) return;
     const e = camera.matrixWorld.elements, free = [], speaking = [], remark = talks.some((t) => !t.turns);
     let meets = null, leads = null;
     for (let slot = 0; slot < crowd.high; slot++) {
@@ -192,7 +209,7 @@
       if (d > settings.ear + settings.apart) continue;
       if (p.voice || p.chat) { speaking.push(at); continue; } // or they stand by and listen
       if (d > settings.ear || d < 1.5 || p.quiet > now || p.look[3] < CHILD || (p.misc[3] > 1 && p.misc[3] !== 8)) continue;
-      const ahead = -(at[0] - cam.x) * e[8] - (at[2] - cam.z) * e[10];
+      const ahead = -(at[0] - cam.x) * e[8] - (at[1] + 1.6 - cam.y) * e[9] - (at[2] - cam.z) * e[10]; // along the view, also when it looks down from the air
       if (ahead < d * 0.5) continue; // out of the picture
       const s = { person: p, slot, at, d };
       if (!remark && d < Math.max(settings.greet[0], settings.follow[0]) && ahead > d * 0.9 && !roomOf(p)) { // near, and where the player looks
@@ -204,8 +221,6 @@
     }
     const C = Rome.game && Rome.game.collision, seen = (s) => !C || C.clear(cam.x, cam.y, cam.z, s.at[0], s.at[1] + 1.5, s.at[2]);
     // somebody the player keeps walking behind turns round, and somebody who comes towards the player may say a word
-    const moved = Math.hypot(cam.x - was[0], cam.z - was[1]) > 0.2;
-    was = [cam.x, cam.z];
     trail = leads && moved ? (trail && trail.person === leads.person ? trail : { person: leads.person, since: now }) : null;
     if (trail && now - trail.since >= settings.follow[1] && now >= followAt && leads.person.chatty(leads.at) && seen(leads)) {
       trail = null;
@@ -224,20 +239,24 @@
     }
     const lone = free.filter((s) => !speaking.some((q) => Math.hypot(q[0] - s.at[0], q[2] - s.at[2]) < settings.apart)).sort((a, b) => a.d - b.d);
     if (!lone.length) return;
-    if (Math.random() < settings.foreign) lone.sort((a, b) => !!b.person.tongue - !!a.person.tongue);
+    const few = (s) => { const l = Rome.speech.LANGUAGES[s.person.tongue]; return !!l && !!l.few; };
+    if (Math.random() < settings.foreign) lone.sort((a, b) => few(b) - few(a));
     if (!talks.some((t) => !t.turns) && Math.random() < settings.alone * 0.2) { // asked twice a second, so mostly it waits for two to meet
       const s = lone.find(seen), rec = s && choose(plan, [s.person], s.at);
       if (rec) begin(crowd, rec, [s], now);
       return;
     }
-    for (const a of lone) for (const b of lone) {
-      if (a === b || Math.abs(a.at[1] - b.at[1]) > 0.8 || roomOf(a.person) !== roomOf(b.person)) continue;
+    // two who share a language of their own are looked for first: such two seldom meet by chance
+    for (const same of [true, false]) for (const a of lone) for (const b of lone) {
+      if (a === b || (same && !(a.person.tongue && a.person.tongue === b.person.tongue)) || Math.abs(a.at[1] - b.at[1]) > 0.8 || roomOf(a.person) !== roomOf(b.person)) continue;
       const d = Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]);
       if (d > (roomOf(a.person) ? settings.across : settings.reach) || d < 0.7 || !seen(a) || !seen(b)) continue;
-      const rec = choose(plan, [a.person, b.person], a.at);
+      // one of the two has a language of their own: at times they talk across the two, and the one who has it begins
+      const odd = !a.person.tongue !== !b.person.tongue && !roomOf(a.person) && Math.random() < settings.mixed, pair = odd && b.person.tongue ? [b, a] : [a, b];
+      const rec = (odd && chosen(plan, [pair[0].person, pair[1].person], a.at, pair[0].person.tongue, '', true)) || choose(plan, [a.person, b.person], a.at);
       // somebody else near them may stop and listen
       const by = rec && !roomOf(a.person) && Math.random() < settings.listens && lone.find((c) => c !== a && c !== b && !roomOf(c.person) && Math.abs(c.at[1] - a.at[1]) < 0.8 && Math.hypot(c.at[0] - a.at[0], c.at[2] - a.at[2]) < settings.reach + 1.5);
-      if (rec) begin(crowd, rec, [a, b], now, by ? [by] : null);
+      if (rec) begin(crowd, rec, rec.mixed ? pair : [a, b], now, by ? [by] : null);
       return;
     }
   }

@@ -16,8 +16,14 @@
       this._next = 1;
       this._stores = new Map();
       this._removeHooks = new Map();
+      this._changes = new Map();
       this.systems = [];
     }
+
+    _changed(name) { this._changes.set(name, (this._changes.get(name) || 0) + 1); }
+
+    /** How often a component of that name has come or gone. A system that keeps a list of them makes it again when this has changed. */
+    changes(name) { return this._changes.get(name) || 0; }
 
     _store(name) {
       let s = this._stores.get(name);
@@ -28,12 +34,16 @@
     /** create({ Transform: {...}, Velocity: {...} }) returns the entity id. */
     create(components) {
       const id = this._next++;
-      for (const name in components) this._store(name).set(id, components[name]);
+      for (const name in components) {
+        this._store(name).set(id, components[name]);
+        this._changed(name);
+      }
       return id;
     }
 
     add(id, name, data) {
       this._store(name).set(id, data);
+      this._changed(name);
       return data;
     }
 
@@ -48,6 +58,7 @@
       const hook = this._removeHooks.get(name);
       if (hook) hook(s.get(id), id);
       s.delete(id);
+      this._changed(name);
     }
 
     destroy(id) {

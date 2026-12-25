@@ -26,6 +26,14 @@ PATCHES = [
          poly=[[-782, 1024], [-749, 1055], [-775, 1080], [-805, 1048]],
          where='The Tiber at the upper end of the Emporium.',
          why='The modern outline leaves out the two piers of the Ponte Sublicio of 1918, which stood as small islands in the ancient river.'),
+    dict(id='wat-0032', name='Shorten the Tiber Island, north side (wat-0032)', margin=1,
+         poly=[[-862, 172], [-662, 149], [-684, 189], [-862, 197]],
+         where='The Tiber above the Tiber Island.',
+         why='The modern outline has a long tail on the island: 420 m from end to end against about 270 m today. The land beyond the point is taken away.'),
+    dict(id='wat-0033', name='Shorten the Tiber Island, south side (wat-0033)', margin=1,
+         poly=[[-862, 186], [-684, 189], [-641, 254], [-690, 245], [-862, 206]],
+         where='The Tiber above the Tiber Island.',
+         why='The other half of the same cut.'),
 ]
 
 

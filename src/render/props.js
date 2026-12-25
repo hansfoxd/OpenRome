@@ -50,7 +50,7 @@
       this.lamps = EMPTY; // what burns near the camera: { x, y, z, s (strength), dusk, e, wall }; a new list whenever it changes
       this._at = null;
       this._view = null; // the view that the copies are sorted for
-      render.onView = (cam) => this._see(cam);
+      render.viewers.push((cam) => this._see(cam));
       this._dirty = true;
       this._ray = new THREE.Raycaster();
       if (plan.ties) plan.ties.ground = terrain; // also while the ground is shaped by hand
@@ -414,7 +414,7 @@
 
     // ---------------------------------------------------------------- for the builder
 
-    /** The first surface along a ray that is not `except` (a record): three.js's hit, or null. */
+    /** The first surface along a ray that is not `except` (a record, or `{ through: true }`: no prop and no fence): three.js's hit, or null. */
     _first(o, d, far, except) {
       const ray = this._ray;
       ray.ray.origin.fromArray(o);
@@ -425,8 +425,8 @@
         const u = hit.object.userData;
         if (u.recordAt) {
           const r = u.recordAt(hit.instanceId);
-          if (r && !(except && r.id === except.id)) return hit;
-        } else if (hit.object.isMesh && u.owners && u.owners.length) return hit;
+          if (r && !(except && (except.through || r.id === except.id))) return hit;
+        } else if (hit.object.isMesh && u.owners && u.owners.length && !(u.fences && except && except.through)) return hit;
       }
       return null;
     }

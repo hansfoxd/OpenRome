@@ -166,17 +166,38 @@
   let bands = [];
   const REACH = 0.8; // m in front of or behind the face plane that still counts
 
-  /** The id of the inscription whose band holds the world point, or of the street text there (world/writing.js), or ''. */
-  function at(x, y, z) {
+  /** The band that holds the world point, or null. */
+  function bandAt(x, y, z) {
     for (const b of bands) {
       const dx = x - b.px, dz = z - b.pz;
       const lx = dx * b.c + dz * b.s, lz = -dx * b.s + dz * b.c; // the model frame
       const al = b.axis === 'x' ? lz : lx, nl = b.axis === 'x' ? lx : lz;
       if (al < b.x0 - 0.2 || al > b.x1 + 0.2 || y < b.gy + b.y0 - 0.2 || y > b.gy + b.y1 + 0.2) continue;
       const plane = b.z - b.k * (y - b.gy - b.y0) * b.tan;
-      if (Math.abs(nl - plane) <= REACH) return b.id;
+      if (Math.abs(nl - plane) <= REACH) return b;
     }
+    return null;
+  }
+
+  /** The id of the inscription at the world point, or of the street text there (world/writing.js), or ''. */
+  function at(x, y, z) {
+    const b = bandAt(x, y, z);
+    if (b) return b.id;
     return Rome.writing ? Rome.writing.at(x, y, z) : '';
+  }
+
+  /**
+   * Where the letters of the text `id` stand that `at` found at the point: { top, bottom: its edges in the world, [from, to], out: the
+   * face's outward direction [x, z], letter: the height of a letter, m }, or null.
+   */
+  function fieldOf(id, x, y, z) {
+    if (id.startsWith('writing:')) return Rome.writing.fieldOf(id);
+    const b = bandAt(x, y, z), lay = b && layout(b.text, b.x1 - b.x0, b.y1 - b.y0, b.min);
+    if (!lay) return null;
+    const mid = (b.x0 + b.x1) / 2, half = (Math.max(...lay.lines.map((l) => l.cells)) * lay.c) / 2, cy = (b.y0 + b.y1) / 2;
+    const P = (al, v) => { const n = b.z - b.k * (v - b.y0) * b.tan, lx = b.axis === 'x' ? n : al, lz = b.axis === 'x' ? al : n; return [b.px + lx * b.c - lz * b.s, b.gy + v, b.pz + lx * b.s + lz * b.c]; };
+    const edge = (v) => [P(mid - half, v), P(mid + half, v)];
+    return { top: edge(cy + lay.total / 2), bottom: edge(cy - lay.total / 2), out: b.axis === 'x' ? [b.k * b.c, b.k * b.s] : [-b.k * b.s, b.k * b.c], letter: lay.c * 5 };
   }
 
   /** The record of an id that `at` returned: a plan record, or a stand-in for a street text. */
@@ -213,7 +234,7 @@
       const c = Math.cos(h), s = Math.sin(h);
       for (const k of faces) {
         const z = k < 0 ? rec.z : Number.isFinite(rec.zBack) ? rec.zBack : -rec.z;
-        if (type === 'inscription' && rec.translation) bands.push({ id: rec.id, px, pz, gy, c, s, z, k, axis, tan, x0: rec.x0, x1: rec.x1, y0: rec.y0, y1: rec.y1 });
+        if (type === 'inscription' && rec.translation) bands.push({ id: rec.id, px, pz, gy, c, s, z, k, axis, tan, x0: rec.x0, x1: rec.x1, y0: rec.y0, y1: rec.y1, text: rec.text, min: rec.minLetter });
         const it = { type, k, axis, tan, z, x0: rec.x0, x1: rec.x1, y0: rec.y0, y1: rec.y1, text: rec.text || '', min: rec.minLetter, ink: rec.ink || 'painted_red', px, pz, gy, c, s, id: rec.id, gabled: type === 'gable' ? lm.modelId : '' };
         const la = (rec.x0 + rec.x1) / 2, lx = axis === 'x' ? z : la, lz = axis === 'x' ? la : z;
         const wx = px + lx * c - lz * s, wz = pz + lx * s + lz * c;
@@ -248,6 +269,6 @@
     mb.solid = solid;
   }
 
-  Rome.decor = { phase: 'late', index, draw, at, recordOf, host, layout, glyph, faceTris, STROKES };
+  Rome.decor = { phase: 'late', index, draw, at, recordOf, fieldOf, host, layout, glyph, faceTris, STROKES };
   if (Rome.derived) Rome.derived.register('decor', Rome.decor);
 })(window.Rome);

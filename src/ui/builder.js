@@ -22,6 +22,7 @@
   const KEYS_MODE = {
     FillEdit: [['[ / ]', 'paved / ground'], ['- / =', 'clearance']],
     FillOverrideEdit: [['[ / ]', 'what fills the strip'], ['; / \'', 'furniture']],
+    FenceEdit: [['[ / ]', 'type of fence'], ['- / =', 'height']],
     PropEdit: [['Wheel', 'turn what is held'], ['[ / ]', 'which prop'], ['; / \'', 'group of props'], ['- / =', 'size']],
   };
   const KEYS_ALWAYS = [

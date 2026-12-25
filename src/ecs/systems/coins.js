@@ -1,8 +1,9 @@
 /**
  * CoinSystem: the lost coins (data/city/coins.js). Twelve lie hidden in the city; the nearest that is not found
  * yet turns over the floor at its place, glints now and then and clinks for who is close, and is picked up by walking to it.
- * Only one is ever drawn, from RANGE on, and walls hide it, so the rest cost nothing. What was found is kept in Rome.progress, the part
- * `coins`: { found: { 'coin-01': time } }. The list and the notice are ui/coins.js.
+ * Only one is ever drawn, from RANGE on, and walls hide it, so the rest cost nothing. They are off until the player switches them on in
+ * the Explore menu (ui/explorepanel.js): then nothing is looked for, drawn or heard. That and what was found is kept in Rome.progress,
+ * the part `coins`: { on: true, found: { 'coin-01': time } }. The list and the notice are ui/coins.js.
  */
 (function (Rome) {
   'use strict';
@@ -31,6 +32,7 @@
     }
 
     _read(part) {
+      this.on = part.on === true;
       this.found = part.found && typeof part.found === 'object' ? part.found : {};
       this._look = 0;
     }
@@ -41,8 +43,11 @@
     /** False for a coin outside the part of the city that is loaded. */
     open(rec) { return this.plan.walkable(rec.pos[0], rec.pos[2], 0); }
 
+    /** Switches the search on or off. What was found stays found. */
+    turn(on) { Rome.progress.keep('coins', { on, found: this.found }); }
+
     /** Hides all of them again. */
-    reset() { Rome.progress.keep('coins', null); }
+    reset() { Rome.progress.keep('coins', { on: this.on }); }
 
     /** The city walk has the screen, and it is the walker themselves who moves: no builder, mode or journey. */
     _walking() {
@@ -66,6 +71,11 @@
     }
 
     update(dt) {
+      if (!this.on) {
+        this.near = null;
+        if (this.coin) this.coin.group.visible = false;
+        return;
+      }
       this.time += dt;
       const on = this._walking();
       if ((this._look -= dt) <= 0) {
@@ -84,7 +94,7 @@
 
     _find(rec) {
       const found = Object.assign({}, this.found, { [rec.id]: Date.now() });
-      Rome.progress.keep('coins', { found });
+      Rome.progress.keep('coins', { on: true, found });
       this.near = null;
       this.coin.group.visible = false;
       const a = this.game.audio;

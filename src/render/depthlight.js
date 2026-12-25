@@ -249,7 +249,7 @@
         this._smooth(this.beam, 12);
       }
       this.on.value.set(+shading, +beaming);
-      this.layMat.uniforms.uDark.value = (still ? 0.3 : 1) * settings.dark;
+      this.layMat.uniforms.uDark.value = (still ? 0.3 : 1) * settings.dark * Rome.looks.now.shade;
       post.pass(this.layMat, this.out);
       return this.out;
     }

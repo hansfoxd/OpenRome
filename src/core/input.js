@@ -22,6 +22,11 @@
  * `release()` lets go of everything, and every switch comes through it: the mouse captured or freed, full screen, the
  * window left or come back to, the editor or a panel opened or closed (`endFrame` sees those), another tab of the editor,
  * a click on a panel and a field that takes the keyboard. The browser repeats a key that is still held, which puts it down again.
+ *
+ * Not every movement that the browser reports was made by the hand. Firefox under Wayland tells how far the cursor is from
+ * the middle of the page as if it were a movement: once as the capture ends, and with every move for as long as the
+ * desktop has not taken the cursor over, which sent the view spinning on coming back to the tab. `moved(e)` leaves
+ * those out, and everything that turns a view by the mouse asks it.
  */
 (function (Rome) {
   'use strict';
@@ -42,6 +47,14 @@
 
   /** The event belongs to a field: its keys are written there. */
   const typing = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+
+  // Movements that no hand made, see `moved`. Sizes in CSS pixels.
+  const NEAR = 40; // a report this close to where the cursor stands from the middle is that distance, not a movement
+  const LEAP = 450; // a report larger than this, out of nothing, is a fault of the browser
+  const LEAP_BACK = 150; // the same just after the window or the capture was come back to
+  const BACK = 1000; // ms that lasts
+  const GROWS = 4; // times larger than the report before: a hand gathers speed, a leap has none before it
+  const STILL = 100; // ms without a report after which the hand lay still
 
   const PAUSE = 400; // ms without rolling after which a part of a notch is forgotten
 
@@ -67,6 +80,12 @@
       this._beat = null; // the key that repeats: { code, at }
       this._leaves = false; // this press of Escape leaves full screen
       this._caught = false; // the capture has been announced: a move before that can be the browser putting the cursor in the middle
+      this._back = 0; // when the window or the capture last changed hands
+      this._pace = { size: 0, at: 0 }; // of the last movement that counted
+      this._leapt = null; // the leap that was just left out
+      this._stray = null; // [x, y, at]: how far the cursor stood from the middle by the last report that said so, and when that was
+      this._slack = [0, 0]; // and how far the middle of the window can be from that of the page
+      this._move = { e: null, by: [0, 0] }; // what `moved` said of the last event
       this._state = ''; // who has the keys and the mouse, as of the last frame
 
       // Before anybody else sees the key, and before a panel that it closes is gone.
@@ -139,8 +158,9 @@
           for (const [code, bit] of BUTTONS) if (!(e.buttons & bit)) this.down.delete(code);
         }
         if (this.locked ? !this._caught : !(this.pointing && this.down.has('Mouse2'))) return;
-        this.lookX += e.movementX;
-        this.lookY += e.movementY;
+        const by = this.moved(e);
+        this.lookX += by[0];
+        this.lookY += by[1];
       });
       target.addEventListener('contextmenu', (e) => e.preventDefault()); // the right button zooms, and has its own work in the editor
       target.addEventListener('wheel', (e) => {
@@ -151,6 +171,8 @@
       }, { passive: false });
       document.addEventListener('pointerlockchange', () => {
         this._caught = this.locked;
+        this._stray = null;
+        this._slack = [(window.outerWidth - window.innerWidth) / 2, (window.outerHeight - window.innerHeight) / 2].map((v) => NEAR + Math.max(0, v));
         this.release();
         if (this.onLockChange) this.onLockChange(this.locked);
       });
@@ -171,13 +193,44 @@
       });
     }
 
-    /** Lets go of every key and button. */
+    /** Lets go of every key and button, and of a turn of the view that no frame has made yet. */
     release() {
       this.releases++;
+      this.lookX = this.lookY = 0;
+      this._back = performance.now();
+      this._leapt = null;
       this.down.clear();
       this.pressed.clear();
       this._beat = null;
       if (this.onRelease) this.onRelease();
+    }
+
+    /** How far the hand moved the mouse, [x, y] in CSS pixels, by a mouse or pointer event: [0, 0] for a report that no hand made. */
+    moved(e) {
+      if (this._move.e !== e) this._move = { e, by: this._byHand(e, e.movementX, e.movementY) ? [e.movementX, e.movementY] : [0, 0] };
+      return this._move.by;
+    }
+
+    _byHand(e, x, y) {
+      const now = performance.now(), size = Math.hypot(x, y), pace = now - this._pace.at > STILL ? 0 : this._pace.size;
+      const sudden = size > GROWS * pace;
+      if (this.locked && size > NEAR) {
+        const s = this._stray || [e.clientX - window.innerWidth / 2, e.clientY - window.innerHeight / 2, -Infinity]; // where it was captured
+        const again = now - s[2] < STILL, slack = again ? [NEAR + 2 * pace, NEAR + 2 * pace] : this._slack;
+        if ((sudden || again) && Math.abs(x - s[0]) < slack[0] && Math.abs(y - s[1]) < slack[1]) {
+          this._stray = [x, y, now]; // the cursor goes on under the capture, and the next report says where it is then
+          return false;
+        }
+      }
+      // One report too large to be true. A hand that is really that fast goes on the same way with the next.
+      const was = this._leapt;
+      this._leapt = null;
+      if (sudden && size > (now - this._back < BACK ? LEAP_BACK : LEAP) && !(was && was[0] * x + was[1] * y > 0)) {
+        this._leapt = [x, y];
+        return false;
+      }
+      this._pace = { size, at: now };
+      return true;
     }
 
     /** Shift and Ctrl as the event has them, whatever was heard of them before. */

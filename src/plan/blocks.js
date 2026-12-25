@@ -35,7 +35,7 @@
   const G = 1; // m, layout and claim raster
   const TRIGGER = 26; // m from every street and lane beyond which a lane is cut (times blocks.lanes)
   const MAX_LANES = 40; // per block
-  const LANE = { alley: { share: 0.6, width: [2.9, 3.5] }, vicus: { share: 0.4, width: [4.2, 5.2] } };
+  const LANE = { alley: { share: 0.6, width: [2.9, 3.9] }, vicus: { share: 0.4, width: [4, 6] }, dead: { width: [2.2, 3] } }; // dead: one that ends in a court
   const TURN = 8; // degrees either way a lane is turned off the block's axis
   const DEAD_END = 0.25, DEAD_STOP = [0.6, 0.75], DEAD_COURT = [6, 9];
   const DOGLEG = 1 / 3, DOGLEG_OFF = [2, 4], DOGLEG_MIN = 30; // share of lanes over DOGLEG_MIN long that jog sideways
@@ -70,6 +70,7 @@
    * It keeps ROOM m from what stands there. What no passage reaches becomes a walled garden, GARDEN m across at the most; its lot
    * has a front of its own, whose name ends in GREEN.
    */
+  const widthOf = (kind, t, dead) => { const [a, b] = LANE[dead ? 'dead' : kind].width; return a + (b - a) * t; };
   const BARE = 7, PASSAGE = [2.9, 3.4], ROOM = 2, ROUNDS = 6, GARDEN = 40, GREEN = 'garden';
   const BEHIND = /\.P\d+n*\./; // a front on such a passage; behind a monumental street the blocks along it are central ones (K34)
   const CLASS_CODE = { none: 0, main: 1, side: 2, alley: 3, court: 4 };
@@ -184,6 +185,10 @@
     pottery: { types: { workshop: 6, horreum: 0.3, store_hall: 0.4, dock_shed: 0.1 }, vacant: { kilns: 6, stacks: 4 }, workshop: 'Pottery' },
     mills: { types: { workshop: 5, store_hall: 0.6, horreum: 0.4, dock_shed: 0.1 }, vacant: { stacks: 3, yard: 1 }, workshop: 'Mill' },
     shipyard: { types: { dock_shed: 6, store_hall: 0.3, horreum: 0.2, workshop: 1 }, vacant: { yard: 8, stacks: 1 }, workshop: 'Shipwright\'s shop' },
+    // the bank of the Tiber as the Marble Plan has it (fragment 602): a covered walk along the river, closed rooms behind it. `arcade`: what stands on
+    // a street with arcades, by lot class; the flats begin behind this row. The bank before it is kept open (world/quays.js).
+    riverside: { types: { horreum: 1.5, store_hall: 2, dock_shed: 0.5, workshop: 1, tabernae: 2 }, vacant: { stacks: 6, yard: 4 }, workshop: 'Workshop',
+      arcade: { narrow: { tabernae: 60, shophouse: 25, store_hall: 15 }, middle: { tabernae: 40, store_hall: 40, shophouse: 20 }, wide: { horreum: 45, store_hall: 40, tabernae: 15 }, great: { horreum: 80, store_hall: 20 } } },
   };
   /** Vacant lots by kind: weights at low and high quality. */
   const VACANT = { burnt: [4, 1], site: [1, 3], garden: [2, 3], yard: [3, 2], hortus: [0, 0], stacks: [0, 0], vats: [0, 0], kilns: [0, 0] };
@@ -712,8 +717,8 @@
           let code = r() < (variant[b.zone] ? 1 - variant[b.zone].alley : LANE.vicus.share) ? CLASS_CODE.side : CLASS_CODE.alley;
           const mf = met(f, p), mg = met(g, p);
           if (mf === CLASS_CODE.main || mg === CLASS_CODE.main) code = CLASS_CODE.side;
-          const kind = code === CLASS_CODE.side ? 'vicus' : 'alley', width = range(r, LANE[kind].width);
-          const dead = r() < DEAD_END && (mf || mg) && f.len + g.len > 24;
+          const kind = code === CLASS_CODE.side ? 'vicus' : 'alley', wide = r();
+          const dead = r() < DEAD_END && (mf || mg) && f.len + g.len > 24, width = widthOf(kind, wide, dead);
           if (dead && !mg) { const o = f; f = g; g = o; }
           // corners from the far end of g to the far end of f; p itself is one only when the pieces beside it are long enough
           let points = g.pts.slice().reverse().concat([p], f.pts);
@@ -762,7 +767,7 @@
           if (c >= 0 && cls[c] === CLASS_CODE.main) code = CLASS_CODE.side;
         }
         const kind = code === CLASS_CODE.side ? 'vicus' : 'alley';
-        const width = range(r, LANE[kind].width);
+        const wide = r();
         let court = null;
         if (r() < DEAD_END && (o1 || o2) && t1 + t2 > 24) {
           // a dead end: from the open end most of the way across, then a small court
@@ -786,7 +791,7 @@
           points = [e2, m1, m2, [m2[0] + d[0] * Math.max(back, 0), m2[1] + d[1] * Math.max(back, 0)]];
           if (back < 2) points = [e2, end];
         }
-        const ln = { index: lanes.length, id: own(zrec.id + '.b' + b.index + '.L' + count), zone: zrec.id, block: b.index, points, width, kind, code, court };
+        const ln = { index: lanes.length, id: own(zrec.id + '.b' + b.index + '.L' + count), zone: zrec.id, block: b.index, points, width: widthOf(kind, wide, court), kind, code, court };
         lanes.push(ln);
         stampLane(ln, b);
         chamfer(access, W, N, ia, ja, ib, jb);
@@ -1147,10 +1152,11 @@
       }
     }
 
-    /** True where line L is a street with continuous arcades and zone z builds blocks of flats that can stand on them. */
+    /** True where line L is a street with continuous arcades and zone z builds what can stand on them: blocks of flats, or riverside stores. */
     function arcaded(L, z) {
       const V = variant[z];
-      return !!L.arcade && !(V && (V.industrial || V.monumental || V.allow && !V.allow.includes('insula')));
+      if (V && V.industrial) return !!L.arcade && !!(TRADES[zs[z].trade] || TRADES.general).arcade;
+      return !!L.arcade && !(V && (V.monumental || V.allow && !V.allow.includes('insula')));
     }
 
     /** Places one lot from u = x0 to x1 along line L. Returns the lot, 'front' if its front is blocked, or null. */
@@ -1420,7 +1426,8 @@
         lot.storeys = lot.vacant === 'site' ? 1 : 0;
       } else {
         const weights = {};
-        if (lot.front.arcade) Object.assign(weights, ARCADE_TYPES[lot.sizeClass]);
+        const row = lot.front.arcade && V && V.industrial ? TRADES[zrec.trade].arcade : null; // stores and shops, not flats
+        if (lot.front.arcade) Object.assign(weights, (row || ARCADE_TYPES)[lot.sizeClass]);
         else for (const t in TYPES) {
           let w = TYPES[t].weights[lot.sizeClass] || 0;
           if (zrec.mix && MIX[zrec.mix] && MIX[zrec.mix].includes(t)) w *= 2;
@@ -1452,7 +1459,7 @@
         let s = Math.round(T.mid + (mean - MEAN_STOREYS) + (r() * 2 - 1));
         s = Math.max(fl[0], Math.min(fl[1], s));
         if (V && V.minFloors && fl[1] >= V.minFloors) s = Math.max(s, V.minFloors);
-        if (lot.front.arcade) s = Math.max(s, ARCADE_FLOORS);
+        if (lot.front.arcade && !row) s = Math.max(s, ARCADE_FLOORS);
         if (Number.isFinite(zrec.storeysMax)) s = Math.min(s, Math.max(1, zrec.storeysMax));
         if (lot.front.line === 'lane' && lot.front.width < 3) s = Math.max(fl[0] === 1 ? 1 : fl[0] - 1, s - 1);
         lot.storeys = Math.max(1, s);

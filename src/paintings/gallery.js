@@ -12,7 +12,7 @@
       this.el = ui.el('div', 'pt-gallery');
       const card = ui.el('div', 'pt-card'), head = ui.el('header'), list = ui.el('div', 'pt-list');
       head.append(ui.el('h2', null, 'ROME IN PAINTINGS'), ui.button('Close', () => mode.leave(), 'ui-close'));
-      card.append(head, ui.el('p', 'ui-note', 'Pick a painting to go to where it happened or where its painter stood, and compare it with the city of AD 210. In the city a post with a framed picture on it marks each of these places.'), list);
+      card.append(head, ui.el('p', 'ui-note', 'Pick a painting to go to where it happened or where its painter stood, and compare it with the city of AD 210. Paintings in the city, in the settings (O), sets up a post at each of these places.'), list);
       for (const [group, title] of GROUPS) {
         const rows = mode.store.all.filter((r) => r.group === group);
         if (rows.length) list.append(ui.el('h3', null, title), ...rows.map((r) => this._row(r)));

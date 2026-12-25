@@ -103,7 +103,7 @@
     overlay.onToggle = showHint;
     const edits = new Rome.EditPanel($('editbar'), $('editcard'), game.edits, new Rome.Previews(game.render.renderer));
     const explore = new Rome.ExploreHud($('explore'), game);
-    const keybar = new Rome.KeyBar($('keybar'), game, () => !$('target').hidden && !$('target-research').hidden);
+    const keybar = new Rome.KeyBar($('keybar'), game);
     const iconLegend = new Rome.IconLegend($('icon-legend'), game);
     const gradeLegend = new Rome.GradeLegend($('grade-legend'), game);
     /** The legends of Y and G, side by side under the clock and the name of the area (game.css), or under the readout, which has the same corner. */
@@ -126,11 +126,10 @@
     keybar.skyOpen = () => skyPanel.open;
     // P: how loud the effects and the music are, in a panel like it, in the games too.
     if (audio) {
-      soundPanel = new Rome.SoundPanel($('soundpanel'), game, () => keybar.slotOf('KeyP'), skyPanel);
-      soundPanel.onToggle = () => { showHint(); keybar.sync(); };
-      keybar.soundOpen = () => soundPanel.open;
+      soundPanel = new Rome.SoundPanel($('soundpanel'), game, () => keybar.slotOf('KeyO'), skyPanel);
+      soundPanel.onToggle = showHint;
     }
-    // R: the menu of travel, tours, paintings and coins. N: the lost coins, which are found on foot (ecs/systems/coins.js).
+    // R: the menu of travel, tours, paintings, coins, icons and evidence colours. N: the lost coins, found on foot once they are switched on in that menu (ecs/systems/coins.js).
     explorePanel = new Rome.ExplorePanel($('explorepanel'), game, () => keybar.slotOf('KeyR'));
     explorePanel.onToggle = () => { showHint(); keybar.sync(); };
     coinPanel = new Rome.CoinPanel($('coinpanel'), game, () => keybar.slotOf('KeyR'));
@@ -216,9 +215,14 @@
       }
       if (e.code === 'Escape' && settings.open) { settings.close(false); return; }
       if (e.code === 'KeyT' && !game.edits.active && !game.input.covered()) { skyPanel.show(); return; }
-      if (e.code === 'KeyN' && Rome.ui.gamesOpen(game)) { coinPanel.show(); return; }
+      if (e.code === 'KeyN' && Rome.ui.gamesOpen(game)) { if (game.coins.on) coinPanel.show(); else say('The lost coins are off. Switch them on in the Explore menu (R)'); return; }
       if (e.code === 'KeyR' && Rome.ui.gamesOpen(game)) { explorePanel.show(); return; }
       if (e.code === 'KeyO') { settings.toggle(); return; }
+      if (e.code === 'KeyH' && !e.repeat && Rome.ui.gamesOpen(game)) {
+        settings.showBar(!keybar.wanted);
+        if (!keybar.wanted) say('Key bar hidden. Press H to bring it back', 3000);
+        return;
+      }
       if (e.code === 'KeyL' && (!game.edits.active || overlay.open)) { e.preventDefault(); openTravel(); return; }
       if (e.code === 'Tab') {
         e.preventDefault();
@@ -291,8 +295,9 @@
       badge.classList.toggle('with-icon', known);
       $('target-tag').textContent = cross.tag;
       $('target-tag').hidden = !cross.tag;
-      $('target-description').textContent = cross.description;
-      $('target-description').hidden = !cross.description;
+      const about = cross.translation && game.translation.shows(cross.recordId) ? cross.about : cross.description; // no translation twice on the screen
+      $('target-description').textContent = about;
+      $('target-description').hidden = !about;
       const hasNotes = cross.kind === 'landmarks' && !!docs && (() => {
         const f = docs.filesFor(plan.get('landmarks', cross.recordId));
         return f.specs.length > 0 || !!f.research;
@@ -302,7 +307,7 @@
         + (cross.near === null ? '' : ', ' + metres(cross.near) + ' from its marked point');
     }
 
-    // X: the photo mode, and in it the picture.
+    // X: the photo mode, in and out, and in it the picture.
     const shot = new Rome.Shot(game, say);
     Rome.photo = new Rome.PhotoMode($('photopanel'), game, shot, say);
 

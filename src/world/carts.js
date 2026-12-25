@@ -141,6 +141,9 @@
   const all = [];
   let builtNow = null; // the built-up ground of the plan last built
 
+  /** How far beside the middle of a street a cart drives where its carriageway is `half` m to either side; 0: a rural road, in the middle. */
+  const laneAt = (half) => (half ? Math.min(settings.lane, Math.max(0.2, half - 1.1)) : 0);
+
   class Vehicle {
     /** `steps` are the street edges of the route from end A to end B ({ edge, forward }); `job` carries the kind, load and halts. */
     constructor(id, job, steps, seed, terrain) {
@@ -211,8 +214,7 @@
       const seg = this.cum[j] - this.cum[i] || 1, f = Math.min(1, Math.max(0, (s - this.cum[i]) / seg));
       const dx = this.x[j] - this.x[i], dz = this.z[j] - this.z[i], l = Math.hypot(dx, dz) || 1;
       const tx = dx / l, tz = dz / l;
-      const narrow = Math.min(this.ch[i], this.ch[j]), room = narrow ? Math.max(0.2, narrow - 1.1) : 0;
-      const lat = (dir > 0 ? -1 : 1) * Math.min(settings.lane, room);
+      const lat = (dir > 0 ? -1 : 1) * laneAt(Math.min(this.ch[i], this.ch[j]));
       return [this.x[i] + dx * f - tz * lat, this.y[i] + (this.y[j] - this.y[i]) * f, this.z[i] + dz * f + tx * lat, tx, tz];
     }
 
@@ -569,5 +571,5 @@
     }
   }
 
-  Rome.carts = { build, yardDefs: (plan, terrain) => { build(plan, terrain); return plan._carts.yardDefs; }, yardMap, YARD_PARTS, scan, builtUp, groundTaken, outskirtsRoutes, settings, Vehicle, Parked, yardFill, isDay };
+  Rome.carts = { build, laneAt, yardDefs: (plan, terrain) => { build(plan, terrain); return plan._carts.yardDefs; }, yardMap, YARD_PARTS, scan, builtUp, groundTaken, outskirtsRoutes, settings, Vehicle, Parked, yardFill, isDay };
 })(window.Rome);

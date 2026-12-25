@@ -706,6 +706,9 @@
     /** The width drawn along the line being drawn, m; 0 for none. */
     draftWidth() { return 0; }
 
+    /** The same along the picked one. */
+    recordWidth() { return 0; }
+
     draftClick(ray) {
       const pts = this.draft.points, p = this.draft.next;
       if (!p) return;
@@ -1068,6 +1071,9 @@
       } else this.select(found[0], found[1], g);
     }
 
+    /** Further places on the picked thing that can be taken hold of: [{ p: [x, z], on: it is picked or pointed at, plus: something is added there }]. */
+    marked() { return []; }
+
     /** Whether the marks of all records may be drawn again now: they are many, so not while something is dragged. */
     _marksDue() { return !this.drag; }
 
@@ -1075,16 +1081,16 @@
     _markers(ray) {
       const rec = this.record, d = this.sketch, h = this.hot, g = this.cursor;
       const pts = rec ? this.pointsOf(this.kind, rec) : [];
-      const at = d && d.next ? d.next : g, adds = this.spot && this.spot.p, fine = d ? 10 : 2; // what is drawn keeps up with the pointer
+      const at = d && d.next ? d.next : g, adds = this.spot && this.spot.p, fine = d ? 10 : 2, marked = rec ? this.marked() : [], width = rec ? this.recordWidth() : 0; // what is drawn keeps up with the pointer
       const key = [rec ? this.kind + rec.id : '', h ? h.type + h.i : '', this.sel, at ? Math.round(at[0] * fine) + ',' + Math.round(at[1] * fine) : '',
-        JSON.stringify(pts), rec ? rec.headingDeg : '', d ? d.points.length + ',' + this.draftWidth() + ',' + !!d.next : '', adds ? adds.join() : ''].join('|');
+        JSON.stringify(pts), rec ? rec.headingDeg : '', d ? d.points.length + ',' + this.draftWidth() + ',' + !!d.next : '', adds ? adds.join() : '', marked.length ? JSON.stringify(marked) : '', width].join('|');
       const factories = this.factories;
       if (key !== this._key) {
         this._key = key;
         if (this._overlay) factories.world.destroy(this._overlay);
         this._overlay = factories.editOverlay(Rome.roadHandles.build(this.terrain, {
           record: rec, kind: this.kind, points: pts, closed: this.shape === 'polygon', straight: this.straight(this.kind), vertices: this.hasVertices, mids: this.mids(),
-          hot: this.drag && this.drag.type === 'point' ? this.drag.i : h && h.type === 'point' ? h.i : -1, hotMid: h && h.type === 'mid' ? h.i : -1, sel: this.sel,
+          hot: this.drag && this.drag.type === 'point' ? this.drag.i : h && h.type === 'point' ? h.i : -1, hotMid: h && h.type === 'mid' ? h.i : -1, sel: this.sel, marked, width,
           draft: d && { points: d.points, next: d.next, closed: d.closed === undefined ? this.shape === 'polygon' : d.closed, straight: this.straight(this.kind), width: this.draftWidth() },
           cursor: adds ? null : at, adds,
         }));

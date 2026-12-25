@@ -151,5 +151,6 @@
 
   Openness.TOP = TOP;
   Openness.DEPTH = DEPTH;
+  Openness.BASE = BASE;
   Rome.Openness = Openness;
 })(window.Rome);

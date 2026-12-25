@@ -8,6 +8,8 @@
  *                     `hang(E, F, art, o)`        puts the pictures on them
  *   in the street     `portrait(E, F, u, y, w, r)` the emperor or his family, on a wall (world/devotion.js)
  *                     `snakes(E, F, u, y, w)`      two snakes at an altar, on a blank wall of a lane
+ *   over the opening  `gods(E, F, u, y, w, ...)`  four gods in a row
+ *   on a plaque       `plaque(E, F, kind, ...)`   the sign of a trade, carved in the terracotta plaque beside a shop
  *                     `fountain(x, z)`             the carving over the spout of a street fountain (world/emitters.js)
  *
  * A picture is handed on like a text of world/writing.js (`E.text`, an entry of kind 'p'), so it comes and goes with its
@@ -17,10 +19,11 @@
 (function (Rome) {
   'use strict';
 
-  const SIGN = [0.46, 0.552], SCENE = [1.8, 1.125], SHRINE = [1.05, 1.05], MOTIF = [1.28, 1.0], FRIEZE = [1.9, 0.9], RELIEF = [0.4, 0.4]; // m, est; the snakes of Pompeii V 6, 19 have a field of 2.10 by 1.00
+  const SIGN = [0.46, 0.552], SCENE = [1.8, 1.125], SHRINE = [1.05, 1.05], MOTIF = [1.28, 1.0], FRIEZE = [1.9, 0.9], RELIEF = [0.4, 0.4], LINTEL = [2.5, 0.46], PLAQUE = [0.42, 0.33]; // m, est; the snakes of Pompeii V 6, 19 have a field of 2.10 by 1.00
   const P = (size, title, about, tag) => ({ k: 'p', w: size[0], h: size[1], title, about, tag });
   const goods = (what) => P(SIGN, 'Painted shop sign', what, 'Inferred');
 
+  const relief = (what) => P(PLAQUE, 'Carved shop sign', what, 'Inferred');
   const carved = (name, what) => P(RELIEF, 'Fountain of the ' + name, 'Its water comes out under ' + what + ', carved in the stone. At Pompeii nearly every street fountain had a carving of its own, and people could tell the way by them; in Rome there were fountains called after Ganymede and Prometheus.', '');
 
   /** Every picture there is, by the name that render/wallart.js draws it under. `tag` '': after a painting that is known. */
@@ -68,6 +71,13 @@
     bull: carved('Bull', 'the head of a bull'), lion: carved('Lion', 'the head of a lion'), cockerel: carved('Cockerel', 'a cockerel'), eagle: carved('Eagle', 'an eagle that has caught a hare'),
     hermes: carved('Mercury', 'Mercury with his winged hat'), gorgon: carved('Gorgon', 'the head of a Gorgon, which turned evil away'), silenus: carved('Silenus', 'old Silenus, the companion of Bacchus'),
     comedy: carved('Mask', 'a mask of comedy'), abundance: carved('Horn of Plenty', 'a horn of plenty with fruit'), dove: carved('Dove', 'a dove, the bird of Venus'), rosette: carved('Rosette', 'a rosette'),
+    // over the openings of shops
+    planets: P(LINTEL, 'Painted gods', 'Apollo with the rays of the sun, Jupiter, Mercury and Diana with the moon watch over the shop. A felt shop at Pompeii (IX 7, 1) had these four over its door.', ''),
+    protectors: P(LINTEL, 'Painted gods', 'Venus, Mars, Minerva and Hercules watch over the shop. Seventy-four painted street fronts are known from Pompeii, nearly all with gods or charms.', 'Inferred'),
+    // on the terracotta plaques beside them
+    porters: P(PLAQUE, 'Carved shop sign', 'Two men carry a wine jar on a pole. A relief like this at Pompeii (VII 4, 16) marked a wine shop, or the meeting place of the porters.', ''),
+    donkey: relief('A donkey turns a flour mill: bread is baked here.'), tools: relief('A hammer, a chisel, a square and a plumb line: a craftsman works here.'),
+    goat: relief('A goat: milk and cheese are sold here.'), horn: relief('A horn of plenty, for good fortune in trade.'),
   };
   for (const k in PICTURES) PICTURES[k].pic = k;
 
@@ -76,6 +86,11 @@
     thermopolium: ['food'], bakery: ['bread', 'mill'], tavern: ['dice', 'wine'], bar: ['wine', 'dice'], cloth: ['tunic'], fullery: ['tunic'], dyer: ['skeins'], potter: ['jug'], smith: ['anvil'],
     greengrocer: ['grapes'], wine: ['wine'], cobbler: ['sandal'], butcher: ['cleaver'], barber: ['shears'], oil: ['olive'], grain: ['modius'], carpenter: ['saw'], leather: ['hide'], mason: ['mallet'],
     jeweller: ['ring'], perfumer: ['flask'], bookseller: ['scroll'], florist: ['wreath'],
+  };
+  /** What a trade has carved on a plaque; the others a horn of plenty, or a goat. */
+  const CARVED = {
+    wine: 'porters', bar: 'porters', tavern: 'porters', oil: 'porters', bakery: 'donkey', grain: 'donkey',
+    mason: 'tools', carpenter: 'tools', smith: 'tools', craft: 'tools', potter: 'tools', greengrocer: 'goat', butcher: 'goat', thermopolium: 'goat',
   };
   const BARS = new Set(['bar', 'tavern', 'thermopolium']);
   const SCENES = ['drinkers', 'dicers', 'cart', 'larder'], MOTIFS = ['bird', 'dolphin', 'flowers', 'mask'];
@@ -90,6 +105,7 @@
   const ALLEY = 0.6; // of the signs of a street, in an alley
   const GOD = 0.25, CHARM = 0.1; // of the signs of a trade that has a thing to show
   const SECOND = 0.45, SHRINES = { bar: 0.5, shop: 0.12 }; // of the painted bars, a second picture; and a shrine
+  const GODS = { 'well kept': 0.16, ordinary: 0.12, shabby: 0.05 }; // of the shops with a free wall over their opening, by tier
   const SNAKES = 0.07; // of the blank bays in lanes and side streets
   const LOYAL = 0.3; // of the shops and bars, a portrait of the emperor or his family
   const BANDS = [['painted_red', 3], ['painted_red_faded', 3], ['stucco_ochre', 1.5], ['painted_black', 1]];
@@ -112,6 +128,22 @@
     E.quad(F.P(u - t.w / 2, y - t.h / 2, 0.02), F.P(u + t.w / 2, y - t.h / 2, 0.02), F.P(u + t.w / 2, y + t.h / 2, 0.02), F.P(u - t.w / 2, y + t.h / 2, 0.02), F.n, 'stucco_white');
     E.solid = solid;
     E.text(t);
+  }
+
+  /** Gods over the opening of a shop: their middle at (u, y) on face F, at most `w` wide. Returns whether there are any. */
+  function gods(E, F, u, y, w, tier, alley, r) {
+    if (r() >= (GODS[tier] || 0) * (alley ? ALLEY : 1) || w < 1.7) return false;
+    const t = entry(r() < 0.6 ? 'planets' : 'protectors', F.P(u, y, 0.03), F.o, Math.min(w, LINTEL[0])), a = t.w / 2, b = t.h / 2, solid = E.solid;
+    E.solid = false;
+    E.quad(F.P(u - a, y - b, 0.02), F.P(u + a, y - b, 0.02), F.P(u + a, y + b, 0.02), F.P(u - a, y + b, 0.02), F.n, 'stucco_white');
+    E.solid = solid;
+    E.text(t);
+    return true;
+  }
+
+  /** The carving on the plaque beside a shop of `kind`: its middle at (u, y) on face F, `out` from it. */
+  function plaque(E, F, kind, u, y, out, r) {
+    E.text(entry(CARVED[kind] || (r() < 0.65 ? 'horn' : 'goat'), F.P(u, y, out), F.o, PLAQUE[0]));
   }
 
   /** The picture beside the door of a shop of `kind`. */
@@ -221,5 +253,5 @@
   /** The crosshair's record of a picture (world/writing.js `recordOf`). */
   const recordOf = (id, e) => ({ id, title: e.title, category: 'street life', grade: 'D', tag: e.tag, description: e.about });
 
-  Rome.wallart = { SNAKES, FOUNTAINS, fountain, snakes, entry, PICTURES, EMBLEMS, SHARE, emblem, sign, board, portrait, room, hang, recordOf };
+  Rome.wallart = { SNAKES, gods, plaque, FOUNTAINS, fountain, snakes, entry, PICTURES, EMBLEMS, SHARE, emblem, sign, board, portrait, room, hang, recordOf };
 })(window.Rome);

@@ -42,3 +42,6 @@ data/*.blend/
 # Downloaded edits waiting to be taken into the plan (tools/usr.js)
 usr/*
 !usr/README.md
+
+# Full-size screenshots; the small copies beside them (.jpg) are what is shared
+screenshots/*.png

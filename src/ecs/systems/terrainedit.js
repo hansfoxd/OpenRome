@@ -81,6 +81,7 @@
       for (let i = plan.chunkCol(box[0]); i <= plan.chunkCol(box[2]); i++) for (let j = plan.chunkRow(box[1]); j <= plan.chunkRow(box[3]); j++) chunks.push(i + ',' + j);
       this.streaming.reload(chunks);
       this.props.refresh();
+      this.fences.refresh();
       plan.derivedStale = true;
       this.message = steep;
       this._key = '';

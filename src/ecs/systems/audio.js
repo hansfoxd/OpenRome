@@ -104,6 +104,7 @@
       this.crowd = game.crowd || null;
       this.vehicles = game.vehicles || null;
       this.animals = game.animals || null;
+      this.quayside = game.quayside || null;
       this.regionTrack = game.regionTrack;
       this.player = game.player;
       this.collision = game.collision;
@@ -182,6 +183,7 @@
       const p = this.player !== undefined ? world.get(this.player, 'PlayerControlled') : null;
       const mine = view[0] === this.player;
       if (!body || !p || p.flying || !mine) { this._phase = null; this._air = 0; return; }
+      if (body.depth > 0.02 || body.climbs) { this._phase = null; this._air = 0; return; } // in water: ecs/systems/wading.js
       const v = world.get(this.player, 'Velocity');
       const speed = v ? Math.hypot(v.x, v.z) : 0;
       if (!body.grounded) { this._air += dt; this._phase = null; return; }
@@ -250,6 +252,7 @@
         else if (s.t === 'site') add(s, s.x, s.y + 1.2, s.z, LISTEN.carpenter, work, BUILDING, false);
       }
       for (const list of Rome.doors ? Rome.doors.store.chunks.values() : []) for (const d of list) add(d, d.x, d.y + 1.2, d.z, HOUSE.reach, HOUSE.share * work, quarter.sounds, true);
+      for (const s of this.quayside ? this.quayside.heard() : []) add(s.of, s.x, s.y, s.z, LISTEN.carpenter, work, s.sounds, false);
       if (this._rested.size > 60) for (const [k, at] of this._rested) if (now - at > REST) this._rested.delete(k);
       return out;
     }

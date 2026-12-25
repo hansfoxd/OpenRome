@@ -78,7 +78,7 @@
     /** Whether the bubbles over the people of the city (ecs/systems/speech.js) show. `leave` puts the system back as it was. */
     speech(on) {
       const s = this.game.world.systems.find((q) => q.name === 'Speech');
-      if (s) s.enabled = on;
+      if (s) s.lend(on ? 'tours' : null);
       document.body.classList.toggle('tour-speech', on);
     }
 

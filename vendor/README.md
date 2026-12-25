@@ -19,3 +19,9 @@ committed.
 used for the Latin speech bubbles. It holds only capitals, digits and
 punctuation, inside the CSS as base64 so that it loads from `file://`. Made from
 the npm package `@fontsource/cinzel` with fonttools' `pyftsubset`.
+
+`eb-garamond-greek.css` is the font EB Garamond Medium (SIL Open Font License,
+`eb-garamond.LICENSE`), used for what is said in Greek, which Cinzel cannot
+write. It holds only the 24 Greek capitals, in the same way. Made from the npm
+package `@fontsource/eb-garamond` (`files/eb-garamond-greek-500-normal.woff2`)
+with `pyftsubset --unicodes=U+0391-03A9`.

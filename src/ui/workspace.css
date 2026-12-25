@@ -43,6 +43,9 @@ body.ws-on #copied { top: 80px; bottom: auto; z-index: 19; }
 #workspace .ws-play { padding-right: 10px; color: #fff; background: #2e7d3c; border-color: var(--line); }
 #workspace .ws-loose { min-width: 0; height: 28px; margin: 0 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #fff; font-weight: 600; background: #b3261e; }
 #workspace .ws-loose:hover:not(:disabled) { background: #cc3228; }
+#workspace .ws-houses { font-variant-numeric: tabular-nums; }
+#workspace .ws-houses.due { border-color: var(--accent); }
+#workspace .ws-houses[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 #workspace .ws-play:hover:not(:disabled) { background: #38954a; }
 .ws-icon { width: 20px; height: 20px; }
 .ws-icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }

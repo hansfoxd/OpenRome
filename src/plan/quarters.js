@@ -139,7 +139,7 @@
     },
   };
   /** What an area is like that does not say: by the trade of an industrial one, then by density. */
-  const BY_TRADE = { docks: 'port', horrea: 'port', shipyard: 'port', tanning: 'tanners', pottery: 'potters', mills: 'mills', general: 'plain' };
+  const BY_TRADE = { docks: 'port', horrea: 'port', shipyard: 'port', riverside: 'port', tanning: 'tanners', pottery: 'potters', mills: 'mills', general: 'plain' };
   const BY_DENSITY = { patrician: 'quiet', outskirts: 'road' };
   const LITTER = ['dung', 'refuse', 'straw', 'sherds', 'chips', 'scraps'], RARE = { chips: 0, scraps: 0 }; // chips of stone and scraps of leather lie only where a character says so
   const CROWD = ['fountain', 'counter', 'shrine'];

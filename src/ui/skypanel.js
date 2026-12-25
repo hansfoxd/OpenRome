@@ -1,7 +1,7 @@
 /**
- * SkyPanel: the hour of the day, how fast it passes and the weather, in a small panel over the key bar (T, ui/keybar.js).
- * How it opens and closes is ui/barpanel.js. While it is open the arrows move the hour, 0 and 1 to 4 do what they always
- * do, and T or Esc closes it. The settings have the same controls (ui/settings.js). Under the weather are the
+ * SkyPanel: the hour of the day, how fast it passes, the weather and the pause, in a small panel over the key bar (T, ui/keybar.js).
+ * How it opens and closes is ui/barpanel.js. While it is open the arrows move the hour, 0 and Backspace do what they
+ * always do, and T or Esc closes it. The settings have the same controls (ui/settings.js). Under the weather are the
  * processions (world/processions.js): each button sends one through the street the walker is in.
  */
 (function (Rome) {
@@ -17,7 +17,7 @@
     ['Night', 22.5, 'M19.5 14.5A8 8 0 1 1 10 4.5a6.5 6.5 0 0 0 9.5 10z'],
   ];
   // How fast the day passes: [clock, what it does, drawing].
-  const SPEEDS = [[0, 'Stop the time of day', 'M8.5 5v14M15.5 5v14'], [1, 'The day passes at its normal pace', 'M7.5 5l11 7-11 7z'], [2, 'The day passes fast', 'M4 6l8 6-8 6zM12.5 6l8 6-8 6z']];
+  const SPEEDS = [[0, 'Stop the time of day; people, clouds and water go on', 'M6.5 6.5h11v11h-11z'], [1, 'The day passes at its normal pace', 'M7.5 5l11 7-11 7z'], [2, 'The day passes fast', 'M4 6l8 6-8 6zM12.5 6l8 6-8 6z']];
   const NEAR = 0.2; // hours: a time of the row is lit this close to its hour
   // Line drawings on a 24 by 24 grid, one for each of Rome.weatherNames.
   const WEATHER = {
@@ -59,9 +59,8 @@
       return [b, h];
     });
     const weather = el('div', 'sky-weather');
-    const kinds = Rome.weatherNames.map((name, i) => {
+    const kinds = Rome.weatherNames.map((name) => {
       const [title, path] = WEATHER[name], b = pictured(path, title, set(() => sky.setWeather(name, now)));
-      b.append(el('kbd', null, String(i + 1)));
       weather.append(b);
       return [b, name];
     });
@@ -100,20 +99,23 @@
         b.title = what;
         b.setAttribute('aria-label', what);
       });
-      const speed = ui.row('Time', this.speed.el);
+      const speed = ui.row('Speed', this.speed.el);
       speed.firstChild.append(el('kbd', null, '0'));
+      this.pause = ui.toggle((on) => { if (Rome.clock.paused !== on) Rome.clock.toggle(); this.sync(); });
+      const pause = ui.row('Pause everything', this.pause.el);
+      pause.firstChild.append(el('kbd', null, 'Bksp'));
+      pause.title = 'Stops the day, people, clouds, rain and water';
       const past = el('div', 'sky-times sky-past'), news = el('p', 'ui-note');
       news.textContent = 'Processions pass now and then. These send one through your street.';
       for (const [kind, name, path] of PROCESSIONS) past.append(pictured(path, name, () => { news.textContent = Rome.processions.call(kind) || 'Nobody is in the streets now.'; }));
       const foot = el('p', 'bar-foot');
       for (const [key, what] of [['\u2190 \u2192', 'an hour'], ['T', 'close']]) foot.append(el('kbd', null, key), ' ' + what + ' ');
-      this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, speed, past, news, foot);
+      this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, speed, pause, past, news, foot);
     }
 
     _key(e) {
-      const sky = this.game.sky, code = e.code, weather = /^(Digit|Numpad)[1-4]$/.test(code) && Rome.weatherNames[code.slice(-1) - 1];
+      const sky = this.game.sky, code = e.code;
       if (code === 'ArrowLeft' || code === 'ArrowRight') sky.addHours(code === 'ArrowLeft' ? -1 : 1);
-      else if (weather) sky.setWeather(weather);
       else if (code === 'Digit0' || code === 'Numpad0') { if (!e.repeat) this.setClock((sky.clock + 1) % 3); }
       else if (code === 'KeyT' || code === 'Escape') { if (!e.repeat) this.close(); }
       else return false;
@@ -127,6 +129,7 @@
       this.phase.textContent = sky.phaseName() + ' \u00b7 ' + sky.weatherTitle();
       this.sky.sync();
       this.speed.set(sky.clock);
+      this.pause.set(Rome.clock.paused);
     }
   }
 

@@ -84,19 +84,25 @@
       yield step('systems', 0.7);
       this.world = new Rome.World();
       this.collision = new Rome.CollisionWorld();
+      this.wading = new Rome.wading.Wading(this.plan, this.terrain, this.collision); // the water one can walk into
       this.particles = new Rome.Particles(Rome.emitters.supplyOf(this.plan));
       this.factories = new Rome.Factories(this.world, this.plan, this.terrain, this.render, this.collision, this.particles);
+
+      this.factories.wading = this.wading;
 
       // Systems.
       const w = this.world;
       w.addSystem(new S.PlayerInputSystem(this.input));
       const body = w.addSystem(new S.PlayerBodySystem(this.plan, this.terrain, this.collision));
+      this.ripples = new Rome.Ripples();
+      w.addSystem(new S.WadingSystem(this, this.ripples)); // what the water does round the player
       w.addSystem(new S.GroundSnapSystem(this.terrain));
       this.regionTrack = w.addSystem(new S.RegionTrackSystem(this.plan)); // hook for ambient sound and effects
       this.streaming = w.addSystem(
         new S.ChunkStreamingSystem(this.plan, this.factories, { loadRadius: this.options.viewDistance })
       );
       w.addSystem(new S.VelariumSystem(this.plan, this.terrain, this.render, this.factories, this.streaming)); // the awning of the Colosseum
+      body.water = this.wading;
       body.solidRound = (x, z) => this.streaming.solidAt(x, z);
       w.addSystem(new S.InteriorSystem(this.plan, this.terrain, this.factories)); // what stands in the rooms of the great buildings
       // The doors and gates that the player opens (world/doors.js).
@@ -104,6 +110,9 @@
       // The props set down by hand (render/props.js).
       this.props = new Rome.PropField(this.plan, this.terrain, this.render, this.collision, this.particles);
       this.props.factories = this.factories;
+      // The fences drawn there (render/fences.js).
+      this.fences = new Rome.FenceField(this.plan, this.terrain, this.render, this.collision, this.props);
+      this.fences.factories = this.factories;
       this.lamplight = new Rome.Lamplight(this.props, this.particles); // what lamps and fires throw on their surroundings
       this.factories.lampPools(this.lamplight.pools);
       // The edit modes (ecs/systems/editsession.js): one editor, one mode at a time.
@@ -112,10 +121,11 @@
       this.travel = w.addSystem(new S.TravelSystem(this.streaming, new Rome.Landing(this.plan, this.terrain, this.collision), this.edits));
       this.tracks = new Rome.Tracks(this.plan, this.terrain, this.render); // the rural roads, worn into the ground
       const services = { plan: this.plan, terrain: this.terrain, tracks: this.tracks, input: this.input, factories: this.factories, streaming: this.streaming,
-        flight: body, render: this.render, session: this.edits, props: this.props, water: () => this._drawWater() };
-      for (const Mode of [S.BuildEditSystem, S.RoadEditSystem, S.AreaEditSystem, S.FillEditSystem, S.FillOverrideEditSystem, S.PaintEditSystem, S.PropEditSystem, S.RecordEditSystem, S.TerrainEditSystem]) w.addSystem(new Mode(services));
+        flight: body, render: this.render, session: this.edits, props: this.props, fences: this.fences, water: () => this._drawWater() };
+      for (const Mode of [S.BuildEditSystem, S.RoadEditSystem, S.AreaEditSystem, S.FillEditSystem, S.FillOverrideEditSystem, S.PaintEditSystem, S.PropEditSystem, S.RecordEditSystem, S.TerrainEditSystem, S.FenceEditSystem]) w.addSystem(new Mode(services));
       w.addSystem(new S.CameraSystem(this.render));
       w.addSystem(new S.PropSystem(this.props, this.render));
+      w.addSystem(new S.FenceSystem(this.fences, this.render));
       // The words on walls, shops and tombs (render/writing.js).
       this.writing = new Rome.WritingField();
       w.addSystem(new S.WritingSystem(this.writing, this.render));
@@ -144,6 +154,7 @@
       this.pins = w.addSystem(new S.UserMarkSystem(this.marks, this.markers, this.render, this.input, this.edits));
       this.travelMark = new Rome.TravelMark(this.plan, this.travel.landing); // the one place set out for, kept in the browser
       w.addSystem(new S.TravelMarkSystem(this.travelMark, this.terrain, this.render, this.travel, this.edits, this.factories));
+      this.translation = w.addSystem(new S.TranslationSystem(this)); // the English of a text, above it
       this.overlay = w.addSystem(new S.ProvenanceOverlaySystem());
       w.addSystem(new S.RenderSyncSystem(this.render));
 
@@ -151,12 +162,14 @@
       // World.
       for (const mesh of this.terrain.buildMeshes(this.render.groundMaterial)) this.render.addStatic(mesh);
       this.tracks.build();
+      if (!/[?&]noboats/.test(window.location.search)) this.river = new Rome.boats.River(this.plan, this.terrain); // its berths keep the shore clear
       this._drawWater();
       // Past the map edge: faded far ground and the arcades that carry on (world/beyond.js).
       for (const mesh of Rome.beyond.build(this.plan, this.terrain)) this.render.addStatic(mesh);
       this.player = this.factories.player();
       Rome.start.place(this);
       this.factories.particleField();
+      this.factories.crowdField(this.ripples);
       this.factories.skyField(this.rain.object);
       this.factories.skyField(this.birds.object);
       // The people (render/crowd.js). ?nocrowd leaves them out.
@@ -178,11 +191,13 @@
         if (!/[?&]nospeech/.test(window.location.search)) this.speech = w.addSystem(new S.SpeechSystem(this));
       }
       // The boats on the river (world/boats.js, render/boats.js). ?noboats leaves them out.
-      if (!/[?&]noboats/.test(window.location.search)) {
-        this.river = new Rome.boats.River(this.plan, this.terrain);
-        this.boats = new Rome.Boats(this.river, this.terrain);
+      if (this.river) {
+        this.quayside = new Rome.unloading.Quayside(this.plan, this.terrain, this.river);
+        this.fishery = new Rome.fishing.Fishery(this.plan, this.terrain, this.river, (x, z) => this.wading.shore.at(x, z), this.ripples);
+        this.boats = new Rome.Boats(this.river, this.terrain, this.quayside, this.fishery);
         this.factories.crowdField(this.boats);
-        w.addSystem(new S.BoatSystem(this.river, this.boats, this.render, this.edits));
+        w.addSystem(new S.BoatSystem(this.river, this.boats, this.render, this.edits, this.quayside, this.fishery, this.crowd || null, new Rome.BoatHulls(this.river, this.collision)));
+        if (this.crowdSystem) this.crowdSystem.quayside = this.quayside;
       }
       // The sound (audio/audio.js) starts on the first click or key; ?nosound leaves it out.
       if (!/[?&]nosound/.test(window.location.search)) {
@@ -196,7 +211,11 @@
     /** The open water, and again after an edit of it. */
     _drawWater() {
       for (const mesh of this._water || []) this.render.remove(mesh);
+      const shore = Rome.shore.chart(this.plan, this.terrain, this.river);
+      Rome.riverwater.setMap(shore);
       this._water = Rome.water.buildMeshes(this.plan, this.terrain, this.render.waterMaterial);
+      this.wading.open(shore, this._water);
+      if (shore) this._water.push(...Rome.shore.buildMeshes(this.plan, this.terrain, shore, this.render.riverMaterial));
       for (const mesh of this._water) this.render.addStatic(mesh);
     }
 

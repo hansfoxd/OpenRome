@@ -131,17 +131,11 @@
     E.quad(f0, f1, P(u1, v, y1), P(u0, v, y1), c.Y, key);
     E.quad(f1, f0, P(u0, v, y1), P(u1, v, y1), c.nY, key);
   }
-  /** A line (rope or pole) from u0 to u1 at depth v and height y, with cloths hanging from it. */
-  function washline(E, c, u0, u1, v, y, r, n) {
-    box(E, c, u0, u1, v - 0.015, v + 0.015, y - 0.015, y + 0.015, 'timber', 'ft');
-    const L = u1 - u0, k = n || Math.max(2, Math.round(L / 0.8));
-    let u = u0 + 0.15;
-    const slot = (L - 0.3) / k;
-    for (let i = 0; i < k; i++) {
-      const w = slot * (0.55 + r() * 0.3), len = 0.6 + r() * 0.5;
-      cloth(E, c, u + 0.05, u + 0.05 + w, v, y - len, y, CLOTH[Math.floor(r() * CLOTH.length)]);
-      u += slot;
-    }
+  /** A rope from u0 to u1 at depth v and height y, with washing (world/washing.js), chosen by the first number of `r`. */
+  function washline(E, c, u0, u1, v, y, r) {
+    let seed = 0;
+    for (let i = 0; i < 3 * Math.max(2, Math.round((u1 - u0) / 0.8)); i++) seed = i ? (r(), seed) : r(); // as many numbers as ever, so that what comes after stays as it was
+    Rome.washing.line(E, c, u0, u1, v, y, Rome.blocks.rng(Math.floor(seed * 4294967296)));
   }
   /** A striped awning from the wall (height yw) out to `out` (height yf) over u0..u1, with a valance and two poles to the ground gy. */
   function awning(E, c, u0, u1, yw, yf, out, gy, pair) {
@@ -626,7 +620,7 @@
   }
 
   // ------------------------------------------------------------------ the rest of the street
-  /** A line strung between two bays of an upper floor, on short arms from the wall, with cloths. About 25 triangles. */
+  /** A line strung between two bays of an upper floor, on short arms from the wall, with washing. */
   function windowLine(E, F, x0, x1, y, r) {
     const c = faceCtx(F);
     E.solid = false;

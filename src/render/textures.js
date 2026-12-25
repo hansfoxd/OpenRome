@@ -876,7 +876,8 @@
    *     per corner (0 = shut in, 1 = open to the sky; world/massing.js);
    *   far: the far shadow map of the RenderContext;
    *   open: the openness map (render/openness.js), for the sky light in lanes, courts and at the feet of walls;
-   *   water: true for a surface that mirrors the sky.
+   *   water: true for a surface that mirrors the sky;
+   *   river: true for the open river, whose colour and light come from render/riverwater.js (its geometry has no texture).
    * Lighting added here: surfaces vary a little from place to place, so a
    * long wall is not one flat tone; sunlight bounced off the ground reaches
    * faces turned away from the sun; occlusion dims the light of the sky in
@@ -969,6 +970,7 @@
     if (Rome.DepthLight) Object.assign(uniforms, Rome.DepthLight.mirror);
     const painted = opt.steep || opt.windows; // the ground, and what the chunks lay on it
     const rooms = opt.windows && opt.far; // rooms behind windows and doorways (render/openings.js)
+    if (opt.river) Object.assign(uniforms, Rome.riverwater.uniforms);
     if (painted) Object.assign(uniforms, paintUniforms());
     if (opt.far) Object.assign(uniforms, { uFarMap: opt.far.map, uFarMatrix: opt.far.matrix, uFarFade: opt.far.fade, uFarNear: opt.far.near });
     if (opt.open) Object.assign(uniforms, { uOpenMap: opt.open.map, uOpenBox: opt.open.box });
@@ -1047,6 +1049,7 @@
             return texture(uFarMap, q.xyz);
           }` : ''}
           ${rooms ? Rome.openings.head() : ''}
+          ${opt.river ? Rome.riverwater.glsl() : ''}
           ${opt.windows ? Rome.ornament.head() : ''}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 wdx = dFdx(vWorld.xz) * uFine.x, wdz = dFdy(vWorld.xz) * uFine.x; // outside the branch, where they are defined
@@ -1072,14 +1075,14 @@
             float texNear = 1.0 - smoothstep(uFade.x, uFade.y, vTexDist);
             vec3 coarse = bricks || tiles ? vec3(0.5) : texture(uTexArray, vec3(tuv * 0.25, vTexLayer), uFine.y).rgb; // no giant bricks or tiles: an even wall
             coarse = mix(vec3(0.5), coarse, 0.7 * (1.0 - smoothstep(uFade.z, uFade.w, vTexDist)));
-            t = mix(coarse, t, texNear);
+            t = mix(mix(coarse, t, texNear), vec3(0.5), uCalm);
             // Water is one clear tone; its ripples are normals, worked out in the sheen below.
             if (wk < 9.5 || uScroll.x > 0.05) diffuseColor.rgb *= t * 2.0;
             ${opt.water ? '' : `// No large surface is one even tone: weathering, damp and patching, over about 25 m and 5 m.
             vec2 mp = vWorld.xz + vWorld.y * vec2(0.37, 0.61);
             float mv = romeNoise(mp * 0.041) * 0.6 + romeNoise(mp * 0.19 + 7.3) * 0.4;
             diffuseColor.rgb *= wk > 9.5 ? 1.0 : 0.87 + 0.26 * mv;
-            ${PROCEDURAL.replace('TILES', opt.windows ? 'diffuseColor.rgb *= romeTiles(vTexUv, rdx, rdy, normalize(vWN), max(vColor.rgb, vec3(0.002)));' : '').replace('GRAVEL', opt.windows // the colour of the vertices is multiplied in later (color_fragment), and the earth has its own
+            ${PROCEDURAL.replace('TILES', opt.windows ? 'diffuseColor.rgb *= mix(romeTiles(vTexUv, rdx, rdy, normalize(vWN), max(vColor.rgb, vec3(0.002))), vec3(1.0), 0.6 * uCalm);' : '').replace('GRAVEL', opt.windows // the colour of the vertices is multiplied in later (color_fragment), and the earth has its own
               ? 'romeGravel(c * vColor.rgb, t, vWorld.xz, 1.0 - vAo, 0.87 + 0.26 * mv, texNear, wdx, wdz) / max(vColor.rgb, vec3(0.002))' : 'c')}`}
             ${opt.windows ? 'if (vLane > 0.5) diffuseColor.rgb = romeLane(diffuseColor.rgb * vColor.rgb, t, vWorld.xz, vTexUv.x, vTexUv.y, vAo, wdx, wdz, laneWater) / max(vColor.rgb, vec3(0.002));' : ''}
             // Rain darkens what it falls on, the more so on porous stone, earth and plaster.
@@ -1176,6 +1179,11 @@
             }` : ''}
             // Open water (any surface on the water layer): small ripples tilt the normal, the sky mirrors in it,
             // most of all at a low angle, and the sun glints. Shallow basins show their floor through it.
+            ${opt.river ? `{ // the sun and the sky on level water, before the river's own colour
+              vec3 bare = max(diffuseColor.rgb, vec3(0.004)), sun = uLightColor * max(R_SUN_DIR.y, 0.0) * ${(A.settings.sun / Math.PI).toFixed(4)};
+              float lit = clamp(dot(reflectedLight.directDiffuse / bare, vec3(0.3333)) / max(dot(sun, vec3(0.3333)), 0.001), 0.0, 1.0);
+              outgoingLight = romeRiver(vWorld, vTexUv.x, vTexDist, sun, reflectedLight.indirectDiffuse / bare, lit);
+            }` : ''}
             float wlay = vTexLayer > -0.5 ? uKind[int(vTexLayer + 0.5)] : 0.0;
             if (wlay > 9.5 && uScroll.x < 0.05 && vWN.y > 0.9) {
               float wd = 1.0 - smoothstep(60.0, 320.0, vTexDist);
@@ -1207,7 +1215,7 @@
             }
           }`);
     };
-    material.customProgramCacheKey = () => 'rome-textured-' + ['steep', 'track', 'occlusion', 'far', 'open', 'water', 'windows'].map((k) => (opt[k] ? 1 : 0)).join('');
+    material.customProgramCacheKey = () => 'rome-textured-' + ['steep', 'track', 'occlusion', 'far', 'open', 'water', 'river', 'windows'].map((k) => (opt[k] ? 1 : 0)).join('');
     material.needsUpdate = true;
     return material;
   }

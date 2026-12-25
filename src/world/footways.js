@@ -69,8 +69,8 @@
   // ------------------------------------------------------------------ the welcome
   let grid = { roads: null, map: null };
   const CELL = 12;
-  /** The footway at (x, z): { y, in: m from the kerb's inner edge, out: m to the street's outer edge }, or null. */
-  function under(terrain, x, z) {
+  /** The footway at (x, z), or up to `past` m outside it: { y, in: m from the kerb's inner edge, out: m to the street's outer edge }, or null. */
+  function under(terrain, x, z, past = 0) {
     const plan = terrain.plan;
     if (!plan || !plan.roads) return null;
     if (grid.roads !== plan.roads) {
@@ -87,7 +87,7 @@
       const s = e.samples[i], q = e.samples[i + 1], dx = q.x - s.x, dz = q.z - s.z, t = ((x - s.x) * dx + (z - s.z) * dz) / (dx * dx + dz * dz || 1);
       if (t < -0.02 || t > 1.02 || !(q.foot > 0)) continue;
       const off = Math.hypot(x - s.x - dx * t, z - s.z - dz * t), half = s.half + (q.half - s.half) * t, c = s.carriage + (q.carriage - s.carriage) * t;
-      if (off > half || off < c + KERB || (best && best.off < off)) continue;
+      if (off > half + past || off < c + KERB || (best && best.off < off)) continue;
       const h = Rome.roads.heights(e, terrain);
       best = { off, y: h[i] + (h[i + 1] - h[i]) * t + KERB, in: off - c - KERB, out: half - off };
     }

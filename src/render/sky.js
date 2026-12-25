@@ -298,7 +298,7 @@
 
     /** Advances the clock and the weather by `dt` seconds and writes everything the renderer reads. */
     update(dt) {
-      const ctx = this.render;
+      const ctx = this.render, look = Rome.looks.now;
       // -- street-level light eases in and out as the player lands and takes off
       const sk = settings.street;
       this.street = (this.street || 0) + ((this.onFoot ? 1 : 0) - (this.street || 0)) * (dt > 0 ? 1 - Math.exp(-dt / sk.seconds) : 1);
@@ -357,12 +357,12 @@
 
       if (ctx.sun) {
         ctx.sun.color.copy(light);
-        ctx.sun.intensity = lightI;
+        ctx.sun.intensity = lightI * look.sun;
         ctx.hemisphere.color.copy(this._hemiSky);
         ctx.hemisphere.groundColor.copy(this._hemiGround);
-        ctx.hemisphere.intensity = hemiI;
+        ctx.hemisphere.intensity = hemiI * look.fill;
         ctx.sun.shadow.normalBias = lerp(0.5, st.normalBias, sg);
-        ctx.sun.shadow.radius = lerp(2.5, st.radius, sg);
+        ctx.sun.shadow.radius = lerp(2.5, st.radius, sg) * look.edge;
       }
       U.uLightDir.value.copy(lightDir);
       U.uSunPos.value.copy(this._sunDir);
@@ -394,6 +394,10 @@
       put(U.uHorizon, 'horizon', 1, g * 0.8);
       put(U.uCloudLit, 'cloud', 1.5, g * 0.7, 1 - 0.35 * w.dark);
       put(U.uCloudShade, 'cloudShade', 1.2, g * 0.6, 1 - 0.3 * w.dark);
+      if (look.gold) for (const uniform of [U.uHazeShade, U.uHazeSun, U.uHazeLow, U.uHorizon]) { // golden dust, by day (render/looks.js)
+        const c = uniform.value, k = look.gold * this.daylight * (1 - g);
+        c.set(c.x * (1 + 0.16 * k), c.y * (1 + 0.05 * k), c.z * (1 - 0.17 * k));
+      }
       if (gloom > 0.001) {
         for (const [uniform, k] of [[U.uHazeShade, 0.78], [U.uHazeSun, 0.78], [U.uSkyZenith, 0.6], [U.uSkyMid, 0.65], [U.uHorizon, 0.7], [U.uCloudLit, 0.72], [U.uCloudShade, 0.85]]) {
           const c = uniform.value, l = (c.x * 0.2126 + c.y * 0.7152 + c.z * 0.0722) * dim(k), t = 0.85 * gloom;
@@ -403,9 +407,9 @@
       U.uMoonColor.value.set(...tmpA.set(P.moonDisc).toArray());
       // the bounced sunlight scales with the light that is bounced
       this._tone(tmpA, 'bounce', stops);
-      const bk = s.bounce * Math.min(1, rel) * (1 + st.bounce * shade);
+      const bk = s.bounce * Math.min(1, rel) * (1 + st.bounce * shade) * look.bounce;
       U.uBounce.value.set(tmpA.r * bk, tmpA.g * bk, tmpA.b * bk);
-      const ls = A.settings.sun * settings.lane.sun * Math.min(1, rel), ln = settings.lane.night * nightK;
+      const ls = A.settings.sun * settings.lane.sun * look.fill * Math.min(1, rel), ln = settings.lane.night * nightK;
       desat(tmpA, 0.45);
       U.uLane.value.set(tmpA.r * ls + this._hemiSky.r * ln, tmpA.g * ls + this._hemiSky.g * ln, tmpA.b * ls + this._hemiSky.b * ln);
       U.uBounceDir.value.set(-lightDir.x, -0.6, -lightDir.z).normalize();
@@ -419,7 +423,7 @@
       sideOf(U.uFillAway, 'fillAway', 1);
 
       // Rain is as thick to look through in the clear air of max render (`uClear`) as in any other.
-      U.uFogMul.value = w.fog * lerp(1, 1 / U.uClear.value, 0.8 * w.rain);
+      U.uFogMul.value = w.fog * look.air * lerp(1, 1 / U.uClear.value, 0.8 * w.rain);
       U.uCloudCover.value = w.cover;
       U.uCloudDark.value = w.dark;
       U.uCirrus.value = w.cirrus;
@@ -462,11 +466,11 @@
       const gain = lerp(lerp(stops[0].gain, stops[1].gain, stops[2]), settings.nightExposure, nightK) * (1 + 0.08 * g) * (1 + st.exposure * sg);
       if (post) {
         const ps = post.settings, u = post.finalMat.uniforms;
-        u.uExposure.value = ps.exposure * gain;
-        u.uBloom.value = ps.bloom * (1 + 1.4 * nightK + 0.3 * smooth(6, 0, el));
-        u.uContrast.value = ps.contrast * (1 - st.contrast * sg);
-        u.uSaturation.value = ps.saturation * (1 - 0.3 * nightK - 0.25 * g);
-        u.uVignette.value = ps.vignette * (1 + 0.5 * nightK);
+        u.uExposure.value = ps.exposure * gain * look.gain;
+        u.uBloom.value = ps.bloom * look.bloom * (1 + 1.4 * nightK + 0.3 * smooth(6, 0, el));
+        u.uContrast.value = ps.contrast * look.contrast * (1 - st.contrast * sg);
+        u.uSaturation.value = ps.saturation * look.saturation * (1 - 0.3 * nightK - 0.25 * g);
+        u.uVignette.value = ps.vignette * look.vignette * (1 + 0.5 * nightK);
       } else {
         ctx.renderer.toneMappingExposure = 0.92 * gain;
       }

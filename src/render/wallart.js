@@ -12,9 +12,9 @@
     fade: 80, // m where they begin to go
     step: 4, // m the camera moves before they are picked again
   };
-  const SIZE = [1024, 2640], GAP = 4; // px of the texture; white between the pictures, so that a small copy takes no colour from its neighbour
-  const PX = { sign: [138, 166], scene: [500, 312], shrine: [312, 312], motif: [248, 194], frieze: [570, 270], relief: [138, 138] }, UNITS = { sign: 100, scene: 160, shrine: 120, motif: 128, frieze: 190, relief: 100 }; // size in the texture, and width in the units it is drawn in
-  const shapeOf = (e) => (e.w < 0.6 ? (e.w === e.h ? 'relief' : 'sign') : e.w === e.h ? 'shrine' : e.w > 1.85 ? 'frieze' : e.w > 1.4 ? 'scene' : 'motif');
+  const SIZE = [1024, 3072], GAP = 4; // px of the texture; white between the pictures, so that a small copy takes no colour from its neighbour
+  const PX = { sign: [138, 166], scene: [500, 312], shrine: [312, 312], motif: [248, 194], frieze: [570, 270], relief: [138, 138], lintel: [760, 140], plaque: [158, 124] }, UNITS = { sign: 100, scene: 160, shrine: 120, motif: 128, frieze: 190, relief: 100, lintel: 250, plaque: 100 }; // size in the texture, and width in the units it is drawn in
+  const shapeOf = (e) => (e.w > 2 ? 'lintel' : e.w < 0.6 ? (e.w === e.h ? 'relief' : e.w > e.h ? 'plaque' : 'sign') : e.w === e.h ? 'shrine' : e.w > 1.85 ? 'frieze' : e.w > 1.4 ? 'scene' : 'motif');
 
   // ------------------------------------------------------------------ the brush
   /** A brush on canvas context `g`: colours are palette keys, `k` makes them lighter (above 1) or darker, shapes are SVG paths. */
@@ -364,6 +364,86 @@
   };
 
   /** The carvings over the spouts of the fountains, 100 by 100: tones of grey only, which darken the stone they lie on. The pipe comes out at (50, 70). */
+  /** Four heads of gods, each in a red frame on a saffron ground. */
+  const LINTELS = (() => { // 250 by 46
+    const F = [31, 94, 156, 219];
+    /** A head and shoulders round (0, 0), looking out of the picture: hair, robe, a beard or none, long hair or short. */
+    const head = (b, o) => {
+      b.fill(o.robe, 'M-15,17Q-14,7 -5,6H5Q14,7 15,17Z').fill(o.robe, 'M-15,17Q-14,7 -5,6L-3,17Z', 0.75);
+      if (o.over) b.fill(o.over, 'M-15,17Q-14,8 -7,6.5L6,17Z');
+      b.fill(o.hair, o.long ? 'M-8,8Q-10,-13 0,-13.5Q10,-13 8,8Q5,10 0,9Q-5,10 -8,8Z' : 'M-7,1Q-9,-13 0,-13.5Q9,-13 7,1Z', 0.9);
+      b.box(o.skin, -2.6, 3, 5.2, 6, 0.8).fill(o.skin, 'M-5.6,-5Q-5,-10.5 0,-10.5Q5,-10.5 5.6,-5Q5.8,3 0,6.4Q-5.8,3 -5.6,-5Z').fill(o.skin, 'M-5.6,-5Q-5,-10.5 -1,-10.5Q-3,-4 -1,6Q-5.8,3 -5.6,-5Z', 0.88);
+      if (o.beard) b.fill(o.hair, 'M-5.9,-3Q-6.6,9 0,10.5Q6.6,9 5.9,-3Q4,1.4 0,1.2Q-4,1.4 -5.9,-3Z').line(o.skin, 0.8, 'M-1.6,3H1.6', 0.7);
+      else b.line('painted_red', 0.9, 'M-1.7,2.6Q0,3.4 1.7,2.6', 0.8);
+      b.dot('painted_black', -2.4, -3.2, 0.85).dot('painted_black', 2.4, -3.2, 0.85).line(o.hair, 0.7, 'M-4,-5Q-2.4,-6 -1,-5M1,-5Q2.4,-6 4,-5', 0.6).line(o.skin, 0.8, 'M0,-3L-.7,.2H.6', 0.72);
+    };
+    const wall = (b, four) => {
+      b.box('stucco_ochre', 0, 0, 250, 46, 1.06);
+      four.forEach((f, i) => {
+        b.box('stucco_white', F[i] - 24, 4, 48, 38, 0.96);
+        b.g.strokeStyle = b.ink('painted_red'); b.g.lineWidth = 2; b.g.strokeRect(F[i] - 24, 4, 48, 38);
+        b.g.save(); b.g.beginPath(); b.g.rect(F[i] - 23, 5, 46, 36); b.g.clip(); b.at(F[i], 24, 1, f); b.g.restore();
+      });
+      b.g.strokeStyle = b.ink('painted_red'); b.g.lineWidth = 1.6; b.g.strokeRect(1, 1, 248, 44);
+    };
+    const man = 'skinMid', pale = 'skinLight';
+    return {
+      planets: (b) => wall(b, [
+        (q) => { for (let i = 0; i < 9; i++) { const a = -2.9 + i * 0.33; q.line('stucco_ochre', 1.3, 'M' + (Math.cos(a) * 12).toFixed(1) + ',' + (Math.sin(a) * 12 - 4).toFixed(1) + 'L' + (Math.cos(a) * 17.5).toFixed(1) + ',' + (Math.sin(a) * 17.5 - 4).toFixed(1), 0.85); } head(q, { skin: pale, hair: 'stucco_ochre', robe: 'painted_red', long: true }); },
+        (q) => { head(q, { skin: man, hair: 'hairDark', robe: 'woolWhite', over: 'woolPurple', beard: true, long: true }); q.line('timber', 1.3, 'M17,16V-14').dot('stucco_ochre', 17, -14.5, 1.8); },
+        (q) => { head(q, { skin: man, hair: 'hairDark', robe: 'painted_red' }); q.fill('stucco_ochre', 'M-9,-8Q0,-10.5 9,-8Q7,-14.5 0,-15Q-7,-14.5 -9,-8Z', 0.8).fill('stucco_white', 'M-7,-11Q-15,-17 -14,-11Q-11,-8.5 -7,-9Z', 0.8).fill('stucco_white', 'M7,-11Q15,-17 14,-11Q11,-8.5 7,-9Z', 0.8).line('stucco_ochre', 1, 'M-17,16V-3M-17,-3Q-20.5,-6 -17,-9Q-13.5,-6 -17,-3', 0.75); },
+        (q) => { head(q, { skin: pale, hair: 'hairDark', robe: 'painted_blue', long: true }); q.fill('stucco_ochre', 'M-6,-17Q-5,-10.5 0,-10.5Q5,-10.5 6,-17Q3,-13 0,-13Q-3,-13 -6,-17Z', 0.9); },
+      ]),
+      protectors: (b) => wall(b, [
+        (q) => { head(q, { skin: pale, hair: 'hairBrown', robe: 'woolRose', long: true }); q.fill('stucco_ochre', 'M-7,-10L-6,-15.5L-3,-12.5L0,-17L3,-12.5L6,-15.5L7,-10Q0,-13 -7,-10Z', 0.85); },
+        (q) => { head(q, { skin: man, hair: 'hairDark', robe: 'painted_red', beard: true }); q.fill('painted_blue', 'M-7.5,1Q-9.5,-13.5 0,-14Q9.5,-13.5 7.5,1L5.6,-6Q0,-9 -5.6,-6Z', 0.9).fill('painted_red', 'M-8,-14Q0,-21 8,-14Q0,-16 -8,-14Z').line('timber', 1.2, 'M17,16V-10').fill('painted_black', 'M17,-17L19.2,-10H14.8Z', 1.5); },
+        (q) => { head(q, { skin: pale, hair: 'hairDark', robe: 'painted_green', long: true }); q.fill('stucco_ochre', 'M-8,-4Q-9.5,-14 0,-14.5Q9.5,-14 8,-4Q4,-9.5 0,-9.5Q-4,-9.5 -8,-4Z', 0.8).fill('painted_red', 'M-3,-14Q0,-20 9,-16Q6,-15 5,-13Z').dot('stucco_ochre', 0, 12, 3.2, 3.2, 0.75); },
+        (q) => { head(q, { skin: man, hair: 'hairBrown', robe: 'stucco_ochre', beard: true }); q.line('stucco_ochre', 2.4, 'M-6.6,2Q-9,-13 0,-13.6Q9,-13 6.6,2', 0.7).fill('timber', 'M13,17L15,-13Q18,-17 20,-12L17,17Z'); },
+      ]),
+    };
+  })();
+
+  /** Carvings on a small plaque of terracotta, in greys that the clay behind them colours. */
+  const PLAQUES = (() => { // 100 by 78
+    const S = 'stucco_white';
+    const field = (b) => { b.box(S, 0, 0, 100, 79, 0.98).fill(S, 'M6,6H94V73H6Z', 0.66).fill(S, 'M6,6H94L91,9H9V70L6,73Z', 0.44).fill(S, 'M94,73H6L9,70H91V9L94,6Z', 0.86); };
+    const up = (b, d, k = 0.98) => { b.g.save(); b.g.translate(1.2, 1.9); b.fill(S, d, 0.38); b.g.restore(); return b.fill(S, d, k).line(S, 0.7, d, 0.72); };
+    const rod = (b, w, d, k = 0.98) => { b.g.save(); b.g.translate(1.1, 1.8); b.line(S, w, d, 0.38); b.g.restore(); return b.line(S, w, d, k); };
+    return {
+      porters(b) {
+        field(b);
+        const man = () => { rod(b, 4.6, 'M22,48L16,68M23,48L30,67', 0.9); up(b, 'M17,30Q23,27 28,31L30,50H15Z'); b.dot(S, 24.2, 23.4, 5, 5.4, 0.38).dot(S, 23, 22, 5, 5.4, 0.98); rod(b, 3.4, 'M25,33L32,37L31,28', 0.92); };
+        b.at(0, 0, 1, man).at(100, 0, 1, man, -1);
+        rod(b, 3, 'M12,27H88', 0.9); rod(b, 1.6, 'M50,28V34', 0.8);
+        up(b, 'M46,33H54L53.4,37Q60,41 58.6,49Q56.4,59 50.8,66H49.2Q43.6,59 41.4,49Q40,41 46.6,37Z').line(S, 1.1, 'M42.6,46H57.4M44.4,54H55.6', 0.68);
+        b.line(S, 1.4, 'M10,70H90', 0.55);
+      },
+      donkey(b) {
+        field(b);
+        up(b, 'M54,66L58,52L53,30H81L76,52L80,66Z', 0.92).fill(S, 'M53,30H81L80,34H54Z', 0.74); up(b, 'M49,66H85V71H49Z', 0.86); rod(b, 2.6, 'M36,42H78', 0.86);
+        up(b, 'M16,37Q26,34 38,37L42,27L41,20L44.6,25L50,31L47.6,34L44,33L40,46Q28,50 17,46Z');
+        rod(b, 2.6, 'M19,46L17,67M23,47L24,67M36,46L35,67M39,45L42,66', 0.92); rod(b, 1.4, 'M16,38Q11,46 13,53', 0.88); b.dot(S, 45, 27.6, 0.9, 0.9, 0.3);
+      },
+      tools(b) {
+        field(b);
+        rod(b, 3.6, 'M24,66L24,24', 0.94); up(b, 'M13,16H36V26H13Z');
+        up(b, 'M44,16H49V46L51,64H42L44,46Z', 0.94); b.fill(S, 'M42,58H51V64H42Z', 0.74);
+        rod(b, 3.4, 'M60,18V44H86', 0.96); rod(b, 1.2, 'M74,14V56', 0.86); up(b, 'M70,55H78L74,68Z');
+      },
+      goat(b) {
+        field(b);
+        up(b, 'M22,36Q38,31 58,35L66,24L78,24L83,31L76,35L71,34L64,48Q42,54 24,49Q19,42 22,36Z');
+        rod(b, 3, 'M26,48L23,68M32,50L33,68M56,50L55,68M62,47L66,67', 0.92); rod(b, 2, 'M68,24Q62,12 50,13M71,24Q68,13 58,11', 0.9); rod(b, 1.8, 'M22,37L15,31', 0.9);
+        b.line(S, 2, 'M77,35L76,42', 0.86).dot(S, 74, 28, 1, 1, 0.3); up(b, 'M42,50Q46,59 50,50Z', 0.86);
+      },
+      horn(b) {
+        field(b);
+        up(b, 'M20,66Q10,58 22,54Q42,52 50,30L78,40Q68,66 34,69Q24,70 20,66Z', 0.92).line(S, 1.4, 'M34,54L41,67M45,46L58,61M50,36L73,48', 0.64).line(S, 2.8, 'M48,30L79,41', 1);
+        for (const [x, y, r] of [[56, 26, 6], [68, 24, 6.6], [78, 33, 5.6], [66, 33, 5], [61, 16, 4.6], [73, 14, 4.2], [82, 23, 4]]) b.dot(S, x + 1, y + 1.5, r, r, 0.42).dot(S, x, y, r, r, 0.88).dot(S, x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.5, 1);
+      },
+    };
+  })();
+
   const RELIEFS = (() => {
     const S = 'stucco_white', both = (b, f) => b.at(0, 0, 1, f).at(100, 0, 1, f, -1);
     /** A sunk field with a raised rim, lit from above. */
@@ -457,7 +537,7 @@
 
   /** Paints them all: { canvas, cells: name -> [u0, v0, u1, v1] }, v from the top. */
   function paintAll() {
-    const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), cells = {}, draw = Object.assign({}, SIGNS, SCENES, SHRINES, MOTIFS, FRIEZES, RELIEFS), b = brush(g);
+    const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), cells = {}, draw = Object.assign({}, SIGNS, SCENES, SHRINES, MOTIFS, FRIEZES, RELIEFS, LINTELS, PLAQUES), b = brush(g);
     [canvas.width, canvas.height] = SIZE;
     g.fillStyle = '#fff'; g.fillRect(0, 0, SIZE[0], SIZE[1]);
     let x = 0, y = 0, row = 0, n = 0;

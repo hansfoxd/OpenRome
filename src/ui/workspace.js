@@ -37,6 +37,7 @@
     select: 'M5 2.5l10.5 8.2-4.8.7 2.7 5-2 1.1-2.7-5L5 16z',
     prop: 'M3 6.5L10 3l7 3.5v7L10 17l-7-3.5zM3 6.5L10 10l7-3.5M10 10v7',
     road: 'M7 3L3 17M13 3l4 14M10 4v2.5M10 9v2.5M10 14v2.5',
+    fence: 'M4 17V6l1.5-2L7 6v11M13 17V6l1.5-2L16 6v11M1.5 9h17M1.5 13h17',
     roads: 'M2 7c5 0 7 1 9 4s4 4 7 4M12 2c-1 4-1 6-1 9M11 11c-2 2-4 4-5 7',
     build: 'M3 8l7-5 7 5M4 8h12M5.5 8v7M10 8v7M14.5 8v7M3 17h14',
     area: 'M4 5l8-2 5 6-3 8-10-2zM4 5h.01M12 3h.01M17 9h.01M14 17h.01M4 15h.01',
@@ -57,7 +58,7 @@
 
   /** What the list calls the kinds of records; those not named here come after, by their own name. */
   const TITLES = [
-    ['landmarks', 'Monuments'], ['footprints', 'Buildings and squares'], ['streets', 'Roads and paths'], ['neighbourhoods', 'City areas'], ['props', 'Props'], ['statues', 'Statues'],
+    ['landmarks', 'Monuments'], ['footprints', 'Buildings and squares'], ['streets', 'Roads and paths'], ['neighbourhoods', 'City areas'], ['props', 'Props'], ['fences', 'Fences'], ['statues', 'Statues'],
     ['characters', 'People who talk'], ['aqueducts', 'Aqueducts'], ['gates', 'Gates'], ['walls', 'City walls'], ['waters', 'Rivers and pools'], ['watercourses', 'Streams and canals'],
     ['plantings', 'Planted grounds'], ['decor', 'Inscriptions and gables'], ['filllines', 'Fill lines'], ['fills', 'Fill markers'], ['regions', 'Regions'], ['landforms', 'Hills and valleys'],
   ];
@@ -68,19 +69,19 @@
     ['insula', 'Plain building', { model: 'K42_balneum_b' }], ['landmark', 'Monument marker', { statue: 'standing', material: 'marble' }],
   ];
 
-  const SHELVES = [['props', 'Props'], ['roads', 'Roads'], ['ground', 'Ground'], ['builds', 'Squares and buildings']];
-  const SHELF_OF = { PropEdit: 'props', RoadEdit: 'roads', PaintEdit: 'ground', BuildEdit: 'builds' };
-  const TOOL_OF = { RoadEdit: 'road', BuildEdit: 'build', AreaEdit: 'area', PropEdit: 'prop' };
+  const SHELVES = [['props', 'Props'], ['roads', 'Roads'], ['fences', 'Fences'], ['ground', 'Ground'], ['builds', 'Squares and buildings']];
+  const SHELF_OF = { PropEdit: 'props', RoadEdit: 'roads', FenceEdit: 'fences', PaintEdit: 'ground', BuildEdit: 'builds' };
+  const TOOL_OF = { RoadEdit: 'road', BuildEdit: 'build', AreaEdit: 'area', PropEdit: 'prop', FenceEdit: 'fence' };
   const FACING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
   const KEYS = [
     ['Click', 'pick anything'], ['Drag a handle', 'move, turn or bend it'], ['Right button', 'look round'], ['Middle button', 'slide the view'], ['Wheel', 'nearer, or turn a prop that is held'],
-    ['W A S D, Q E', 'fly'], ['Right click', 'cancel, or end a road that is being drawn'], ['Right click on a picked line', 'add a point, or delete the one there'], ['Delete', 'remove'], ['Arrows', 'nudge'], [', / .', 'turn'], ['R', 'snapping'], ['Ctrl+Z / Y', 'undo / redo'], ['Ctrl+S', 'save'], ['Tab', 'back to the walk'],
+    ['W A S D, Q E', 'fly'], ['Right click', 'cancel, or end a road or a fence that is being drawn'], ['Right click on a picked line', 'add a point, or delete the one there'], ['Delete', 'remove'], ['Arrows', 'nudge'], [', / .', 'turn'], ['R', 'snapping'], ['Ctrl+Z / Y', 'undo / redo'], ['Ctrl+S', 'save'], ['Tab', 'back to the walk'],
   ];
 
   /** The fields that the modes have a choice of their own for, by its label: not shown a second time among the details. */
   const FIELD_OF = {
-    Heading: 'headingDeg', Size: 'scale', 'Height above the ground': 'lift', Clothes: 'look', 'Tied to': 'on', Type: 'kind', Width: 'width', Floors: 'storeys', Paving: 'paving', 'Kept clear round it': 'clearMargin',
+    Heading: 'headingDeg', Size: 'scale', 'Height above the ground': 'lift', Clothes: 'look', 'Tied to': 'on', Type: 'kind', Width: 'width', Height: 'height', Ends: 'closed', Floors: 'storeys', Paving: 'paving', 'Kept clear round it': 'clearMargin',
     'Paved strip round it': 'fillEdge', Surface: 'surface', Clearance: 'width', 'What fills the strip': 'kit', Furniture: 'furniture', 'What is built here': 'density', Trade: 'trade', 'State of repair': 'quality', 'Trades and people': 'character',
     'Kind of buildings': 'mix', 'Lanes between the houses': 'lanes', 'Most floors': 'storeysMax',
   };
@@ -247,7 +248,6 @@
       });
 
       canvas.addEventListener('mousemove', (e) => {
-        if (this.tip.hidden) return;
         const r = this.view.getBoundingClientRect(), left = e.clientX - r.left, back = left > r.width - 200;
         this.tip.style.transform = 'translate(' + (left + (back ? -14 : 14)) + 'px, ' + (e.clientY - r.top + 16) + 'px)' + (back ? ' translateX(-100%)' : '');
       });
@@ -345,6 +345,7 @@
           { title: 'Undo', key: 'Ctrl+Z', off: !s.canUndo, do: () => s.undo() },
           { title: 'Redo', key: 'Ctrl+Y', off: !s.canRedo, do: () => s.redo() },
           null,
+          { title: 'Rebuild houses', off: this.modes.AreaEdit.rebuilding().off, do: () => this.modes.AreaEdit.rebuild() },
           { title: 'Go to it', off: !rec(), do: () => this._find(mode().kind, rec()) },
           { title: 'Another like it', key: 'N', off: !rec() || mode().name !== 'PropEdit', do: () => mode().startDraft() },
           { title: 'Let go of it', key: 'Esc', off: !rec(), do: () => mode().select(mode().kind, null) },
@@ -354,7 +355,7 @@
           { title: 'Arrows follow the thing', on: () => s.turned, do: () => { s.turned = !s.turned; s.tell(); } },
         ],
         Create: () => [
-          { title: 'Prop', do: () => this._use('prop') }, { title: 'Road', do: () => this._use('road') }, ...BUILDS.map(([v, title]) => ({ title, do: () => this._draw(B, () => B.setFresh(v)) })),
+          { title: 'Prop', do: () => this._use('prop') }, { title: 'Road', do: () => this._use('road') }, { title: 'Fence', do: () => this._use('fence') }, ...BUILDS.map(([v, title]) => ({ title, do: () => this._draw(B, () => B.setFresh(v)) })),
           { title: 'City area', do: () => { this._use('area'); this.modes.AreaEdit.startDraft(); } },
           null,
           { title: 'Fill line', do: () => this._draw(this.modes.FillEdit) }, { title: 'Fill marker', do: () => this._draw(this.modes.FillOverrideEdit) },
@@ -460,6 +461,7 @@
       tool('select', 'Select', 'Select, move and turn');
       tool('prop', 'Prop', 'Place props');
       tool('road', 'Road', 'Draw a road');
+      tool('fence', 'Fence', 'Draw a fence, a railing, a low wall or a hedge');
       tool('build', 'Square', 'Draw a square or building');
       gap();
       tool('area', 'Areas', 'The areas (zones) of the city in colours: what is built where. Draw, reshape, split and join them.');
@@ -474,7 +476,7 @@
       add('frame', 'Go to what is picked', () => this._find(s.active.kind, rec()), { off: () => !rec() });
       add('remove', 'Delete what is picked (Del)', () => s.active.remove(), { off: () => !rec() });
       this.toolBar.append(ui.el('span', 'ws-gap'));
-      this.houses = add('houses', 'Builds the houses of the areas that were changed', () => this.modes.AreaEdit.rebuild(), { label: 'Rebuild houses', off: () => this.modes.AreaEdit.rebuilding().off });
+      this.houses = add('houses', 'Rebuild houses', () => this.modes.AreaEdit.rebuild(), { label: 'Rebuild houses' }); // always there: `tick` says how it stands
       this.houses.classList.add('ws-houses');
       this.loose = ui.button('Not connected: changes are not saved to the project', () => (this._help ? this._closeMenu() : this._showLoose()), 'ws-loose');
       this.loose.title = 'What to do about it';
@@ -549,16 +551,20 @@
         if (mode.record) mode.select(mode.kind, null);
         return true;
       }
-      if (found[1] === mode.record || (found[0] === mode.kind && mode.holds(ray, g))) return false; // pressed again: it may be dragged
+      if (found[1] === mode.record || ((found[0] === mode.kind || (mode.through && found[0] !== 'props' && found[0] !== 'fences')) && mode.holds(ray, g))) return false; // pressed again: it may be dragged
+      const input = this.game.input, held = input.isDown('Mouse0');
       this._select(found[0], found[1], g);
+      if (held) input.down.add('Mouse0'); // another tool lets go of everything, but this press goes on in it
       const now = this.session.active;
       if (found[0] === 'props') now._press = { g: g || found[1].position, px: ray.px }; // held at once, as in the simple builder
+      else if (now.grab) now.grab(ray, g);
       return true;
     }
 
     /** What the pointer is on, of any kind: [kind, record] or null. Bare ground is nothing, though it lies in an area. */
     _under(ray, g) {
-      const { AreaEdit, PropEdit, RoadEdit, BuildEdit } = this.modes, render = this.game.render, seen = this.session.roads && g && !PropEdit.pick(ray, g) && RoadEdit._streetAt(g, 0);
+      const { AreaEdit, PropEdit, RoadEdit, BuildEdit, FenceEdit } = this.modes, fence = FenceEdit.pick(ray, g), render = this.game.render, seen = this.session.roads && g && !PropEdit.pick(ray, g) && RoadEdit._streetAt(g, 0);
+      if (fence) return fence; // also between its bars
       if (seen) return ['streets', seen.rec]; // it lies over the houses then
       const hit = render.pickAt(ray.ndc, render.viewDistance);
       if (hit) {
@@ -601,9 +607,6 @@
       this.loose.hidden = !files.ready || files.linked;
       if (this._help && this._help.classList.contains('ws-why') && this.loose.hidden) this._closeMenu();
       this.areas.render();
-      const wait = this.modes.AreaEdit.rebuilding();
-      this.houses.hidden = wait.off && !this.modes.AreaEdit._work;
-      this.houses.lastChild.textContent = wait.title;
       this._fill();
       this._shelve();
       this._properties(mode);
@@ -616,6 +619,12 @@
       if (!mode || this.root.hidden) return;
       const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
       set(this.hint, this._hintOf(mode));
+      // Greyed out but not disabled, so that it still says why when it is pointed at or pressed.
+      const build = this.modes.AreaEdit.rebuilding(), b = this.houses;
+      set(b.lastChild, build.title + (build.part === null ? '' : ' ' + Math.floor(build.part * 100) + '%'));
+      if (b.title !== build.tip) { b.title = build.tip; b.setAttribute('aria-label', build.title + '. ' + build.tip); }
+      b.setAttribute('aria-disabled', String(build.off));
+      b.classList.toggle('due', build.main);
       // Beside the pointer: what a right click does there.
       set(this.tip, mode.spotText);
       this.tip.hidden = !mode.spotText;
@@ -769,6 +778,11 @@
         return { options: road.kindTitles, picture: (v) => ({ road: v }), value: now === road ? (road.record ? road.record.kind || 'vicus' : road.draft ? road.fresh.kind : '') : '',
           set: (v) => { s.open(road); if (road.record) road.select('streets', null); road.setKind(v); } };
       }
+      if (this.shelf === 'fences') {
+        const fence = M.FenceEdit, kinds = Rome.fenceKinds;
+        return { options: kinds.names.map((k) => [k, kinds.get(k).title]), picture: (v) => ({ fence: v }), value: now === fence ? (fence.record ? fence.record.kind : fence.draft ? fence.fresh.kind : '') : '',
+          set: (v) => { s.open(fence); if (fence.record) fence.select('fences', null); fence.setKind(v); } };
+      }
       if (this.shelf === 'ground') {
         const types = paint.layer('groundpaint').types;
         return { options: [[0, 'Rub out']].concat(types.map((t, i) => [i + 1, t.title])), blank: 'clear', picture: (v) => (v ? { surface: types[v - 1].key || 'ground' } : null), value: now === paint && paint.tool === 'groundpaint' ? paint.type : '',
@@ -819,7 +833,7 @@
       const elsewhere = (c) => c.search !== undefined || (mode.name === 'PropEdit' && (c.label === 'Group' || c.label === 'Prop' || c.button)) || (c.label === 'Paint with' && !this.hidden.has('bottom')) || (!rec && !mode.draft && mode.picks);
       const choices = mode.controls().filter((c) => !elsewhere(c)).map((c) => (c.note ? ui.el('p', 'edit-warn', c.note) : e.control(c)));
       if (rec) {
-        const look = mode.kind === 'props' ? { prop: rec.type, look: rec.look } : mode.kind === 'landmarks' && rec.modelId ? { model: rec.modelId } : mode.kind === 'streets' ? { road: rec.kind || 'vicus' } : null;
+        const look = mode.kind === 'props' ? { prop: rec.type, look: rec.look } : mode.kind === 'landmarks' && rec.modelId ? { model: rec.modelId } : mode.kind === 'streets' ? { road: rec.kind || 'vicus' } : mode.kind === 'fences' ? { fence: rec.kind } : null;
         head(mode.summary(), Rome.schema.KINDS[mode.kind].label + ' ' + rec.id + (rec.grade ? ', evidence ' + rec.grade : '') + (mode.name === 'AreaEdit' ? ', ' + (Rome.outlines.area(rec.polygon) / 1e4).toFixed(2) + ' ha' : ''), look);
         if (mode.name === 'AreaEdit' && !mode.mapping) parts.push(ui.button('Show all areas in colours', () => this._use('area')));
         section('Place and settings', choices);

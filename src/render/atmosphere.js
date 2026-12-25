@@ -98,6 +98,7 @@
     uSkyTime: { value: 0 },
     uFlash: V3(0, 0, 0), // lightning: the way to it, as long as it is bright
     uBow: { value: 0 }, // the rainbow after a shower
+    uCalm: { value: 0 }, // how far the pattern of walls and paving fades into its colour (render/looks.js)
   };
   const UNIFORM_DECL = Object.keys(uniforms).map((k) => {
     const v = uniforms[k].value;

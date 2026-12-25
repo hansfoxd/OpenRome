@@ -106,6 +106,8 @@
       this.solid = false;
       this.hard = NO_HARD;
       this.hardCount = 0; // numbers in `hard`, nine a triangle
+      /** The level faces of water, nine numbers each, for who wades there (world/wading.js); handed on in `mesh.userData.wet`. Near chunks only. */
+      this.wet = [];
       this._loose = []; // [first triangle, the one after the last, ...] of what `loose` was on for
       this._from = -1;
       /** What the faces being added do as the day goes on (Rome.shoplife.MARK): 0, or a shop's room, lamp or shutter. */
@@ -204,6 +206,7 @@
         for (let i = 0; i < 9; i++) this.hard[h + i] = pos[o + i];
         this.hardCount = h + 9;
       }
+      if (base.key === 'water' && (this.detail === undefined || this.detail === 'near') && Rome.wading.isPool(a, b, c)) this.wet.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
       if (grade !== this._grade) { this._grade = grade; this._grades.push(n / 3, grade); }
       const tex = base.tex;
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
@@ -410,6 +413,7 @@
       if (order) mesh.userData.firm = this.firm;
       if (this._folds.length) mesh.userData.folds = order ? runsInOrder([{ from: 0, mark: 0 }].concat(this._folds), order) : this._folds; // for render/picking.js
       if (this.hardCount) mesh.userData.collision = this.hard.slice(0, this.hardCount);
+      if (this.wet.length) mesh.userData.wet = this.wet;
       if (this._store !== NONE && SPARE.length < SPARES) SPARE.push(this._store);
       this._store = NONE;
       this.pos = NONE.pos;
@@ -502,10 +506,11 @@
   }
 
   /** Surfaces of a street: great blocks of basalt, paler for tracks and footways, small stones in a lane, travertine kerbs and stepping stones. */
+  const damp = (key, tone) => { const s = surf(key), t = s.map((v) => v * tone); t.tex = s.tex; return t; };
   const roadMat = {
     carriage: surf('basalt_street'), lane: surf('lane_basalt'), track: surf('basalt_wear'), kerb: surf('travertine'),
     footway: surf('basalt_wear'), skirt: surf('basalt_street'), wall: surf('tufa'), bank: surf('ground'), stone: surf('travertine'),
-    slab: surf('travertine'), gravel: surf('gravel'), earth: surf('ground'), rut: surf('gridLine'), shoulder: surf('sand'), path: surf('footpath'), pathEdge: surf('footpath_edge'),
+    slab: surf('travertine'), gravel: surf('gravel'), earth: surf('ground'), rut: surf('gridLine'), shoulder: surf('sand'), gutter: damp('lane_basalt', 0.62), wet: damp('lane_basalt', 0.36), path: surf('footpath'), pathEdge: surf('footpath_edge'),
     ways: Object.fromEntries(Rome.footways.KEYS.map((k) => [k, surf(k)])), // laid by the owners of the houses
   };
 
@@ -1147,11 +1152,12 @@
   function* onLaid(mb, terrain, draw) {
     const c = mb.chunk, whole = function* (ground) { const steps = draw(ground); if (steps) yield* steps; };
     if (!terrain.laid || !c || !terrain.movedIn(c.col, c.row)) { yield* whole(terrain); return; }
-    const wet = mb.water, from = mb.count * 3, hard = mb.hardCount, run = wet ? wet.count * 3 : 0, e = mb.emitters.length, t = mb.texts.length, sp = mb.spots.length, dr = mb.doors.length, cr = mb.crowns.length;
+    const wet = mb.water, from = mb.count * 3, hard = mb.hardCount, pools = mb.wet.length, run = wet ? wet.count * 3 : 0, e = mb.emitters.length, t = mb.texts.length, sp = mb.spots.length, dr = mb.doors.length, cr = mb.crowns.length;
     yield* whole(terrain.laid);
     const shift = (l, i, end) => { for (; i < end; i += 3) l[i + 1] += terrain.shiftAt(l[i], l[i + 2]); };
     shift(mb.pos, from, mb.count * 3);
     shift(mb.hard, hard, mb.hardCount);
+    shift(mb.wet, pools, mb.wet.length);
     if (wet) shift(wet.pos, run, wet.count * 3);
     const moved = (it) => Object.assign({}, it, { y: it.y + terrain.shiftAt(it.x, it.z) });
     for (let i = e; i < mb.emitters.length; i++) mb.emitters[i] = moved(mb.emitters[i]);

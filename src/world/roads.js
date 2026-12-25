@@ -17,7 +17,7 @@
  *
  *   carriageway   great blocks of basalt, with two wheel tracks where they are worn paler (tracks 0.6 m
  *                 wide, 1.4 m apart); a single colour where it is narrow; small stones on a lane
- *                 (`small` in plan/roadkinds.js)
+ *                 (`small` in plan/roadkinds.js); down the middle of an alley a shallow gutter of darker stone (`drain`)
  *   kerb          travertine, 0.2 m wide and 0.2 m high, the inner edge of the footway
  *   footway       raised 0.2 m, to the street's outer edge; none on a lane under 3.4 m wide
  *
@@ -47,6 +47,7 @@
   const SILL = 0.4; // m, the edge stone across the end of a street that goes on as a route through a square
   const TRACK = [0.4, 1.0]; // a wheel track runs from 0.4 to 1.0 m either side of the axis
   const STONE = [0.2, 0.3]; // half length along and half width across a stepping stone
+  const GUTTER = { half: 0.24, floor: 0.09, deep: 0.04 }; // down the middle of an alley: half its width, half that of its floor, and how far that lies under the paving
   const STONE_EVERY = 10; // samples (about 20 m) between the places along a lane where stepping stones may lie
   const STONES = { along: 1 / 6, junction: 1 / 5 }; // the share of those places, and of the junctions, that have them
 
@@ -344,7 +345,7 @@
     return [[0, 0.1], [0.4, 0.15], [0.7, 0.48], [1, 0.15], [c - rim * 0.8, 0.15], [c, 1]].filter((p, i, all) => i === all.length - 1 || p[0] < c - 0.2);
   }
 
-  /** The lanes across a carriageway of half width c: [from, to, material, bare at `from`, bare at `to`]; the last two of gravel only. */
+  /** The lanes across a carriageway of half width c: [from, to, material, bare at `from`, bare at `to`, sunk at `from`, sunk at `to`]; bare for gravel only, sunk (m) for a gutter. */
   function lanesOf(edge, c, mat, flush) {
     const k = KINDS[edge.kind] || KINDS.vicus;
     let base = surface(edge, mat);
@@ -358,7 +359,10 @@
     if (k.ruts) return [[-c, -0.9, base], [-0.9, -0.3, mat.rut], [-0.3, 0.3, base], [0.3, 0.9, mat.rut], [0.9, c, base]];
     if (k.edges && c >= 0.9) return [[-c, -c + 0.3, mat.pathEdge], [-c + 0.3, c - 0.3, base], [c - 0.3, c, mat.pathEdge]]; // worn margins
     if (k.ditch) return [[-c, -c + 0.8, mat.shoulder], [-c + 0.8, c - 0.8, base], [c - 0.8, c, mat.shoulder]];
-    if (k.drain) return [[-c, -0.15, base], [-0.15, 0.15, mat.shoulder], [0.15, c, base]];
+    if (k.drain) {
+      const { half: w, floor: f, deep: d } = GUTTER, no = undefined;
+      return [[-c, -w, base], [-w, -f, mat.gutter, no, no, 0, d], [-f, f, mat.wet, no, no, d, d], [f, w, mat.gutter, no, no, d, 0], [w, c, base]];
+    }
     if (k.tracks && c >= 1.3) {
       return [[-c, -TRACK[1], base], [-TRACK[1], -TRACK[0], mat.track], [-TRACK[0], TRACK[0], base],
         [TRACK[0], TRACK[1], mat.track], [TRACK[1], c, base]];
@@ -367,11 +371,11 @@
   }
 
   /** A stepping stone standing on a surface at height y, centred (x, z), long axis (ux, uz). */
-  function stone(mb, x, z, y, ux, uz, mat, grade) {
+  function stone(mb, x, z, y, ux, uz, mat, grade, lo = -0.02) {
     const vx = -uz, vz = ux;
     const at = (a, b, h) => [x + ux * a + vx * b, y + h, z + uz * a + vz * b];
     const [la, lb] = STONE;
-    const lo = -0.02, hi = KERB;
+    const hi = KERB;
     quad(mb, at(-la, -lb, hi), at(la, -lb, hi), at(la, lb, hi), at(-la, lb, hi), UP, mat.stone, grade);
     quad(mb, at(-la, -lb, lo), at(la, -lb, lo), at(la, -lb, hi), at(-la, -lb, hi), [-vx, 0, -vz], mat.stone, grade);
     quad(mb, at(la, lb, lo), at(-la, lb, lo), at(-la, lb, hi), at(la, lb, hi), [vx, 0, vz], mat.stone, grade);
@@ -380,10 +384,10 @@
   }
 
   /** Stepping stones across a carriageway: one in the middle and one near each kerb. */
-  function stones(mb, c, x, z, nx, nz, y, mat, grade) {
+  function stones(mb, c, x, z, nx, nz, y, mat, grade, foot) {
     if (c < 1.5) return;
     const ux = -nz, uz = nx; // along the street
-    for (const t of [-(c - 0.35), 0, c - 0.35]) stone(mb, x + nx * t, z + nz * t, y, ux, uz, mat, grade);
+    for (const t of [-(c - 0.35), 0, c - 0.35]) stone(mb, x + nx * t, z + nz * t, y, ux, uz, mat, grade, foot);
   }
 
   /** Whether stepping stones lie at (x, z), one of the places they may: Rome had sewers under its streets, so few did (`share`). The Forum Romanum keeps its own. */
@@ -429,14 +433,16 @@
       const lanes = (s) => (far ? [[-s.carriage, s.carriage, surface(edge, mat)]] : lanesOf(edge, s.carriage, mat, s.flush));
       const la = lanes(a), lb0 = lanes(b);
       const k0 = b.carriage / (a.carriage || 1);
-      const lb = lb0.length === la.length ? lb0 : la.map((l) => [l[0] * k0, l[1] * k0, l[2], l[3], l[4]]);
+      const lb = lb0.length === la.length ? lb0 : la.map((l) => [l[0] * k0, l[1] * k0, ...l.slice(2)]);
+      // A gutter runs out level with the paving where the street ends, and over a square or a slab.
+      const sunk = (j) => kind.drain && !S[j].flush && j > (edge.gateStart || edge.sillStart ? 1 : 0) && j < S.length - (edge.gateEnd || edge.sillEnd ? 2 : 1), da = sunk(i) ? 1 : 0, db = sunk(i + 1) ? 1 : 0;
       // A gate threshold: the first or last 2 m is a slab.
       const threshold = (edge.gateStart && i === 0) || (edge.gateEnd && i === last);
       const steps = !far && kind.steps && Math.abs(hb - ha) / len > STEP_GRADE ? Math.ceil(Math.abs(hb - ha) / (kind.stairs ? STAIR.rise : STEP_RISE)) : 0;
-      la.forEach(([t0, t1, base, w0, w1], k) => {
+      la.forEach(([t0, t1, base, w0, w1, d0 = 0, d1 = 0], k) => {
         const m = threshold ? mat.slab : base;
         const loose = w0 !== undefined && !threshold;
-        const G = (s, hh, t, w) => { const p = P(s, hh, t, 0); if (loose) p.push(1 - w); return p; }; // of gravel, with how bare it is
+        const G = (s, hh, t, w, d = 0) => { const p = P(s, hh, t, d ? -d : 0); if (loose) p.push(1 - w); return p; }; // of gravel, with how bare it is
         const [u0, u1] = [lb[k][0], lb[k][1]];
         if (!steps && ((edge.sillStart && i === 0) || (edge.sillEnd && i === last))) {
           const first = edge.sillStart && i === 0, f = first ? Math.min(0.5, SILL / len) : 1 - Math.min(0.5, SILL / len);
@@ -448,7 +454,7 @@
           return;
         }
         if (!steps) {
-          quad(mb, G(a, ha, t0, w0), G(b, hb, u0, w0), G(b, hb, u1, w1), G(a, ha, t1, w1), UP, m, grade);
+          quad(mb, G(a, ha, t0, w0, d0 * da), G(b, hb, u0, w0, d0 * db), G(b, hb, u1, w1, d1 * db), G(a, ha, t1, w1, d1 * da), UP, m, grade);
           return;
         }
         // Treads, each level, with a riser at its upper end: the edge of a step is flush with the ramp's low side.
@@ -509,7 +515,7 @@
         quad(mb, P(s, h0, -s.half, 0), P(s, h0, s.half, 0), foot(s.half), foot(-s.half), [s.tx * out, 0, s.tz * out], mat.kerb, grade); // the end itself
       }
       if (!far && kind.stones && edge.width <= 6.5 && i % STONE_EVERY === STONE_EVERY / 2 && i > 1 && i < S.length - 2 && stepped(terrain, a.x, a.z, STONES.along)) {
-        stones(mb, a.carriage, a.x, a.z, a.nx, a.nz, ha, mat, grade);
+        stones(mb, a.carriage, a.x, a.z, a.nx, a.nz, ha, mat, grade, kind.drain ? -GUTTER.deep - 0.02 : undefined);
       }
     }
   }
@@ -605,11 +611,9 @@
     return polys;
   }
 
-  /** A junction: the polygon between the mouths, the kerb runs round its corners, and stones across its legs. */
-  function drawJunction(mb, node, terrain, mat, grade) {
-    const mouths = node.mouths;
-    if (!node.runs || !mouths || mouths.every((m) => isTrack(m.e.edge))) return;
-    const k = mouths.length;
+  /** The floor of a junction: triangles from its `centre` to the corners of `ring`; hm: the height at each mouth, runs: the kerbs round its corners. */
+  function fan(node, terrain) {
+    const mouths = node.mouths, k = mouths.length;
     const hm = mouths.map((m) => {
       if (isTrack(m.e.edge)) return Math.max(...[m.L, m.R, [m.sample.x, m.sample.z]].map((p) => terrain.heightAt(p[0], p[1]))) + LIFT;
       const h = heights(m.e.edge, terrain);
@@ -627,11 +631,25 @@
       for (let j = 1; j < n - 1; j++) ring.push(verts[j]);
       runs.push({ verts, run, p: m, q: mouths[(i + 1) % k] });
     }
-    const centre = [node.x, hc, node.z];
+    return { centre: [node.x, hc, node.z], ring, runs, hm };
+  }
+
+  /** Whether nothing but gravel and earth meets at a junction. */
+  const unpaved = (own, mat) => own.every((s) => s === mat.gravel || s === mat.path || s === mat.earth);
+  /** What the floor of a junction is laid with, of `mat`. */
+  function junctionSurface(node, mat) {
     // Where only gravel and earth meet, the junction is of the same: the first gravel among them, else earth.
-    const own = mouths.map((m) => surface(m.e.edge, mat)), loose = own.every((s) => s === mat.gravel || s === mat.path || s === mat.earth);
-    const lanes = own.includes(mat.lane) && !own.includes(mat.carriage) && !own.includes(mat.slab); // and of lanes it is laid as they are
-    const paving = loose ? own.find((s) => s !== mat.earth) || mat.earth : lanes ? mat.lane : mat.carriage;
+    const own = node.mouths.map((m) => surface(m.e.edge, mat));
+    if (unpaved(own, mat)) return own.find((s) => s !== mat.earth) || mat.earth;
+    return own.includes(mat.lane) && !own.includes(mat.carriage) && !own.includes(mat.slab) ? mat.lane : mat.carriage; // and of lanes it is laid as they are
+  }
+
+  /** A junction: the polygon between the mouths, the kerb runs round its corners, and stones across its legs. */
+  function drawJunction(mb, node, terrain, mat, grade) {
+    const mouths = node.mouths;
+    if (!node.runs || !mouths || mouths.every((m) => isTrack(m.e.edge))) return;
+    const k = mouths.length, { centre, ring, runs, hm } = fan(node, terrain);
+    const loose = unpaved(mouths.map((m) => surface(m.e.edge, mat)), mat), paving = junctionSurface(node, mat);
     for (let i = 0; i < ring.length; i++) mb.tri(centre, ring[i], ring[(i + 1) % ring.length], 0, 1, 0, paving, grade);
 
     for (const { verts, run, p, q } of runs) {
@@ -691,5 +709,5 @@
     }
   }
 
-  Rome.roads = { KINDS, isTrack, drawPiece, drawJunction, heights, margins, coverPolygons, routePolygons };
+  Rome.roads = { KINDS, isTrack, drawPiece, drawJunction, surface, fan, junctionSurface, heights, margins, coverPolygons, routePolygons };
 })(window.Rome);

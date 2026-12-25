@@ -148,6 +148,10 @@
     props: {
       marker: (rec, sel) => ({ shape: 'square', fill: sel ? C.selected : C.aqueduct, stroke: C.landmarkRing, width: 0.8 }),
     },
+    // Fences drawn in the builder: a thin line; no grade.
+    fences: {
+      layers: (rec, sel) => [{ stroke: sel ? C.selected : C.wall, width: sel ? 2.5 : 1.2 }],
+    },
     // Tombs set down by hand: as small as props; no grade.
     tombs: {
       marker: (rec, sel) => ({ shape: 'square', fill: sel ? C.selected : C.wall, stroke: C.landmarkRing, width: 0.8 }),
@@ -200,7 +204,7 @@
   const LEGEND_GROUPS = [
     { title: 'Buildings and streets', kinds: ['footprints', 'streets', 'landmarks', 'statues', 'fragments'] },
     { title: 'People', kinds: ['characters'] },
-    { title: 'Props', kinds: ['props', 'tombs'] },
+    { title: 'Props', kinds: ['props', 'fences', 'tombs'] },
     { title: 'Water', kinds: ['waters', 'watercourses'] },
     { title: 'Aqueducts', kinds: ['aqueducts'] },
     { title: 'City walls', kinds: ['walls', 'gates'] },

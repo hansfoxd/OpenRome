@@ -13,6 +13,7 @@
  *   ceilingAt  lowest downward-facing surface over a point, from a height
  *   pushOut    moves a vertical capsule (as stacked spheres) out of walls
  *   fly        moves a flying body through the air, sliding along what it meets
+ * The boats beside the player (`boats`, world/boathulls.js) are answered for only while `afloat` is set: they move, and only the player meets them.
  * Triangles are one-sided for floors and ceilings (by winding, as drawn) and
  * two-sided for walls, so a body is held off a thin wall from either side.
  */
@@ -21,6 +22,7 @@
 
   const CELL = 4; // metres per grid cell
   const FLOOR = 0.5; // normal.y above this is a floor, below minus this a ceiling
+  const SHEET = 0.005; // m: a top and an underside this close together are the two faces of one sheet
 
   class Collider {
     /** `pos`: Float32Array of triangles, nine numbers each, counter-clockwise from the front. It is kept, not copied. */
@@ -169,6 +171,8 @@
   class CollisionWorld {
     constructor() {
       this.colliders = new Map();
+      this.boats = []; // Colliders of the boats beside the player
+      this.afloat = false; // while it is the player who asks
       this.onChange = null; // (collider, true if it came, false if it went): who keeps answers about the solids (world/footing.js)
       this._hitC = [];
       this._hitI = [];
@@ -213,23 +217,26 @@
 
     /** Collects the triangles whose grid cells touch the box into _hitC / _hitI. */
     _gather(x0, z0, x1, z1) {
-      const hc = this._hitC, hi = this._hitI;
-      let n = 0; // the lists keep their room: emptied, they were made anew on every call
-      for (const c of this.colliders.values()) {
-        if (x1 < c.minX || x0 > c.maxX || z1 < c.minZ || z0 > c.maxZ) continue;
-        if (!c.start) c.grid();
-        c.mark++;
-        const c0 = c._col(x0), c1 = c._col(x1), r0 = c._row(z0), r1 = c._row(z1);
-        for (let r = r0; r <= r1; r++) {
-          for (let k = c0; k <= c1; k++) {
-            const at = r * c.cols + k;
-            for (let j = c.start[at], end = c.start[at + 1]; j < end; j++) {
-              const i = c.list[j];
-              if (c.stamp[i] === c.mark) continue;
-              c.stamp[i] = c.mark;
-              hc[n] = c;
-              hi[n++] = i;
-            }
+      this._hitN = 0; // the lists keep their room: emptied, they were made anew on every call
+      for (const c of this.colliders.values()) this._pick(c, x0, z0, x1, z1);
+      if (this.afloat) for (const c of this.boats) this._pick(c, x0, z0, x1, z1);
+    }
+
+    _pick(c, x0, z0, x1, z1) {
+      if (x1 < c.minX || x0 > c.maxX || z1 < c.minZ || z0 > c.maxZ) return;
+      if (!c.start) c.grid();
+      c.mark++;
+      const hc = this._hitC, hi = this._hitI, c0 = c._col(x0), c1 = c._col(x1), r0 = c._row(z0), r1 = c._row(z1);
+      let n = this._hitN;
+      for (let r = r0; r <= r1; r++) {
+        for (let k = c0; k <= c1; k++) {
+          const at = r * c.cols + k;
+          for (let j = c.start[at], end = c.start[at + 1]; j < end; j++) {
+            const i = c.list[j];
+            if (c.stamp[i] === c.mark) continue;
+            c.stamp[i] = c.mark;
+            hc[n] = c;
+            hi[n++] = i;
           }
         }
       }
@@ -280,6 +287,10 @@
     /** Highest upward-facing surface at (x, z) no higher than maxY, or -Infinity. */
     groundAt(x, z, maxY) {
       this._gather(x, z, x, z);
+      return this._highest(x, z, maxY);
+    }
+
+    _highest(x, z, maxY) {
       let best = -Infinity;
       for (let k = 0; k < this._hitN; k++) {
         const c = this._hitC[k], i = this._hitI[k];
@@ -287,6 +298,20 @@
         const y = CollisionWorld._heightOver(c, i, x, z);
         if (y <= maxY && y > best) best = y;
       }
+      return best;
+    }
+
+    /** The same of one Collider alone. */
+    groundOf(c, x, z, maxY) {
+      this._hitN = 0;
+      this._pick(c, x, z, x, z);
+      return this._highest(x, z, maxY);
+    }
+
+    /** The same of the boats beside the player. */
+    deckAt(x, z, maxY) {
+      let best = -Infinity;
+      for (const c of this.boats) best = Math.max(best, this.groundOf(c, x, z, maxY));
       return best;
     }
 
@@ -306,22 +331,26 @@
     /**
      * If the point (x, y, z) is inside a solid, the height of the surface it
      * would leave by going up, else NaN. The first surface above a point in a
-     * closed solid faces up; above a point in the open it faces down.
+     * closed solid faces up; above a point in the open it faces down. Cloth (an
+     * awning) has both faces at one height: that is no solid, and what counts
+     * is the first surface over it.
      */
     insideAt(x, z, y) {
       this._gather(x, z, x, z);
-      let best = Infinity, up = false;
-      for (let k = 0; k < this._hitN; k++) {
-        const c = this._hitC[k], i = this._hitI[k];
-        const ny = c.n[i * 3 + 1];
-        if (Math.abs(ny) < FLOOR) continue;
-        const h = CollisionWorld._heightOver(c, i, x, z);
-        if (h >= y && h < best) {
-          best = h;
-          up = ny > 0;
+      for (;;) {
+        let up = Infinity, down = Infinity;
+        for (let k = 0; k < this._hitN; k++) {
+          const c = this._hitC[k], i = this._hitI[k];
+          const ny = c.n[i * 3 + 1];
+          if (Math.abs(ny) < FLOOR) continue;
+          const h = CollisionWorld._heightOver(c, i, x, z);
+          if (!(h >= y)) continue;
+          if (ny > 0) { if (h < up) up = h; } else if (h < down) down = h;
         }
+        if (up === Infinity || down < up - SHEET) return NaN;
+        if (down > up + SHEET) return up;
+        y = Math.max(up, down) + SHEET;
       }
-      return up ? best : NaN;
     }
 
     /**
@@ -564,5 +593,6 @@
     }
   }
 
+  CollisionWorld.Collider = Collider;
   Rome.CollisionWorld = CollisionWorld;
 })(window.Rome);

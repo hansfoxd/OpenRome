@@ -41,6 +41,8 @@
     keep: 160,
     /** Roads narrower than this are avoided when planning a route (cost x4). */
     narrow: 3.5,
+    /** An arch whose passage is narrower than this from its middle to a pier is no way for a column: it goes round. */
+    arch: 2.4,
   };
 
   /** Anchor points, found by name. Order matters only for the choice of itineraries. */
@@ -87,7 +89,7 @@
       if (n === b) break;
       for (const end of n.ends) {
         const e = end.edge;
-        if (!e.samples || e.samples.length < 3) continue;
+        if (!e.samples || e.samples.length < 3 || Math.min(e.passStart || 9, e.passEnd || 9) < settings.arch) continue;
         const m = end.end === 0 ? e.to : e.from;
         if (!m || done.has(m)) continue;
         const cost = d + e.len * (e.width < settings.narrow ? 4 : 1) * (e.kind === 'footpath' ? 4 : 1) * (e.unseen ? through || 1 : 1);

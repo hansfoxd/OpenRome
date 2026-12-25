@@ -7,11 +7,13 @@
  *
  * Every coin has its texts, and one can walk to it: from its place the floor is followed in steps of half a metre, past the walls of the
  * houses, the monuments and their rooms, until a street is reached. It fails when the floor is not at the height of the record any
- * more, when a body does not fit there, or when no street is reached. Exit status 1 if a check fails.
+ * more, when a body does not fit there, when no street is reached, or when another coin lies within 300 m: each has a part of the city
+ * of its own. Exit status 1 if a check fails.
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const STEP = 0.5, FAR = 220; // m: the grid that is walked, and how far from the coin a street may be
+const APART = 300; // m: the least between two coins
 const RISE = 0.45, OFF = 0.6, BODY = 0.35, OVER = 0.45, TALL = 1.75; // m: the highest step, the floor from the record, the body
 const ctx = globalThis;
 ctx.window = ctx; ctx.location = { search: '' };
@@ -86,6 +88,7 @@ for (const r of Rome.data.get('coins')) {
   const faults = ['name', 'legend', 'place', 'clue', 'story'].filter((k) => typeof r[k] !== 'string' || !r[k]).map((k) => 'no ' + k);
   if (!/^coin-\d\d$/.test(r.id) || ids.has(r.id)) faults.push('the id is not a new coin-00');
   ids.add(r.id);
+  for (const o of Rome.data.get('coins')) if (o !== r && Math.hypot(o.pos[0] - r.pos[0], o.pos[2] - r.pos[2]) < APART) faults.push(o.id + ' lies within ' + APART + ' m');
   const went = Array.isArray(r.pos) && r.pos.length === 3 && r.pos.every(Number.isFinite) && plan.walkable(r.pos[0], r.pos[2], 0) ? walk(r.pos) : 'no place in the city';
   if (typeof went === 'string') faults.push(went);
   console.log((faults.length ? 'FAIL  ' : 'ok    ') + r.id + ' ' + r.name + ', ' + r.place + ': ' + (faults.join('; ') || went.toFixed(0) + ' m on foot to a street'));

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Builds data/sounds/{beds,street,games}.js, the recordings a person picked for the game, from the originals on Freesound.
+"""Builds data/sounds/{beds,street,games,water}.js, the recordings a person picked for the game, from the originals on Freesound.
 
     python3 tools/sfx/build_recordings.py <folder>      needs ffmpeg and numpy
 
 <folder> holds the originals as <id>.ogg; data/sounds/CREDITS.md has the page of each, all of them CC0 1.0. They are too large to
-keep here, and nothing but a change of the cuts needs them.
+keep here, and nothing but a change of the cuts needs them. A pack with an original missing from <folder> is left as it is.
 
 `LOOPS` are the backgrounds: cut from a stretch without anything of today in it, held at an even loudness and closed so
 that the end runs on into the beginning. `CLIPS` are the single sounds. A name is the thing, the tool or take (a letter)
@@ -115,6 +115,12 @@ CLIPS = {
         'flute': (191885, [(0.12, 2.2)], 300, 0.03, 0.2),
         'lyre': (191883, [(6.05, 7.4), (11.64, 12.95), (10.23, 11.55), (8.84, 10.2), (1.88, 3.2), (4.0, 5.3)], 90, 0.002, 0.25),
     },
+    'water': {
+        'wade': (342932, [(0.5, 1.1), (4.7, 5.3), (6.35, 6.9), (7.22, 7.8), (9.0, 9.6), (12.36, 12.95), (13.38, 13.95), (16.5, 17.0), (18.76, 19.4), (24.16, 24.8)], 90, 0.03, 0.18),
+        'stroke': (530158, [(3.3, 4.1), (4.2, 4.95), (5.38, 6.1), (6.25, 6.95), (8.55, 9.15), (9.2, 9.8)], 90, 0.06, 0.22),
+        'splash': (320330, [(2.4, 4.6)], 50, 0.005, 0.5),
+        'splashB': (442773, [(0.0, 2.1)], 50, 0.005, 0.4),
+    },
 }
 
 
@@ -211,7 +217,9 @@ def encode(a, kbps):
 
 
 def build(folder, out, wav=None):
-    jobs = []
+    jobs, there = [], lambda i: os.path.exists(os.path.join(folder, '%s.ogg' % i))
+    ids = [(p, d[0]) for p, L in LOOPS.items() for d in L.values()] + [(d[0], d[1]) for d in JOINED.values()] + [(p, d[0]) for p, C in CLIPS.items() for d in C.values()]
+    left = {p for p, i in ids if not there(i)}
     for pack, L in LOOPS.items():
         for name, d in L.items(): jobs.append((pack, name, lambda d=d: loop(folder, *d), 44 if d[4] == 2 else 40))
     for name, (pack, *d) in JOINED.items(): jobs.append((pack, name, lambda d=d: joined(folder, *d), 48 if d[4] else 44))
@@ -219,12 +227,15 @@ def build(folder, out, wav=None):
         for name, (i, spans, *how) in C.items():
             for k, s in enumerate(spans): jobs.append((pack, '%s%d' % (name, k + 1), lambda i=i, s=s, how=how: clip(folder, i, s, *how), 56))
 
+    jobs = [j for j in jobs if j[0] not in left]
+
     def run(j):
         a = j[2]()
         if wav: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(a.shape[1]), '-i', '-', os.path.join(wav, j[1] + '.wav')], input=a.astype('<f4').tobytes(), check=True)
         return j[0], j[1], encode(a, j[3]), len(a) / SR
     with ThreadPoolExecutor(os.cpu_count()) as pool: done = list(pool.map(run, jobs))
-    for pack in ('beds', 'street', 'games'):
+    for pack in ('beds', 'street', 'games', 'water'):
+        if pack in left: print(pack + ': left as it is'); continue
         rows = [(n, b, s) for p, n, b, s in done if p == pack]
         text = ('/** Written by tools/sfx/build_recordings.py from recordings on Freesound, all CC0 1.0; who made them: data/sounds/CREDITS.md. Base64 Ogg Opus. */\n'
                 'Object.assign((window.Rome.soundPack = window.Rome.soundPack || {}), {\n' + ',\n'.join('%s:"%s"' % (n, base64.b64encode(b).decode()) for n, b, s in rows) + '\n});\n')

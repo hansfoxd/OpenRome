@@ -32,6 +32,7 @@
       this.terrain = terrain;
       this.render = render;
       this.collision = collision;
+      this.wading = null; // the water one can walk into (world/wading.js); set by the game
     }
 
     player() {
@@ -62,13 +63,18 @@
       return this.world.create({ Renderable: C.Renderable({ object }) });
     }
 
-    /** The people of the city (render/crowd.js): one group of three drawn objects, kept up to date by CrowdSystem. */
+    /** The people of the city (render/crowd.js): one group of three drawn objects, kept up to date by CrowdSystem. So too the rings on the water (render/ripples.js). */
     crowdField(crowd) {
       return this.world.create({ Renderable: C.Renderable({ object: crowd.group }) });
     }
 
     /** The copies of one kind of prop (render/props.js): one instanced mesh. */
     propField(mesh) {
+      return this.world.create({ Renderable: C.Renderable({ object: mesh }) });
+    }
+
+    /** The fences of one chunk, or the one that is being drawn (render/fences.js): one mesh. */
+    fenceField(mesh) {
       return this.world.create({ Renderable: C.Renderable({ object: mesh }) });
     }
 
@@ -175,6 +181,7 @@
         if (mesh) e.Renderable = C.Renderable({ object: mesh });
         if (mesh && this.bare) tidy(mesh, true);
         if (mesh && mesh.userData.collision && this.collision && detail === 'near') this.collision.add(planChunk.key, mesh.userData.collision);
+        if (this.wading) this.wading.set(planChunk.key, mesh && mesh.userData.wet);
         if (this.particles) this.particles.set(planChunk.key, mesh && mesh.userData.emitters);
         if (Rome.writing) Rome.writing.store.set(planChunk.key, mesh && mesh.userData.texts);
         if (Rome.errands) Rome.errands.set(planChunk.key, mesh && mesh.userData.spots);
@@ -209,6 +216,7 @@
       yield;
       const key = 'interior:' + rec.id;
       this.collision.add(key, mesh.userData.collision);
+      if (this.wading) this.wading.set(key, mesh.userData.wet);
       this.particles.set(key, mesh.userData.emitters, true);
       if (Rome.writing) Rome.writing.store.set(key, mesh.userData.texts);
       return this.world.create({ Renderable: C.Renderable({ object: mesh }), Interior: C.Interior({ key }) });
@@ -217,6 +225,7 @@
     unloadInterior(id) {
       const { key } = this.world.get(id, 'Interior');
       this.collision.remove(key);
+      if (this.wading) this.wading.set(key, null);
       this.particles.remove(key);
       if (Rome.writing) Rome.writing.store.remove(key);
       this.world.destroy(id);
@@ -225,6 +234,7 @@
     unloadChunk(id) {
       const chunk = this.world.get(id, 'Chunk');
       if (this.collision) this.collision.remove(chunk.key);
+      if (this.wading) this.wading.set(chunk.key, null);
       if (this.particles) this.particles.remove(chunk.key);
       if (Rome.writing) Rome.writing.store.remove(chunk.key);
       if (Rome.errands) Rome.errands.remove(chunk.key);

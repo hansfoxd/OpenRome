@@ -3,6 +3,7 @@
  * games (render/gamestand.js), where its painter stood or, if that is in the air, in the water or on a roof, at the nearest place where
  * one can stand. At it one can see the painting (actions.js, ui/paintings-gate.js); what opens is src/paintings/. While the icons of Y
  * are on (markers.js), a pin over each stand shows the way from afar and through the buildings, and opens it too when aimed at.
+ * All of it is away until the player switches it on, in the settings or in the legend of Y; the list of the paintings (B) is always there.
  */
 (function (Rome) {
   'use strict';
@@ -52,10 +53,11 @@
 
     /** What can be seen from here: the paintings whose stand one is at, and the one whose pin is aimed at. */
     actions() {
+      if (!this.game.markers.wants('painting')) return [];
       const out = [], t = this.game.world.get(this.game.player, 'Transform'), f = this.render.frame, x = f.x + f.w / 2, y = f.y + f.h / 2;
       let aimed = null;
       for (const p of this.places || []) {
-        if (p.foot && Math.hypot(t.x - p.foot.x, t.z - p.foot.z) < REACH && Math.abs(t.y - p.foot.y) < REACH_UP) out.push(this._action(p, 0, p.stand && p.stand.group.visible ? Rome.gameStand.sign(p.stand) : { at: [p.foot.x, p.foot.y + 1.7, p.foot.z] })); // its icon can be left out in the legend
+        if (p.stand && p.stand.group.visible && Math.hypot(t.x - p.foot.x, t.z - p.foot.z) < REACH && Math.abs(t.y - p.foot.y) < REACH_UP) out.push(this._action(p, 0, Rome.gameStand.sign(p.stand)));
         const b = p.box;
         if (b && this.game.input.locked && x > b.x0 - SLACK && x < b.x1 + SLACK && y > b.y0 - SLACK && y < b.y1 + SLACK && (!aimed || b.d < aimed.box.d)) aimed = p;
       }
@@ -69,13 +71,13 @@
 
     update(dt) {
       this.time += dt;
-      if (!Rome.ui.gamesOpen(this.game)) { this.hide(); return; }
+      if (!Rome.ui.gamesOpen(this.game) || !this.game.markers.wants('painting')) { this.hide(); return; }
       if (!this.places) this.places = this.records().map((rec) => ({ rec, foot: null, until: 0, stand: null, pin: null, box: null }));
-      const eye = this.render.camera.position, wanted = this.game.markers.wants('painting'), pins = wanted && this.game.markers.showing;
+      const eye = this.render.camera.position, pins = this.game.markers.showing;
       for (const p of this.places) {
         const d = Math.hypot(p.rec.pos[0] - eye.x, p.rec.pos[2] - eye.z), near = d < RANGE + AWAY;
         if ((near && this.time > p.until) || (pins && !p.foot)) { p.foot = this._foot(p.rec); p.until = this.time + LOOK; } // far off its houses are not solid
-        this._stand(p, near && wanted);
+        this._stand(p, near);
         this._pin(p, pins);
       }
     }

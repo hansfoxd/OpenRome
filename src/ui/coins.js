@@ -1,6 +1,6 @@
 /**
- * The lost coins on the screen (ecs/systems/coins.js): CoinPanel, the list over the key bar (N), and the
- * notice when one is found. The list shows the twelve in a row of their own; the one picked gives a riddle while it is lost, and
+ * The lost coins on the screen (ecs/systems/coins.js), once they are switched on in the Explore menu: CoinPanel, the list over the key
+ * bar (N), and the notice when one is found. The list shows the twelve in a row of their own; the one picked gives a riddle while it is lost, and
  * its place and its story once it is found.
  */
 (function (Rome) {
@@ -8,7 +8,7 @@
 
   const { el } = Rome.ui;
   const NUMBERS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-  const STAY = 11000; // ms the notice is up
+  const STAY = 18000; // ms the notice is up
 
   const style = document.createElement('style');
   style.textContent = '#coinpanel{width:356px}'
@@ -22,7 +22,7 @@
     + '#coin-found{position:fixed;left:50%;top:92px;z-index:7;display:flex;align-items:center;gap:14px;box-sizing:border-box;width:430px;max-width:calc(100vw - 24px);padding:12px 18px 12px 13px;transform:translateX(-50%);color:var(--ink,#f4ecd8);background:rgba(26,23,18,.93);border:1px solid rgba(240,189,85,.65);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.4);pointer-events:none;transition:opacity .5s}'
     + '#coin-found[hidden]{display:none}#coin-found.gone{opacity:0}#coin-found canvas{flex:none;width:92px;height:92px}'
     + '#coin-found b{display:block;font:600 19px/24px Cinzel,Georgia,serif;color:#ffe0a0}#coin-found small{font:12px system-ui,sans-serif;color:var(--ink-dim,#c9bfa8)}#coin-found p{margin:3px 0 5px;font:14px/1.4 Georgia,serif}'
-    + '#coin-found kbd{padding:0 4px;font:700 10px/14px system-ui,sans-serif;color:#231d12;background:#e9b44a;border-radius:4px}.touring #coin-found{display:none}';
+    + '#coin-found .coin-next{margin:0 0 6px;padding-top:5px;border-top:1px solid rgba(240,189,85,.3);color:#ffe0a0}#coin-found kbd{padding:0 4px;font:700 10px/14px system-ui,sans-serif;color:#231d12;background:#e9b44a;border-radius:4px}.touring #coin-found{display:none}';
   document.head.append(style);
 
   /** The picture of a coin, `n` px wide on the screen at most. */
@@ -37,6 +37,7 @@
     constructor(root, game, slot) {
       super(root, game, slot);
       this.game.coins.onFind = (rec, count) => this._found(rec, count);
+      Rome.progress.watch('coins', (part) => { if (!part.on) this._up(false); });
     }
 
     get coins() { return this.game.coins; }
@@ -119,9 +120,13 @@
       const words = el('div'), foot = el('small'), all = this.slots.length;
       foot.append(count + ' of ' + all + ' found' + (count === all ? ', and that is all of them ' : ' '), el('kbd', null, 'N'), ' the others');
       if (count === all) foot.lastChild.textContent = ' your coins';
-      words.append(el('b', null, rec.name), el('p', null, rec.story), foot);
+      words.append(el('b', null, rec.name), el('p', null, rec.story));
+      // every coin gives the clue to the next one that is still lost
+      const i = this.slots.findIndex((s) => s.rec === rec), next = this.slots.map((s, k) => this.slots[(i + 1 + k) % all].rec).find((r) => !this.coins.has(r) && this.coins.open(r));
+      if (next) words.append(el('p', 'coin-next', 'The next: \u201c' + next.clue + '\u201d'));
+      words.append(foot);
       this.notice.replaceChildren(picture(rec, 92), words);
-      this.picked = this.open ? rec : null; // the list opens at the next that is lost
+      this.picked = this.open ? rec : next || rec; // the list opens at the coin of the clue
       this._up(true);
       if (this.open) this.sync();
     }

@@ -1,10 +1,11 @@
 /**
  * SpeechSystem: what people say, as text over the heads of those who have a `voice` (world/speech.js, characters.js,
  * bathtalk.js, streettalk.js). A few at a time, for speakers near the camera that it can see. The text (a "bubble" here)
- * is in Latin, in carved capitals, or in runes, with the English over it in smaller type. Aim at the speaker (the
- * crosshair, or the cursor when the mouse is free) and the line stays for as long as the aim is held, and the card names
- * the speaker. Hidden while a tool, a panel, the map or a game mode has the screen, and in a guided
- * tour that does not ask for it.
+ * is a slim dark strip close over the head: the English, and under it, smaller, the Latin or Greek in carved capitals, or the runes.
+ * Only the nearest few are written out; whoever else says something has three dots over the head. Aim at a speaker (the
+ * crosshair, or the cursor when the mouse is free) and their line is written out and stays for as long as the aim is held,
+ * and the card names the speaker. Hidden while a tool, a panel, the map or a mode has the screen, but for a guided tour that
+ * asks for it and the photo mode with its switch on (`lend`). In a photo everybody's words are written out and nobody is aimed at.
  */
 (function (Rome) {
   'use strict';
@@ -15,11 +16,14 @@
     fade: 6,
     /** Speakers heard at once, and so the most bubbles. Of two who talk to each other only one speaks at a time. */
     max: 6,
-    /** Lines on the screen at once: those of the nearest speakers, and of whoever is aimed at. */
-    shown: 3,
+    /** Lines written out at once: that of whoever is aimed at, those that are being read, and those of the nearest speakers. */
+    shown: 2,
     /** Size and strength of the text beside the speaker, and at the end of the range. */
-    size: [1, 0.85],
-    strength: [1, 0.8],
+    size: [1, 0.9],
+    strength: [1, 0.9],
+    /** Pixels between a head and the foot of the text over it, which has a small point there, and between two texts. */
+    lift: 8,
+    apart: 3,
     /** People in a conversation count as this much nearer, m, so that neither is left out for somebody else. */
     talkers: 8,
     /** Seconds a line stays: this, and so much for each letter. */
@@ -57,6 +61,7 @@
       this._pointer = null;
       this.panels = []; // where the panels on the screen are: [left, top, right, bottom]
       this._shown = false;
+      this.lent = null; // the mode that has the screen and has people speak over it
       this.onSaid = null; // fn(voice, line, person): somebody in hearing begins a line, on the screen or not (ui/speechlog.js)
       this.root = document.createElement('div');
       this.root.id = 'speech';
@@ -66,16 +71,27 @@
         el.append(small, main);
         el.hidden = true;
         this.root.append(el);
-        this.pool.push({ el, main, small, person: null, text: '', w: 0, h: 0, box: null });
+        this.pool.push({ el, main, small, person: null, line: null, text: '', w: 0, h: 0, box: null, point: -1 });
       }
       game.canvas.after(this.root); // right over the view, so that every panel of the page lies over the bubbles
-      if (document.fonts) document.fonts.load('500 15px Cinzel').then(() => { for (const b of this.pool) b.w = 0; }); // measured again in it
+      // measured again in the lettering, Latin and Greek, when it is there
+      if (document.fonts) Promise.all([document.fonts.load('500 11px Cinzel'), document.fonts.load("500 11px 'EB Garamond Greek'", '\u0391')]).then(() => { for (const b of this.pool) b.w = 0; });
       window.addEventListener('mousemove', (e) => { this._pointer = e.target === game.canvas ? [e.clientX, e.clientY] : null; });
     }
 
+    /** People speak while the mode `name` has the screen ('tours' or 'photo', as it took it), or no longer: null. The mode lists 'Speech' among what rests (ui/screen.js). */
+    lend(name) {
+      this.lent = name;
+      this.enabled = !!name;
+      this._since = 1e9;
+    }
+
+    /** True while the bubbles are for a picture (ui/photo.js). */
+    get _photo() { return this.lent === 'photo'; }
+
     update(dt, world) {
       const game = this.game;
-      if (game.edits.still || Rome.ui.busyElsewhere(game) || Rome.screen.holder) {
+      if (game.edits.still || Rome.ui.busyElsewhere(game) || Rome.screen.holder !== this.lent) {
         if (this._shown) this._hide();
         return;
       }
@@ -85,10 +101,26 @@
       if (this._since >= settings.look) { this._since = 0; this._look(now); }
       const w = window.innerWidth, h = window.innerHeight;
       for (const s of this.speakers) this._project(s, now, w, h);
-      this._aim(world, w, h);
-      for (const s of this.speakers) { this._talk(s, now); this._hands(s, s.say.line); }
+      if (this._photo) this.aimed = null;
+      else this._aim(world, w, h);
+      for (const s of this.speakers) this._talk(s, now);
+      if (this._photo && Rome.clock.paused) this._prompt(now, w, h);
+      for (const s of this.speakers) this._hands(s, s.say.line);
       this._draw(w, h);
     }
+
+    /** While time stands still what was being said stays, and nobody would begin: if nobody in the view says anything, the nearest who can does. */
+    _prompt(now, w, h) {
+      const there = this.speakers.filter((s) => this._inView(s, w, h));
+      for (const s of there) {
+        if (there.some((q) => q.say.line)) return;
+        s.say.next = now;
+        if (s.voice.partner) this._talkOf(s.voice, now).next = now;
+        this._talk(s, now);
+      }
+    }
+
+    _inView(s, w, h) { return s.front && s.x > -60 && s.x < w + 60 && s.head < h && s.foot > 0; }
 
     /** The hands of one of the crowd go with the line they say, more so when it ends in an exclamation mark (`gesture` of render/crowd.js); `line` null: no more. */
     _hands(s, line) {
@@ -135,7 +167,7 @@
       for (const s of this.speakers) if (!out.some((f) => f.person === s.person)) this._hands(s, null); // out of hearing: their hands come down
       this.speakers = out;
       this.panels = [];
-      if (!out.length) return;
+      if (!out.length || this._photo) return; // no panel is in the picture
       for (const id of settings.panels) {
         const e = document.getElementById(id), r = e && !e.hidden && e.getBoundingClientRect();
         if (r && r.width && r.height) this.panels.push([r.left, r.top, r.right, r.bottom]);
@@ -248,12 +280,14 @@
     }
 
     _draw(w, h) {
-      const talking = this.speakers.filter((s) => s.say.line && s.front && s.x > -60 && s.x < w + 60 && s.head < h && s.foot > 0)
-        .sort((a, b) => (b === this.aimed) - (a === this.aimed) || a.d - b.d).slice(0, settings.shown);
-      for (const b of this.pool) if (b.person && !talking.some((s) => s.person === b.person)) { b.person = null; b.box = null; b.el.hidden = true; }
-      const boxes = [];
-      for (const s of talking) {
-        s.say.read = true;
+      // a line that is written out stays so until it is said, so that nothing changes under the eyes of whoever reads it
+      const written = (s) => this.pool.some((q) => q.person === s.person && q.line === s.say.line);
+      const talking = this.speakers.filter((s) => s.say.line && this._inView(s, w, h))
+        .sort((a, b) => (b === this.aimed) - (a === this.aimed) || written(b) - written(a) || a.d - b.d).slice(0, this.pool.length);
+      for (const b of this.pool) if (b.person && !talking.some((s) => s.person === b.person)) { b.person = b.line = b.box = null; b.el.hidden = true; }
+      const boxes = [], shown = this._photo ? settings.max : settings.shown, top = this._photo ? settings.side : settings.top;
+      talking.forEach((s, n) => {
+        const mark = n >= shown; // too many at once: three dots, and the words when one aims at them
         let b = this.pool.find((q) => q.person === s.person);
         if (!b) {
           b = this.pool.find((q) => !q.person);
@@ -261,27 +295,39 @@
           b.el.hidden = false;
         }
         const line = s.say.line, aimed = (s === this.aimed || (this.aimed && s.voice.partner && idOf(this.aimed.voice) === s.voice.partner)), // and the one they talk to
-          runes = !!s.voice.runes, text = (runes && aimed ? 'read ' : '') + line.la;
+          runes = !!s.voice.runes, text = mark ? '' : (runes && aimed ? 'read ' : '') + line.la;
         if (b.text !== text || !b.w) {
           b.text = text;
-          if (runes) b.main.innerHTML = Rome.speech.runes(line.la);
-          else b.main.textContent = Rome.speech.carved(line.la);
-          b.el.classList.toggle('runes', runes);
-          b.small.textContent = line.en + (runes && aimed ? '\n(' + line.la + ')' : ''); // over the words, which so stay where they are; runes aimed at also as they sound
+          b.line = mark ? null : line;
+          if (runes && !mark) b.main.innerHTML = Rome.speech.runes(line.la);
+          else b.main.textContent = mark ? '' : Rome.speech.carved(line.la);
+          b.small.textContent = mark ? '' : line.en + (runes && aimed ? '\n(' + line.la + ')' : ''); // runes aimed at also as they sound
+          b.el.classList.toggle('mark', mark);
+          b.el.classList.toggle('runes', runes && !mark);
           b.el.classList.toggle('answer', !!s.voice.partner && (s.voice.talk ? s.voice.side === 1 : idOf(s.voice) > s.voice.partner));
           b.w = b.el.offsetWidth; // read only when the words change
           b.h = b.el.offsetHeight;
         }
+        if (!mark) s.say.read = true;
         const far = Math.min(1, s.d / settings.range), size = settings.size[0] + (settings.size[1] - settings.size[0]) * far, bw = b.w * size, bh = b.h * size;
         let x = Math.max(settings.side + bw / 2, Math.min(w - settings.side - bw / 2, s.x));
-        let y = Math.max(settings.top + bh, s.head - 3); // close over the head, which is all that says who speaks
+        const close = s.head - settings.lift; // close over the head, with a point down to it: that is all that says who speaks
+        let y = Math.max(top + bh, close);
         [x, y] = this._offPanels(x, y, bw, bh, w);
-        for (const q of boxes) if (x - bw / 2 < q[2] && x + bw / 2 > q[0] && y - bh < q[3] && y > q[1]) y = q[1] - 4; // above a nearer one
-        b.box = [x - bw / 2, y - bh, x + bw / 2, y];
-        boxes.push(b.box);
-        b.el.style.transform = 'translate(' + (x - bw / 2).toFixed(1) + 'px,' + (y - bh).toFixed(1) + 'px) scale(' + size.toFixed(3) + ')';
-        b.el.style.opacity = (Math.min(1, (settings.range - s.d) / settings.fade) * (settings.strength[0] + (settings.strength[1] - settings.strength[0]) * (aimed ? 0 : far))).toFixed(2);
-      }
+        const over = () => boxes.find((q) => x - bw / 2 < q[2] && x + bw / 2 > q[0] && y - bh < q[3] && y > q[1]);
+        for (let q = over(), tries = 0; q && !mark && tries < 4; q = over(), tries++) y = q[1] - settings.apart; // above a nearer one
+        const hidden = !!over() && mark; // dots give way to words
+        const point = y === close ? Math.round((s.x - (x - bw / 2)) / size) : 0; // none when the text was moved away from the head
+        if (b.point !== point) {
+          b.point = point;
+          b.el.classList.toggle('moved', !(point > 9 && point < b.w - 9));
+          b.el.style.setProperty('--point', point + 'px');
+        }
+        b.box = hidden ? null : [x - bw / 2, y - bh, x + bw / 2, y];
+        if (b.box) boxes.push(b.box);
+        b.el.style.transform = 'translate(' + Math.round(x - bw / 2) + 'px,' + Math.round(y - bh) + 'px) scale(' + size.toFixed(3) + ')'; // on whole pixels, where letters are sharp
+        b.el.style.opacity = hidden ? '0' : (Math.min(1, (settings.range - s.d) / settings.fade) * (settings.strength[0] + (settings.strength[1] - settings.strength[0]) * (aimed ? 0 : far))).toFixed(2);
+      });
     }
   }
 

@@ -5,7 +5,7 @@
  *   node --max-old-space-size=2300 tools/groundcover_check.js [--pgm file]
  *
  *  - the same plan gives the same picture twice;
- *  - no cell in open water, in a farm's fields or in the Forum (which is left as it is) has a type;
+ *  - no cell in open water (but for the bed of a river by its banks, where it is less than 1.6 m deep), in a farm's fields or in the Forum (which is left as it is) has a type;
  *  - every type of plan/schema.js with a look is one the shader draws, and has a colour;
  *  - no type takes more of the map than MOST of what is laid: a rule that ran away shows here;
  *  - prints the hectares of every type and the time, so that a change that spreads or thins one shows in a diff.
@@ -50,7 +50,7 @@ let differ = 0;
 for (let c = 0; c < map.data.length; c++) if (again.map.data[c] !== map.data[c]) differ++;
 check(!differ, differ + ' cells differ when the same plan is laid out again');
 
-// nothing in the water, on farmland or in the Forum
+// nothing in the water but the bed by the banks of a river, nothing on farmland or in the Forum
 const cellOf = (x, z) => Math.floor((x - map.x0) / CELL) + Math.floor((z - map.z0) / CELL) * map.cols;
 let wet = 0;
 for (const rec of plan.records('waters') || []) {
@@ -59,7 +59,7 @@ for (const rec of plan.records('waters') || []) {
   for (const p of rec.polygon) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); }
   for (let z = Math.ceil(z0 / CELL) * CELL + 1; z < z1; z += CELL * 3) for (let x = Math.ceil(x0 / CELL) * CELL + 1; x < x1; x += CELL * 3) {
     if (x < map.x0 || z < map.z0 || x >= map.x0 + map.cols * CELL || z >= map.z0 + map.rows * CELL) continue;
-    if (Rome.geom.pointInRing(x, z, rec.polygon) && typeOf(cellOf(x, z)) && typeOf(cellOf(x, z)) !== OWN) wet++;
+    if (Rome.geom.pointInRing(x, z, rec.polygon) && !(rec.type === 'river' && terrain.heightAt(x, z) > rec.surface - 1.7) && typeOf(cellOf(x, z)) && typeOf(cellOf(x, z)) !== OWN) wet++;
   }
 }
 check(!wet, wet + ' cells in open water have a type');

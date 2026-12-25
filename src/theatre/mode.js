@@ -34,7 +34,7 @@
       this.rec = rec; this.ui = new C.Ui(); this.stage = new C.Stage(g, rec); this.mood = new C.HouseMood(); this.audio = new C.TheatreAudio(g);
       this.stage.setStory(R.stories[this.opts.story]); this.stage.buildHouse(11, null); this.stage.setAwning(this.opts.awning);
       this._listen();
-      g.input.release(); g.input.onRelease = () => { this.down.clear(); this.zoom = false; this.held = false; };
+      g.input.release(); g.input.onRelease = () => { this.down.clear(); this.zoom = false; this.held = false; this.lx = this.ly = 0; };
       if (document.pointerLockElement) document.exitPointerLock();
       document.body.classList.add('theatre-mode');
       this.give = Rome.screen.take(g, 'theatre', REST);
@@ -70,8 +70,8 @@
       this._mm = (e) => {
         if (this.state !== 'show' || this.dancing) return;
         e.stopImmediatePropagation();
-        if (Math.abs(e.movementX) > 450 || Math.abs(e.movementY) > 450) return; // a lone huge jump is a browser glitch, not a hand
-        if (this._locked() || (this.drag && this.held)) { this.lx += e.movementX; this.ly += e.movementY; }
+        const [x, y] = this.game.input.moved(e);
+        if (this._locked() || (this.drag && this.held)) { this.lx += x; this.ly += y; }
       };
       this._cm = (e) => e.preventDefault();
       this._pl = () => { if (this._locked()) this.drag = false; else if (this.state === 'show' && !this.dancing && !this.drag && !this._closing) this._pause(); };

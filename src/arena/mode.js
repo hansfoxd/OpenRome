@@ -65,8 +65,8 @@
       this._mm = (e) => {
         if (!this._playing()) return;
         e.stopImmediatePropagation();
-        if (Math.abs(e.movementX) > 450 || Math.abs(e.movementY) > 450) return;      // a lone huge jump is a browser glitch, not a hand
-        if (this._locked() || (this.drag && this.btn[0])) { this.lx += e.movementX; this.ly += e.movementY; this.dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY); }
+        const [x, y] = g.input.moved(e);
+        if (this._locked() || (this.drag && this.btn[0])) { this.lx += x; this.ly += y; this.dragMoved += Math.abs(x) + Math.abs(y); }
       };
       this._cm = (e) => e.preventDefault();
       this._pl = () => {
@@ -77,7 +77,7 @@
       for (const [n, f] of [['keydown', this._kd], ['keyup', this._ku], ['mousedown', this._md], ['mouseup', this._mu], ['mousemove', this._mm], ['contextmenu', this._cm]]) window.addEventListener(n, f, true);
       document.addEventListener('pointerlockchange', this._pl); document.addEventListener('pointerlockerror', this._pe);
       g.input.release();
-      g.input.onRelease = () => { this.down.clear(); this.btn = [false, false, false]; };
+      g.input.onRelease = () => { this.down.clear(); this.btn = [false, false, false]; this.lx = this.ly = 0; };
       if (document.pointerLockElement) document.exitPointerLock();
       document.body.classList.add('arena-mode');
       this.give = Rome.screen.take(g, 'arena', REST);

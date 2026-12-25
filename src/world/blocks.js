@@ -178,7 +178,7 @@
 
   /** K28 props of a yard by trade (S15). */
   const TRADE_PROPS = {
-    docks: ['crate_pile', 'barrel_pile', 'sack_heap', 'cart'], tanning: ['barrel_pile', 'wood_pile', 'sack_heap', 'cart'],
+    docks: ['crate_pile', 'barrel_pile', 'sack_heap', 'cart'], riverside: ['crate_pile', 'barrel_pile', 'sack_heap', 'beam_stack', 'stone_pile', 'cart'], tanning: ['barrel_pile', 'wood_pile', 'sack_heap', 'cart'],
     pottery: ['oven', 'oven', 'wood_pile', 'crate_pile', 'stone_pile'], mills: ['sack_heap', 'sack_heap', 'cart', 'barrel_pile', 'stone_pile'],
     shipyard: ['beam_stack', 'plank_stack', 'wood_pile', 'wood_pile'], horrea: ['crate_pile', 'barrel_pile', 'sack_heap', 'cart'],
   };
@@ -494,6 +494,7 @@
         let wd = own ? own.wing : range(r, T === 'domus' || T === 'domus_grand' ? DOMUS_ONE : WING[T] || WING.shophouse);
         // a central block fills its lot from the street to the back line; only a very deep lot keeps a paved yard
         if (!own && lot.central && T !== 'domus') wd = lot.depth <= CENTRAL_DEPTH ? lot.depth : CENTRAL_FRONT;
+        if (!own && lot.trade && lot.front.arcade) wd = Math.max(wd, 8); // room for a shop or a store behind the covered walk
         if (!own && flats) wd = lot.depth <= SOLID ? lot.depth : Math.min(wd, SOLID - 2);
         if (lot.depth - wd < 3) wd = lot.depth;
         wd = c.wing = Math.min(wd, lot.depth);
@@ -570,7 +571,7 @@
       // a central block on a drawn street stands over a pier arcade (not on an arcaded avenue: K21 stands there already)
       b.central = !!lot.central;
       b.arcade = 0;
-      if ((lot.central && T !== 'domus' && !lot.front.arc || lot.front.arcade) && lot.front.line === 'street' && b.ground === SHOP_STOREY) {
+      if ((lot.central && T !== 'domus' && !lot.front.arc || lot.front.arcade) && lot.front.line === 'street' && (b.ground === SHOP_STOREY || STORE_TYPES.includes(T))) {
         const fw = wingDepth(b.wings[0], 0);
         if (fw >= ARCADE.minWing) b.arcade = fw >= 8 ? ARCADE.deep : ARCADE.shallow;
       }
@@ -1103,6 +1104,13 @@
           const y0 = floorY, y1 = levels[1];
           // small things of the lane against the wall, where there is no opening (world/lanes.js)
           const aside = (u0, u1, n = 0) => { if (D.life && D.fittings && street && (alley || cls === 'side') && !altarAt(F, u0, u1)) Rome.lanes.beside(E, F, u0, u1, b, b.res, cls, terrain, rng(h2(b.seed, wi * 64 + k * 8 + i, 912 + n))); };
+          // a stone bench against the wall, most of all beside a door
+          const bench = (u0, u1) => {
+            if (!D.life || !D.fittings || !street || alley || F.arc || altarAt(F, u0, u1) || (pipe !== null && pipe > u0 - 0.1 && pipe < u1 + 0.1)) return false;
+            const by = kinds[i - 1] === 'entrance' || kinds[i + 1] === 'entrance' || kinds[i - 1] === 'passage' || kinds[i + 1] === 'passage';
+            const door = by && /^domus/.test(b.type) ? (tier === 'well kept' || b.type === 'domus_grand' ? 'rich' : 'house') : by || kinds[i - 1] === 'door' || kinds[i + 1] === 'door' ? 'house' : '';
+            return Rome.benches.against(E, F, u0, u1, { door, terrain, r: rng(h2(b.seed, wi * 64 + k * 8 + i, 793)) });
+          };
           // HAVE, in the footway before the door of a rich house
           const greet = (x) => { if (D.life && D.fittings && street && !F.arc && /^domus/.test(b.type) && rng(h2(b.seed, wi * 64 + k * 8 + i, 787))() < Rome.footways.WELCOME[tier]) Rome.footways.welcome(E, F, x, floorY, terrain); };
           if (pb !== null && pb >= x0 && pb < x1) {
@@ -1182,9 +1190,17 @@
               const yG = F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, at = F.P(om, fy, 0);
               if (tr && tr.furnish) { E.mark = mark; tr.furnish(E, SL.faceCtx(F), { h, x0: own ? own.x0 : x0 + 0.2, x1: own ? own.x1 : x1 - 0.2, fy, deep, roomOk, R: REVEAL, yG, top: y1, seed: b.seed }); E.mark = 0; E.solid = true; }
               else if (roomOk && street && !sunk && drop < 0.45) E.spot({ t: 'shop', kind, x: at[0], y: fy, z: at[2], dx: F.o[0], dz: F.o[1], hw, deep: REVEAL + deep, g: yG, late: !dark.shutter });
-              if (!ownAwn && !F.arc && (kind === 'shop' || base === 'bar') && street && fr() < 0.2 * Math.min(3, lot.shops || 1)) E.model(K20, 'awning_0300', F.P(ox, H(gp[0], gp[1]), 0.05), F.e, F.o, [sc, alley ? 0.5 : 1, 1], false); // in an alley its poles keep to the wall
+              const hood = !ownAwn && !F.arc && (kind === 'shop' || base === 'bar') && street && fr() < 0.2 * Math.min(3, lot.shops || 1);
+              if (hood) E.model(K20, 'awning_0300', F.P(ox, H(gp[0], gp[1]), 0.05), F.e, F.o, [sc, alley ? 0.5 : 1, 1], false); // in an alley its poles keep to the wall
               const relief = D.life && street && fr() < life.sign * lifeK;
-              if (relief) E.model(K09, 'sign_relief', F.P(h.x1 + 0.15, fy + 2.0, 0), F.e, F.o, [1, 1, 1], false);
+              const front = F.P((h.x0 + h.x1) / 2, 0, 0), forum = Rome.footways.kept(terrain, front[0], front[2]); // there the walls stay plain
+              if (relief) {
+                E.model(K09, 'sign_relief', F.P(h.x1 + 0.15, fy + 2.0, 0), F.e, F.o, [1, 1, 1], false);
+                if (!forum) Rome.wallart.plaque(E, F, kind, h.x1 + 0.4, fy + 2.2, 0.07, rng(h2(b.seed, wi * 64 + k * 8 + i, 794)));
+              }
+              // gods over the opening, on plaster, where nothing hangs before them and the wall goes up past them
+              const gods = D.life && street && !forum && !ownAwn && !hood && !F.arc && kind !== 'shut' && !b.fin.name.startsWith('brick') && y1 > fy + 3.75 &&
+                Rome.wallart.gods(E, F, (h.x0 + h.x1) / 2, fy + 3.4, Math.min(hw + 0.4, bw - 0.3), tier, alley, rng(h2(b.seed, wi * 64 + k * 8 + i, 792)));
               // the painted sign beside the door, on the side the relief leaves free (K52)
               if (street && kind !== 'shut' && !(tr && tr.furnish)) Rome.wallart.sign(E, F, kind, { h, x0: x0 + (pipe !== null && pipe >= x0 && pipe < x0 + 0.2 ? 0.07 : 0), x1: x1 - (pipe !== null && pipe <= x1 && pipe > x1 - 0.2 ? 0.07 : 0), y: Math.max(fy, yG - 0.05), tier, alley, not: relief ? 1 : 0, r: rng(h2(b.seed, wi * 64 + k * 8 + i, 782)) });
               // the written sign, on the wall over the opening and to one side of the window there; behind an arcade a little
@@ -1192,7 +1208,7 @@
               if (street) {
                 const low = F.arc ? 0.15 : 0;
                 const sr = rng(h2(b.seed, wi * 64 + k * 8 + i, 778)), s = sr() < 0.5 ? -1 : 1, half = shopStorey ? SHOP.pergula[0] / 2 + 0.12 : -bw / 2 + 0.3;
-                if (sr() < (base === 'bar' ? WRITTEN.bar : WRITTEN.shop)) SL.sign(E, F, kind, xm + (s * (bw / 2 - 0.15 + half)) / 2, fy + 3.55 - low, Math.min(y1 - 0.15, fy + 4.5 - low), bw / 2 - 0.15 - half, signs);
+                if (!gods && sr() < (base === 'bar' ? WRITTEN.bar : WRITTEN.shop)) SL.sign(E, F, kind, xm + (s * (bw / 2 - 0.15 + half)) / 2, fy + 3.55 - low, Math.min(y1 - 0.15, fy + 4.5 - low), bw / 2 - 0.15 - half, signs);
               }
               if (drop > 0.3 && !sunk) steps(E, F, h.x0 - 0.1, h.x1 + 0.1, floorY, drop);
             } else if (drop > 0.3 && !sunk) steps(E, F, h.x0 - 0.1, h.x1 + 0.1, floorY, drop);
@@ -1237,7 +1253,7 @@
               if (h.y1 < y1 - 0.1) {
                 panel(E, F, x0, x1, y0, y1, groundKey, [h], gBands);
                 reveal(E, F, h, groundKey, false);
-                aside(x0, x1);
+                if (!bench(x0, x1)) aside(x0, x1);
                 continue;
               }
             }
@@ -1263,8 +1279,9 @@
               snakes = true;
               Rome.wallart.snakes(E, F, xm, floorY + 1.15, bw - 0.4);
             }
-            if (!snakes) aside(x0, x1);
-            if (street && !D.flat && !inlay && !likeness && !snakes && !altar) E.nook(F, xm, floorY + 0.5, bw - 0.3, y1 - floorY - 0.8, { t: 'wall', tier, key: groundKey });
+            const seat = !snakes && bench(x0, x1);
+            if (!snakes && !seat) aside(x0, x1);
+            if (street && !D.flat && !inlay && !likeness && !snakes && !altar && !seat) E.nook(F, xm, floorY + 0.5, bw - 0.3, y1 - floorY - 0.8, { t: 'wall', tier, key: groundKey });
             if (D.life && D.fittings && street && tier === 'shabby' && i === 0 && fr() < 1 / 6) { E.solid = false; E.model(K09B, 'shore', F.P(xm, H(F.S[0] + F.e[0] * xm, F.S[1] + F.e[1] * xm), 0), F.e, F.o, [1, 1, 1], false); E.solid = true; }
           }
         }
@@ -1315,7 +1332,7 @@
               const bare = E.count;
               if (D.life && street) {
                 const h = holes[0];
-                if (fr() < life.laundry * lifeK) E.model(K09B, 'laundry_pole', F.P((h.x0 + h.x1) / 2, h.y0, 0), F.e, F.o, [1, 1, 1], false);
+                if (fr() < life.laundry * lifeK) Rome.washing.pole(E, F, (h.x0 + h.x1) / 2, h.y0, rng(h2(b.seed, wi * 64 + k * 8 + s, 700 + i)));
                 else if (fr() < life.planter * lifeK) E.model(K09B, 'planter', F.P((h.x0 + h.x1) / 2, h.y0, 0.05), F.e, F.o, [1, 1, 1], false);
                 else if (i < n - 1) { const sr = rng(h2(b.seed, wi * 64 + k * 8 + s, 900 + i)); if (sr() < life.laundry * lifeK * 0.8) SL.windowLine(E, F, xm, xm + bw, h.y1 - 0.05, sr); }
               }
@@ -2764,15 +2781,13 @@
     E.mark = 0;
   }
 
-  /** Item 3: a washing line across an alley, 30 triangles (K09b_laundry_line_0300, stretched to the alley), above the first floor. */
+  /** Item 3: a washing line across an alley (world/washing.js), above the first floor. */
   function drawLaundry(E, it, terrain) {
     const H = (x, z) => terrain.meshHeightAt ? terrain.meshHeightAt(x, z) : terrain.heightAt(x, z);
     const ax = [it.n[0] * 1, it.n[1] * 1];
     const y = Math.max(H(it.p[0], it.p[1]), H(it.p[0] + ax[0] * it.span, it.p[1] + ax[1] * it.span)) + (it.hi >= 3 ? 6.2 : 5.4);
     E.owner = it.owner;
-    E.solid = false;
-    E.model(K09B, 'laundry_line_0300', [it.p[0], y, it.p[1]], ax, [-ax[1], ax[0]], [it.span / 3, 1, 1], false);
-    E.solid = true;
+    Rome.washing.line(E, SL.frameCtx(it.p, ax, [-ax[1], ax[0]]), 0, it.span, 0, y, rng(h2(Math.round(it.p[0] * 10) + 65536, Math.round(it.p[1] * 10) + 65536, 701)));
   }
 
   /** The bare plot of a building that was cleared away by hand (world/massing.js `weeded`): the ground was cut under its wings and its court. */

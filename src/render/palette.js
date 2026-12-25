@@ -80,6 +80,8 @@
     bird: 0x2e2a26, // flocks (render/birds.js)
     gradeShadow: 0xeef3ff, // grading (render/post.js): what dark tones are multiplied by,
     gradeLight: 0xfff8ea, // and light tones
+    gradeLightGold: 0xfff0d2, // light tones in the hazy one
+    gradeShadowWarm: 0xfff3e4, // dark tones in the softer looks (render/looks.js)
     ground: 0x9c9273,
     groundDry: 0xa99a72, // trodden, dry earth; the ground varies between this
     groundGreen: 0x87895f, // and summer grass (render/textures.js)
@@ -89,7 +91,9 @@
     openSpace: 0xb8ad90,
     street: 0x55524d, // the dark inside a well head (K03); streets take the basalt and gravel keys below
     water: 0x4f8586,
-    river: 0x70704f, // the Tiber, brown-green with silt
+    river: 0x5c6b48, // the Tiber, brown-green with silt
+    river_shallow: 0x969660, // where its bed shows through by the banks
+    river_foam: 0xe9e4cf, // its foam, and the threads of the current
     marker: 0x9a3b2e,
     // Map-marker icons over the monuments (render/icons.js), one colour per use, and the glyph on them.
     iconGlyph: 0xfffdf7,

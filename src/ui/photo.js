@@ -1,8 +1,9 @@
 /**
  * PhotoMode: X, or its button in the key bar. The view leaves the walker and flies freely, through walls too, with nothing of the game over it but a
- * small panel: the hour, the weather, the zoom, whether people and clouds stand still, max render (ecs/systems/maxrender.js)
- * and the button for the picture, which X saves too (ui/shot.js). H hides the panel. The mouse is free, and
- * dragging turns the view. Esc leaves, and the walk goes on where it was, at its own hour and in its own weather.
+ * small panel: the hour, the weather, the zoom, whether people and clouds stand still, whether what people say is in the picture
+ * (off at first; ecs/systems/speech.js, ui/speechprint.js), max render (ecs/systems/maxrender.js)
+ * and the button for the picture, which Enter takes too (ui/shot.js). H hides the panel. The mouse is free, and
+ * dragging turns the view; a click on it does nothing. X or Esc leaves, and the walk goes on where it was, at its own hour and in its own weather.
  *
  * The view is the player themselves, moved about, as in the guided tours: what must not follow them asks `Rome.screen.holder` (ui/screen.js).
  */
@@ -10,7 +11,8 @@
   'use strict';
 
   const { el } = Rome.ui;
-  const KEY = 'KeyX';
+  const KEY = 'KeyX'; // opens and closes
+  const TAKE = ['Enter', 'NumpadEnter'];
   const REST = ['Entrances', 'UserMarks', 'Travel', 'TravelMark', 'Speech', 'Doors']; // systems of the walk that rest meanwhile, with those of ui/screen.js
   const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'Space', 'ShiftLeft', 'ShiftRight'];
   const SPEED = 8; // m/s; Shift is four times that, Z a tenth
@@ -36,8 +38,9 @@
       this._drag = (e) => { // the right button turns the view by itself (core/input.js)
         const input = this.game.input;
         if (!input.isDown('Mouse0') || input.isDown('Mouse2')) return;
-        input.lookX += e.movementX;
-        input.lookY += e.movementY;
+        const by = input.moved(e);
+        input.lookX += by[0];
+        input.lookY += by[1];
       };
     }
 
@@ -48,23 +51,32 @@
       const ui = Rome.ui, g = this.game, sync = () => this.sync();
       const head = el('header'), close = ui.button('\u00d7', () => this.leave(), 'ui-close');
       this.now = el('span');
-      close.title = 'Back to the walk (Esc)';
+      close.title = 'Back to the walk (X)';
       head.append(el('b', null, 'Photo'), this.now, close);
       this.sky = Rome.skyControls(g.sky, sync, { step: 0.05, now: true }); // at once: the time may stand still
       this.zoom = ui.slider(Math.log(WIDE), Math.log(LONG), 0.01, (v) => Math.exp(v).toFixed(1) + '\u00d7', (v) => { this._eye()[5].lens = Math.exp(v); });
       this.still = ui.toggle((on) => this._freeze(on));
+      this.talk = ui.toggle((on) => {
+        Rome.quality.save({ photoSpeech: on });
+        this._speech(on);
+        this.sync();
+        if (!on) return;
+        g.speech.update(0, g.world);
+        if (!g.speech.pool.some((b) => b.person)) this.say('Nobody near is talking in this view', 3000);
+      });
       this.max = ui.toggle((on) => { g.maxRender.set(on); this.sync(); });
       this.note = el('p', 'ui-note');
-      const take = ui.button('Save picture ', () => this.shot.take(), 'photo-take');
-      take.append(el('kbd', null, 'X'));
+      const take = ui.button('Take picture ', () => this.shot.take(), 'photo-take');
+      take.append(el('kbd', null, 'Enter'));
       const foot = el('p', 'bar-foot');
-      for (const [key, what] of [['Drag', 'look'], ['WASD', 'fly'], ['E Q', 'up, down'], ['Shift', 'faster'], ['Z', 'slow'], ['Wheel', 'zoom'], ['H', 'hide this'], ['Esc', 'leave']]) {
+      for (const [key, what] of [['Drag', 'look'], ['WASD', 'fly'], ['E Q', 'up, down'], ['Shift', 'faster'], ['Z', 'slow'], ['Wheel', 'zoom'], ['H', 'hide this'], ['X', 'leave']]) {
         const pair = el('span');
         pair.append(el('kbd', null, key), ' ' + what);
         foot.append(pair, ' ');
       }
-      this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, ui.row('Zoom', this.zoom.el), ui.row('Freeze people and clouds', this.still.el),
-        ui.row('Max render', this.max.el), this.note, take, foot);
+      this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, ui.row('Zoom', this.zoom.el), ui.row('Freeze people and clouds', this.still.el));
+      if (g.speech) this.root.append(ui.row('Speech bubbles', this.talk.el));
+      this.root.append(ui.row('Max render', this.max.el), this.note, take, foot);
     }
 
     _eye() { return this.game.world.first(['PlayerControlled', 'Transform', 'Velocity', 'Body', 'CameraTarget']); }
@@ -91,6 +103,7 @@
       window.addEventListener('keydown', this._key, true);
       document.addEventListener('mousemove', this._drag);
       document.body.classList.add('photo');
+      this._speech(!!Rome.quality.saved.photoSpeech);
       this.root.hidden = false;
       this.sync();
     }
@@ -104,6 +117,7 @@
       this.shot.waiting = false;
       if (!w.max) g.maxRender.set(false);
       g.render.clean = false;
+      this._speech(false);
       this.give();
       Object.assign(t, w.at);
       v.x = v.y = v.z = 0;
@@ -125,6 +139,15 @@
       this.sync();
     }
 
+    /** What people say, over the view and in the picture. */
+    _speech(on) {
+      const { speech } = this.game;
+      if (!speech) return;
+      speech.lend(on ? 'photo' : null);
+      this.shot.over = on ? Rome.speechPrint : null;
+      document.body.classList.toggle('photo-speech', on);
+    }
+
     _frame() {
       const eye = this._eye()[5], turns = this.game.input.notches;
       if (turns) eye.lens = Math.max(WIDE, Math.min(LONG, eye.lens * NOTCH ** turns));
@@ -133,23 +156,22 @@
 
     /** All keys are the mode's but those that fly. */
     _press(e) {
-      const code = e.code, sky = this.game.sky, weather = /^(Digit|Numpad)[1-4]$/.test(code) && Rome.weatherNames[code.slice(-1) - 1];
+      const code = e.code, sky = this.game.sky;
       if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(code)) return;
       if (FLY.includes(code)) {
-        if (Rome.Input.typing(e)) e.target.blur(); // a slider that was moved
+        if (document.activeElement) document.activeElement.blur(); // a slider that was moved, or a button that Space would press
         return;
       }
       e.preventDefault();
       e.stopImmediatePropagation();
       if (code === 'ArrowLeft' || code === 'ArrowRight') sky.addHours((code === 'ArrowLeft' ? -MINUTES : MINUTES) / 60);
       else if (e.repeat) return;
-      else if (code === 'Escape') this.leave();
-      else if (code === KEY) this.shot.take();
-      else if (weather) sky.setWeather(weather, true);
+      else if (code === KEY || code === 'Escape') this.leave();
+      else if (TAKE.includes(code)) this.shot.take();
       else if (code === 'Backspace' || code === 'Pause') this._freeze(!Rome.clock.paused);
       else if (code === 'KeyH') {
         this.root.hidden = !this.root.hidden;
-        if (this.root.hidden) this.say('H shows the panel again');
+        if (this.root.hidden) this.say('Enter takes the picture, H shows the panel again', 3000);
       }
     }
 
@@ -163,6 +185,7 @@
       this.sky.sync();
       this.zoom.set(Math.log(this._eye()[5].lens));
       this.still.set(Rome.clock.paused);
+      this.talk.set(!!this.shot.over);
       this.max.set(max.on);
     }
   }

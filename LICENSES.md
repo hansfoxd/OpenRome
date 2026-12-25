@@ -9,6 +9,7 @@ The things below come from others or have terms of their own. The MIT licence do
 | --- | --- | --- |
 | three.js | `vendor/three.min.js` | MIT, `vendor/three.LICENSE` |
 | The font Cinzel | `vendor/cinzel.css` | SIL Open Font License 1.1, `vendor/cinzel.LICENSE` |
+| The font EB Garamond, its Greek capitals | `vendor/eb-garamond-greek.css` | SIL Open Font License 1.1, `vendor/eb-garamond.LICENSE` |
 | Recorded sounds (Freesound, Kenney, SFX Kit) | `data/sounds/*.js`, `data/Audio/` | CC0 1.0. Everyone is named in `data/sounds/CREDITS.md` |
 | The music "Sunlight on the Forum" | `data/sounds/sunlight-on-the-forum.mp3` | Generated with Google's Gemini. [Google's terms](https://policies.google.com/terms) apply; see `data/sounds/CREDITS.md` |
 | Paintings | `data/paintings/` | Public domain or CC0, from Wikimedia Commons. The source and terms of each are in `data/city/paintings.js` |

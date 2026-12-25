@@ -1,5 +1,5 @@
 /**
- * BarPanel: a small panel over its key in the key bar (ui/keybar.js): time and weather (T, ui/skypanel.js), sound (P, ui/soundpanel.js), the ways to see the city (R, ui/explorepanel.js), the lost coins (N, ui/coins.js).
+ * BarPanel: a small panel over its place in the key bar (ui/keybar.js): time and weather (T, ui/skypanel.js), sound (P, ui/soundpanel.js), the ways to see the city (R, ui/explorepanel.js), the lost coins (N, ui/coins.js).
  * It frees the mouse and gives it back, and the city goes on behind it, so that a change is seen or heard at once. A key it
  * has no use for, and a click beside it, closes it and then does its own work.
  *
@@ -37,7 +37,7 @@
       } else if (!STAY.includes(e.code) && !/^F\d/.test(e.code)) this.close(!OTHERS.includes(e.code));
     }
 
-    /** Over its button in the bar, or over the middle of the bar while that is folded. */
+    /** Over its button in the bar, or at the middle of the view while the bar is hidden. */
     _place() {
       const at = this.slot(), r = at && at.getBoundingClientRect(), half = this.root.offsetWidth / 2 + 8;
       const x = r && r.width ? r.left + r.width / 2 : window.innerWidth / 2;

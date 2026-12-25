@@ -238,6 +238,7 @@
     m: { narrow: 0.85, point: true, tall: 0.15, pen: 0.85, ink: 'red' },
     g: { narrow: 0.8, point: false, tall: 0.09, pen: 0.42, ink: 'scratch', loose: true },
     e: { narrow: 0.86, point: true, tall: 0.085, pen: 0.7, ink: 'carved' },
+    b: { narrow: 0.84, point: true, tall: 0.07, pen: 0.72, ink: 'carved' }, // a boundary stone of the river (world/bankstones.js)
     y: { narrow: 1, point: false, tall: 0.4, pen: 0.3, ink: 'carved' }, // a carved sign: as large as its field
   };
   /** Letters of `entry` as [ch, x, line]: x in units from the line's left; with the widths of the lines. */
@@ -274,7 +275,7 @@
   }
 
   // ------------------------------------------------------------------ the texts of the chunks drawn near
-  const TITLES = { n: 'Painted notice', m: 'Painted motto', g: 'Graffito', s: 'Shop sign', e: 'Epitaph' };
+  const TITLES = { n: 'Painted notice', m: 'Painted motto', g: 'Graffito', s: 'Shop sign', e: 'Epitaph', b: 'Boundary stone of the Tiber' };
   const chunks = new Map(); // chunk key -> [text]
   const store = {
     chunks,
@@ -296,16 +297,28 @@
     }
     return '';
   }
+  /** The text with an id that `at` returned. */
+  function textOf(id) {
+    const cut = id.lastIndexOf(':'); // a key may hold colons itself
+    return (chunks.get(id.slice('writing:'.length, cut)) || [])[id.slice(cut + 1)];
+  }
+  /** Where its letters stand, as `fieldOf` of world/decor.js, or null. */
+  function fieldOf(id) {
+    const t = textOf(id);
+    if (!t) return null;
+    const edge = (y) => [-1, 1].map((k) => [t.x + (k * t.oz * t.w) / 2, y, t.z - (k * t.ox * t.w) / 2]);
+    return { top: edge(t.y + t.h / 2), bottom: edge(t.y - t.h / 2), out: [t.ox, t.oz], letter: t.u * 10 };
+  }
   /** The crosshair's record for an id that `at` returned, or null. */
   function recordOf(id) {
-    const cut = id.lastIndexOf(':'), t = (chunks.get(id.slice('writing:'.length, cut)) || [])[id.slice(cut + 1)]; // a key may hold colons itself
+    const t = textOf(id);
     if (!t) return null;
     const e = t.entry;
     if (e.k === 'p') return Rome.wallart.recordOf(id, e);
     if (e.k === 'y') return { id, title: 'Carved sign', category: 'roadside tomb', grade: 'D', tag: '', description: e.en };
-    return { id, title: TITLES[e.k], category: e.k === 'e' ? 'roadside tomb' : 'street life', grade: 'D', tag: e.real || e.own ? '' : e.like ? 'Unchecked' : 'Invented', translation: e.en,
+    return { id, title: TITLES[e.k], category: e.k === 'e' ? 'roadside tomb' : e.k === 'b' ? 'river' : 'street life', grade: 'D', tag: e.real || e.own ? '' : e.like ? 'Unchecked' : 'Invented', translation: e.en,
       description: e.la.join(' ') + (e.real ? '. Found: ' + e.real + (e.cut ? ', shortened' : '') : e.like ? '. After a text from ' + e.like : '') };
   }
 
-  Rome.writing = { WALL, SIGNS, SIGNS_CARVED, PEOPLE, HANDS, POINT, LINE, usePlan, placesAt, wallText, signText, epitaph, rows, fit, onWall, store, at, recordOf };
+  Rome.writing = { WALL, SIGNS, SIGNS_CARVED, PEOPLE, HANDS, POINT, LINE, usePlan, placesAt, wallText, signText, epitaph, rows, fit, onWall, store, at, recordOf, fieldOf };
 })(window.Rome);

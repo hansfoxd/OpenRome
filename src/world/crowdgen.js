@@ -34,6 +34,12 @@
      * by the chance `comrade`. `trooper`: the chance that one far from the camps is a trooper off duty and not in the clothes of the place.
      */
     germans: { share: 0.04, near: 0.5, radius: 500, fade: 1300, women: 0.5, comrade: 0.4, trooper: 0.3 },
+    /**
+     * Speakers of Greek, who look like everybody else: the share of the grown people anywhere (`share`), at the docks, the river port and
+     * across the Tiber (`near`), and of some sorts of people (`sorts`, world/wardrobe.js). One who comes along with another speaks it too
+     * by the chance `comrade`. Nobody counted them in Rome: all of these are estimates.
+     */
+    greeks: { share: 0.07, near: 0.18, sorts: { scholar: 0.8, easterner: 0.5, 'priest of Isis': 0.5, merchant: 0.2, 'house slave': 0.2 }, comrade: 0.7 },
     /** Share of the grown people without a load who carry a lantern when they are out after dark. */
     lantern: 0.55,
     /** People per 1000 m2 of free ground in a paved square, by density; chance a street walker turns into a square at a portal. */
@@ -134,9 +140,33 @@
     return northerner(a, home ? r : r / share, false, home ? 0 : G.trooper + (1 - G.trooper) * near);
   }
 
-  /** The look of a passer-by at (x, z); `friend`: whom they come along with, if that one is Germanic. */
+  const MORE_GREEK = /^docks\/|\/(port|across)$/; // the places (world/wardrobe.js placeOf) where more people speak Greek
+
+  /**
+   * Makes the grown person `a`, met at `place`, a speaker of Greek, or leaves them as they are. Nothing else about them changes: it was
+   * the language of the eastern half of the empire, and of many of the city's slaves, freedmen, traders, doctors and teachers.
+   * `comrade`: the chance if they come along with one who speaks it.
+   */
+  function perhapsGreek(a, place, comrade) {
+    const G = settings.greeks, r = (a.misc[0] * 577.3) % 1; // from the phase, as above
+    if (a.tongue || a.look[3] < 0.75 || a.misc[2] > 0 || a.sort === 'soldier off duty') return a;
+    if (r < Math.max(G.sorts[a.sort] || (MORE_GREEK.test(place) ? G.near : G.share), comrade || 0)) a.tongue = 'Greek';
+    return a;
+  }
+
+  /**
+   * Gives the grown person `a`, met at `place` (x, z), a language of their own, or leaves them with Latin. `friend`: the language of
+   * the one they come along with ('' for Latin, or for nobody), which they share by the chance `comrade` of its settings, or
+   * surely (`sure`).
+   */
+  function perhapsForeign(guards, a, place, x, z, friend, sure) {
+    perhapsGermanic(guards, a, x, z, friend === 'Germanic' ? (sure ? 1 : settings.germans.comrade) : 0);
+    return perhapsGreek(a, place, friend === 'Greek' ? (sure ? 1 : settings.greeks.comrade) : 0);
+  }
+
+  /** The look of a passer-by at (x, z); `friend`: whom they come along with, if that one has a language of their own. */
   function passerBy(ctx, rand, place, x, z, friend) {
-    return perhapsGermanic(ctx.guards, appearance(rand, place), x, z, friend ? settings.germans.comrade : 0);
+    return perhapsForeign(ctx.guards, appearance(rand, place), place, x, z, friend ? friend.tongue : '');
   }
 
   /** Height a person stands at `lane` metres off the axis of `edge` at sample `i`: the paving as it is drawn, with the raised footway. */
@@ -883,11 +913,11 @@
       for (let k = 0; k < count; k++) {
         let idx = part.i0 + Math.floor(rand() * (part.i1 - part.i0));
         let dir = rand() < 0.5 ? 1 : -1;
-        const look = passerBy(ctx, rand, place, mid.x, mid.z, friend), along = !!friend && !!look.tongue;
+        const look = passerBy(ctx, rand, place, mid.x, mid.z, friend), along = !!friend && look.tongue === friend.tongue;
         if (along) { dir = friend.dir; idx = friend.idx - dir; } // the two set out together
         const w = new Walker(ctx, seed + n * 104729 + k * 31, look, { edge: e, idx: Math.max(1, Math.min(idx, e.samples.length - 2)), dir });
         if (along) w.speed = friend.speed;
-        friend = look.tongue ? w : null;
+        friend = look.tongue && !along ? w : null; // two together, not a row of them
         out.push(w);
       }
     }
@@ -944,5 +974,5 @@
     vehicles = v;
   }
 
-  Rome.crowdgen = { floorAt, onFloor, useFooting, useVehicles, forChunk, hasZones, prepare, settings, appearance, northerner, perhapsGermanic, HORSE_GUARD, rng, hash, Walker };
+  Rome.crowdgen = { floorAt, onFloor, useFooting, useVehicles, forChunk, hasZones, prepare, settings, appearance, northerner, perhapsForeign, HORSE_GUARD, rng, hash, Walker };
 })(window.Rome);

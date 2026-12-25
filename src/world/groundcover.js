@@ -35,7 +35,7 @@
   // All distances in metres, all shares estimates.
   const FORUM = 36; // round a travertine square nothing is laid: the Forum's own floor runs as far (world/surrounds.js FORUM_FLOOR)
   const RING = 2; // cells of natural ground said to be so round every other type
-  const BANK = { silt: 9, dry: 15, low: 2.4, high: 5.5, sand: 0.3, reeds: 7 }; // from the water: wet silt, then silt that dries out; how far above the water each reaches; the share of the dry part that is sand; reeds
+  const BANK = { silt: 9, dry: 15, low: 2.4, high: 5.5, sand: 0.3, reeds: 7, under: 1.6 }; // from the water: wet silt, then silt that dries out; how far above the water each reaches; the share of the dry part that is sand; reeds; how far under the water the silt goes on
   const MARSH = 11; // mud round a marsh
   const ROCK = { bare: 0.78, earth: 0.42, river: 40 }; // rise over run: always rock, never rock (between them it shows in patches); none this near the river, whose banks are earth
   const MOUND = { reach: 200, foot: 3.5 }; // a mound of sherds: how far from its top its slopes are followed, and how high above the plain round it they begin
@@ -273,10 +273,11 @@
     const far = Math.ceil(ROCK.river / CELL), dist = new Uint8Array(W * N).fill(255), from = new Uint8Array(W * N), wet = [];
     const reach = Math.ceil((BANK.dry + 4) / CELL), shore = [];
     let front = [];
+    const bed = []; // cells inside the outline of the river: its slopes run some way in under the water, and stand out of it in places
     for (const rec of waters) {
       if (rec.type !== 'river' && rec.type !== 'marsh' || wet.length > 254) continue;
       wet.push({ level: Number.isFinite(rec.surface) ? rec.surface : 0, marsh: rec.type === 'marsh' });
-      eachCellIn(rec.polygon, i0, j0, W, N, (i, j) => { const c = at(i, j); if (dist[c]) { dist[c] = 0; from[c] = wet.length - 1; front.push(c); } });
+      eachCellIn(rec.polygon, i0, j0, W, N, (i, j) => { const c = at(i, j); if (dist[c]) { dist[c] = 0; from[c] = wet.length - 1; front.push(c); if (rec.type === 'river') bed.push(c); } });
     }
     for (let d = 1; d <= far && front.length; d++) {
       const next = [];
@@ -295,10 +296,13 @@
     }
     shore.sort((a, b) => a - b); // row by row, whatever way the water was followed
     const reeds = []; // x, z, size
+    const quay = new Uint8Array(W * N); // the working ground along the quays (world/quays.js)
+    for (const s of (plan.derivedSources && plan.derivedSources.quays && plan.derivedSources.quays.shapes) || []) eachCellIn(s.ring, i0, j0, W, N, (i, j) => { quay[at(i, j)] = 1; });
     for (const c of shore) {
       const i = i0 + (c % W), j = j0 + Math.floor(c / W), d = dist[c] * CELL;
       if (map[c] && !SOFT.has(map[c]) || shut[c] & KEPT) continue;
       if (!map[c] && !free(i, j)) continue;
+      if (quay[c]) { set(c, T.trampled); continue; }
       const x = mid(i), z = mid(j), marsh = wet[from[c]].marsh, up = H(x, z) - wet[from[c]].level;
       const wob = (noise(x * 0.07, z * 0.07, 3) - 0.5) * 7, near = d + wob;
       if (marsh) {
@@ -308,6 +312,20 @@
       else if (near <= BANK.dry && up <= BANK.high) set(c, noise(x * 0.05, z * 0.05, 23) > 1 - BANK.sand * 1.1 ? T.sand : T.river_silt);
       else continue;
       if (map[c] !== T.sand && d <= BANK.reeds && noise(x * 0.045, z * 0.045, 17) > 0.42 && hash(i, j, 5) < 0.3) reeds.push(x - 0.8 + 1.6 * hash(i, j, 6), z - 0.8 + 1.6 * hash(i, j, 7), 0.75 + 0.6 * hash(i, j, 8));
+    }
+
+    bed.sort((a, b) => a - b);
+    const quays = Rome.quays && bed.length ? Rome.quays.banks(plan) : [];
+    for (const c of bed) {
+      if (shut[c] & (KEPT | FLOOR)) continue;
+      const i = i0 + (c % W), j = j0 + Math.floor(c / W), x = mid(i), z = mid(j);
+      if (!plan.built(x, z)) continue;
+      const up = H(x, z) - wet[from[c]].level;
+      if (up < -BANK.under) continue;
+      set(c, up > 0.6 && noise(x * 0.05, z * 0.05, 23) > 1 - BANK.sand * 1.1 ? T.sand : T.river_silt);
+      // reeds stand in beds, with their feet in the water
+      if (up < -0.5 || up > 1 || noise(x * 0.035, z * 0.035, 29) < 0.5 || hash(i, j, 5) > 0.55) continue;
+      if (!ground.covered(x, z) && !quays.some((q) => Rome.geom.distToSegment(x, z, q.a, q.b).d < 8)) reeds.push(x - 0.8 + 1.6 * hash(i, j, 6), z - 0.8 + 1.6 * hash(i, j, 7), 0.75 + 0.6 * hash(i, j, 8));
     }
 
     lap('banks');
@@ -454,7 +472,7 @@
     if (reeds.length) standins.set('reeds', { id: 'reeds', kind: 'groundcover', title: 'Reeds', category: 'vegetation', description: 'Reeds and rushes on the wet bank of the river.', grade: 'D', sourceIds: [] });
     for (let k = 0; k < reeds.length; k += 3) {
       const x = reeds[k], z = reeds[k + 1];
-      if (map[at(Math.floor(x / CELL), Math.floor(z / CELL))] === T.sand || !free(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
+      if (map[at(Math.floor(x / CELL), Math.floor(z / CELL))] === T.sand || !(shut[at(Math.floor(x / CELL), Math.floor(z / CELL))] & WATER) && !free(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
       const col = plan.chunkCol(x), row = plan.chunkRow(z), id = 'reeds@' + col + ',' + row;
       let p = pieces.get(id);
       if (!p) pieces.set(id, (p = { id, col, row, record: { id: 'reeds' }, items: [], sig: 0 }));

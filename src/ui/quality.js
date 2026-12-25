@@ -96,6 +96,7 @@
       game.render.setShadows(p.shadows, p.reach);
       if (!/[?&]nolod/.test(window.location.search)) Rome.lod.radius = { near: p.lod.near, mid: p.lod.mid };
       if (game.props) game.props.setQuality(p.crowd.reach);
+      if (game.fences) game.fences.setQuality(p.crowd.reach);
       if (game.livedin) game.livedin.setQuality(p.crowd.reach);
       if (game.lamplight) game.lamplight.count = p.lamps;
       if (game.crowd) game.crowd.setQuality(p.crowd.pop, p.crowd.reach);

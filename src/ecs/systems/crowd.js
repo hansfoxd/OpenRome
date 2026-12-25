@@ -13,6 +13,7 @@
 
   const AWAY = { x: 1e6, y: 0, z: 1e6 }; // a camera out of reach of everybody
   const QUIET = 0.5; // s
+  const LOOK_MS = 2; // a frame, for people to look at their way again where solids came; more where the frames are long
 
   class CrowdSystem {
     constructor(plan, terrain, crowd, render, vehicles, animals, collision, edits) {
@@ -28,6 +29,7 @@
       this._empty = false;
       this._roads = plan.roads; // the network that the people in the crowd walk
       this._parted = false; // sent away because it changed, and not back yet
+      this._looking = null; // where solids came and people still look at their way again: { box, from }
       this.radius = 520; // chunks within this many metres of the camera (and its height) have people
       this._since = 1e9;
       this.perScan = 8;
@@ -58,13 +60,24 @@
       const h = Math.max(0, cam.y - this.terrain.heightAt(cam.x, cam.z));
       this.reach = this.crowd.reachAt ? this.crowd.reachAt(h) : 1;
       this.crowd.reach = this.reach;
-      if (this._since >= 0.5) {
+      const scans = this._since >= 0.5;
+      if (scans) {
         this._since = 0;
         this._parted = false;
         this._scan(cam, now);
       }
-      const changed = this.footing.takeChanged();
-      if (changed) this.crowd.recheck(changed, now); // built, loaded or placed there: people look at their way again
+      // Built, loaded or placed there: people look at their way again. All who stand in a chunk at once took up to 25 ms
+      // of the frame in which it came, so they look a few at a time, and the next place waits until they have. Not in
+      // the frame of a scan, which is long already.
+      if (!this._looking) {
+        const box = this.footing.takeChanged();
+        if (box) this._looking = { box, from: 0 };
+      }
+      if (this._looking && !scans) {
+        const L = this._looking;
+        L.from = this.crowd.recheck(L.box, now, L.from, Math.max(LOOK_MS, dt * 150));
+        if (L.from < 0) this._looking = null;
+      }
       this.crowd.frame(this.render.camera, this.render.renderer, now, dt);
       if (this.vehicles) {
         this.vehicles.reach = this.reach;
@@ -88,6 +101,7 @@
       if (!still) return false;
       this._roads = this.plan.roads; // those who come back walk the new one
       this.footing.takeChanged(); // nobody is there to look at their way again
+      this._looking = null;
       this._since += dt;
       if (this._since >= 0.5) {
         this._since = 0;
@@ -122,6 +136,8 @@
       Rome.troops.scan(plan, this.terrain, crowd, cam, now, this.reach);
       Rome.garrison.scan(plan, this.terrain, crowd, cam, now, this.reach);
       Rome.farmwork.scan(plan, this.terrain, crowd, cam, now, this.reach); // the people in the fields
+      if (this.quayside) this.quayside.scan(crowd, cam, now, this.reach); // the porters at the boats
+      if (Rome.warships) Rome.warships.scan(this.plan, crowd, cam, now, this.reach); // the crews of the warships
       if (Rome.game && Rome.game.world.systems.some((s) => s.name === 'Speech')) Rome.streettalk.scan(plan, crowd, this.render.camera, now); // and who stops to talk
       if (this.vehicles) Rome.farmwork.carts(plan, this.terrain); // the farms' carts join the others
       if (this.vehicles) Rome.carts.scan(plan, this.terrain, this.vehicles, cam, now, this.reach, this._ahead);

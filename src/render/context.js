@@ -21,10 +21,24 @@
   /** Metres: how far `pickCentre` looks first, before widening to its whole range. */
   const PICK_NEAR = 120;
 
+  /** Whether this computer can draw into floating point targets, which render/post.js needs. Asked of a context of its own, before the canvas gets the one it keeps. */
+  function floatTargets() {
+    const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    if (!gl) return false;
+    const can = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    const lose = gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    return can;
+  }
+
   class RenderContext {
     constructor(canvas, viewDistance) {
       this.viewDistance = viewDistance;
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      // render/post.js smooths the picture in a buffer of its own and only lays it onto the canvas. A canvas that smooths as
+      // well would keep four samples of every pixel for nothing and bring them together once more each frame, so it
+      // smooths only where the picture is drawn straight onto it.
+      const straight = /[?&]nopost/.test(window.location.search) || !floatTargets();
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: straight, powerPreference: 'high-performance' });
       this._cap = 2; // device pixels per CSS pixel at most
 
       // Soft shadows from the sun, in a box that follows the camera.
@@ -142,6 +156,7 @@
       // The ruts of the rural roads lie in the ground's own triangles (world/tracks.js) and are blended over them.
       this.trackMaterial = new THREE.MeshLambertMaterial({ color: P.ground, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
       this.waterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); // its colour is that of the river or the pond (world/water.js)
+      this.riverMaterial = new THREE.MeshLambertMaterial(); // the open Tiber (world/shore.js, render/riverwater.js)
       this.channelMaterial = new THREE.MeshLambertMaterial({ color: P.water, flatShading: true });
       const tex = Rome.textures;
       const far = this.farShadow, open = this.openness, sky = this.skyMaps;
@@ -151,9 +166,12 @@
       tex.install(this.trackMaterial, this.renderer, { far, open, sky, steep: true, track: true });
       if (this.post && this.post.light) this.post.light.render = this;
       tex.install(this.waterMaterial, this.renderer, { far, scroll: [0.004, 0.0025], water: true });
+      tex.install(this.riverMaterial, this.renderer, { far, open, sky, water: true, river: true });
       tex.install(this.channelMaterial, this.renderer, { far, scroll: [0.15, 0], occlusion: true }); // water in aqueduct channels, fast
 
       this._raycaster = new THREE.Raycaster();
+      /** Called with the camera before each picture is drawn from it, by whoever leaves out what it does not show (render/props.js, ecs/systems/boats.js). */
+      this.viewers = [];
       this.still = new Rome.Still(this);
       this._centre = new THREE.Vector2(0, 0);
 
@@ -271,7 +289,7 @@
     addStatic(object) {
       object.matrixAutoUpdate = false;
       object.updateMatrix();
-      const water = object.material === this.waterMaterial;
+      const water = object.material === this.waterMaterial || object.material === this.riverMaterial;
       // The ground is left out of the far shadow map: at its coarse grain a slope turned from the sun would stripe itself.
       const far = !water && object.material !== this.groundMaterial && !object.userData.noFarShadow;
       object.traverse((o) => {
@@ -389,14 +407,24 @@
       try { draw(); } finally { for (const o of signs) o.visible = true; }
     }
 
-    /** The view as a PNG file (a promise of a Blob), without the signs. It is drawn again here, as a canvas can only be read right after that. */
-    picture() {
+    /**
+     * The view as a PNG file (a promise of a Blob), without the signs. It is drawn again here, as a canvas can only be read right after that.
+     * `over(ctx)`, if given, draws on it, in pixels of the page but as fine as the picture is.
+     */
+    picture(over) {
       this.unsigned(() => {
         if (this.still.show()) return;
         if (this.post) this.post.render(this.scene, this.camera);
         else this.renderer.render(this.scene, this.camera);
       });
-      return new Promise((res, rej) => this.renderer.domElement.toBlob((b) => (b ? res(b) : rej(new Error('the browser could not make the picture'))), 'image/png'));
+      let canvas = this.renderer.domElement;
+      if (over) {
+        const view = canvas, ctx = (canvas = Object.assign(document.createElement('canvas'), { width: view.width, height: view.height })).getContext('2d');
+        ctx.drawImage(view, 0, 0);
+        ctx.scale(view.width / window.innerWidth, view.height / window.innerHeight);
+        over(ctx);
+      }
+      return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('the browser could not make the picture'))), 'image/png'));
     }
 
     /** Draws the next frame; without the signs while `clean` is set (the photo mode, ui/photo.js). */
@@ -412,7 +440,7 @@
         style.cssText = f ? 'position: fixed; left: ' + f.x + 'px; top: ' + f.y + 'px; width: ' + f.w + 'px; height: ' + f.h + 'px' : '';
         this.resize();
       }
-      if (this.onView) this.onView(this.camera); // the camera is where this picture is taken from
+      for (const see of this.viewers) see(this.camera); // the camera is where this picture is taken from
       // Centre the shadow box on the camera, snapped to shadow texels so edges do not crawl.
       const cam = this.camera.position;
       this.sky.position.copy(cam);

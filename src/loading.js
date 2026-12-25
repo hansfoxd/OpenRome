@@ -27,6 +27,7 @@
     camps: 'Pitching the camps',
     tombs: 'Lining the roads with tombs',
     streetlife: 'Setting out the life of the streets',
+    ruts: 'Wearing down the paving',
     streetdirt: 'Dirtying the streets',
     publicrooms: 'Opening the public rooms',
     farms: 'Marking farmland',

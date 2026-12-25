@@ -1,6 +1,6 @@
 /**
  * Shot: saves the view as a picture for the photo mode (ui/photo.js), with nothing of the game over it: no names, icons, pins, travel
- * marker or handles of the builder (`unsigned` in render/context.js). It is as large and as fine as the view
+ * marker or handles of the builder (`unsigned` in render/context.js), but for what `over` draws. It is as large and as fine as the view
  * is drawn. With max render on it waits until that has worked the picture out (render/still.js); asked again it takes it as it is.
  * The file goes to the browser's downloads.
  */
@@ -15,6 +15,7 @@
       this.game = game;
       this.say = say;
       this.waiting = false; // for max render
+      this.over = null; // fn(ctx), draws on the picture: what people say (ui/speechprint.js)
     }
 
     /** Max render is on and has not finished the picture. */
@@ -26,7 +27,7 @@
     take() {
       if (this._early && !this.waiting) {
         this.waiting = true;
-        this.say('The picture is saved when max render is ready. Hold still, or press X again to save it as it is', LONG);
+        this.say('The picture is saved when max render is ready. Hold still, or press Enter again to save it as it is', LONG);
         return;
       }
       this._save();
@@ -41,7 +42,7 @@
       this.waiting = false;
       const t = new Date(), two = (n) => String(n).padStart(2, '0');
       const name = 'rome-' + [t.getFullYear(), two(t.getMonth() + 1), two(t.getDate()), two(t.getHours()), two(t.getMinutes()), two(t.getSeconds())].join('-') + '.png';
-      this.game.render.picture().then((blob) => {
+      this.game.render.picture(this.over).then((blob) => {
         const url = URL.createObjectURL(blob), a = document.createElement('a');
         a.href = url;
         a.download = name;

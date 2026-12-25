@@ -3,7 +3,7 @@
  * are few and static, so they are built once for the whole map instead of
  * per chunk. This is plain geometry from the data and holds no modelled
  * assets. Waters whose state is `covered` or `gone` are not drawn, and an open canal is
- * built as a stone channel by world/canals.js instead. The mesh
+ * built as a stone channel by world/canals.js instead; the open river has a surface of its own (world/shore.js). The mesh
  * notes which record each run of triangles belongs to (`userData.owners`, as
  * in world/massing.js).
  */
@@ -18,8 +18,7 @@
     const pos = [];
     const owners = [];
     const uv = [], col = [];
-    const river = new THREE.Color(Rome.palette.river), clear = new THREE.Color(Rome.palette.water);
-    let tint = clear;
+    const tint = new THREE.Color(Rome.palette.water);
     const surface = Rome.textures.of('water');
     const tri = (a, b, c) => {
       pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
@@ -28,9 +27,8 @@
 
     for (const rec of plan.records('waters')) {
       const ring = rec.polygon;
-      if (rec.state !== 'open' || !Array.isArray(ring) || ring.length < 3 || !ring.every(isPoint)) continue;
+      if (rec.state !== 'open' || rec.type === 'river' || !Array.isArray(ring) || ring.length < 3 || !ring.every(isPoint)) continue;
       owners.push({ from: pos.length / 9, kind: 'waters', id: rec.id });
-      tint = rec.type === 'river' ? river : clear;
       let y = rec.surface;
       if (!Number.isFinite(y)) {
         // No surveyed level: lie just above the lowest ground on the outline.
@@ -53,7 +51,6 @@
       const pts = rec.points;
       if (rec.state !== 'open' || (rec.type === 'canal' && Rome.canals) || !Array.isArray(pts) || pts.length < 2 || !pts.every(isPoint)) continue;
       owners.push({ from: pos.length / 9, kind: 'watercourses', id: rec.id });
-      tint = clear;
       const half = (rec.width || 1) / 2;
       const v = (x, z) => [x, terrain.heightAt(x, z) + LIFT, z];
       for (let i = 0; i < pts.length - 1; i++) {

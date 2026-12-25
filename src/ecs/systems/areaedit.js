@@ -13,7 +13,8 @@
  * A change shows in the outline and the card at once; the houses wait for "Rebuild houses", so that many small changes
  * cost nothing. Areas that wait are tinted. An area waits for as long as its record differs from what its houses were laid
  * out from, so undoing a change takes it off the list. Rebuilding lays out those areas alone (CityPlan.reindexZones), a step
- * a frame, and their neighbours keep their houses. Saving does not need it: tools/plots.js lays out what was saved.
+ * a frame, and their neighbours keep their houses. It can always be asked for: it also looks round all other areas and lays out
+ * those in which a road, a square, a building or a monument has changed, and it touches no record, saved or not. Saving does not need it: tools/plots.js lays out what was saved.
  * Where two areas overlap the later one wins, so a small area drawn over a few houses changes just those.
  */
 (function (Rome) {
@@ -31,7 +32,7 @@
   const START = 4; // px the pointer moves before a corner goes with it
   const REACH = 14; // px from a corner or an edge that a point is brought onto it
   const LIVE_MS = 120; // between two drawings of the colours and the outlines while a corner is dragged
-  const LOW = 150, DOWN = -0.8; // m above the ground, and a pitch: whoever is lower or looks less far down is lifted up when the areas mode opens
+  const LOW = 150; // m above the ground: from there on the place under the pointer counts as the one in view
   const HIGH = 420, STEEP = 1.2; // m above it from where the areas are looked at, and how far down, radians
   const TILE = 64; // m, as world/roadhandles.js draws them
 
@@ -99,24 +100,19 @@
       if (this.mapping === on) return;
       this.mapping = on;
       this._stop();
-      if (on) {
-        const view = this.factories.world.first(['PlayerControlled', 'Transform', 'CameraTarget']), t = view && view[2];
-        // Whoever looks down on the city already keeps their view.
-        if (t && (t.y - this.terrain.heightAt(t.x, t.z) < LOW || t.pitch > DOWN)) this.above([t.x, t.z]);
-      }
       this.session.tell();
     }
 
-    /** Looks down from high up, the same way round, on `here` ([x, z]), else on the picked area, or on the place that is in view. */
-    above(here) {
+    /** Looks down from high up, the same way round, on the picked area, or on the place that is in view. Only when asked for: the mode itself leaves the view as it is. */
+    above() {
       const view = this.factories.world.first(['PlayerControlled', 'Transform', 'CameraTarget', 'Body']), r = this.record;
       if (!view) return;
       const [, , t, eye, body] = view;
-      let c = here || [t.x + Math.sin(t.yaw) * 60, t.z - Math.cos(t.yaw) * 60], high = HIGH;
-      if (!here && r) {
+      let c = [t.x + Math.sin(t.yaw) * 60, t.z - Math.cos(t.yaw) * 60], high = HIGH;
+      if (r) {
         c = Rome.outlines.middle(r.polygon);
         high = Math.max(260, Math.min(900, Math.max(...r.polygon.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1]))) * 1.7));
-      } else if (!here && t.y - this.terrain.heightAt(t.x, t.z) >= LOW && this.cursor) c = this.cursor;
+      } else if (t.y - this.terrain.heightAt(t.x, t.z) >= LOW && this.cursor) c = this.cursor;
       const back = high / Math.tan(STEEP);
       t.x = c[0] - Math.sin(t.yaw) * back;
       t.z = c[1] + Math.cos(t.yaw) * back;
@@ -421,11 +417,31 @@
 
     /** Lays out the houses of the areas that wait, a step a frame, and then has the squares they stand in drawn again. */
     rebuild() {
-      if (this._work || !this.waiting.size) return;
+      const open = this.session.active, why = this._cannot;
+      if (this._work) return;
+      if (why) return this._tellOpen(why);
+      if (open && !open.drag) open.redraw(true); // a road that was changed just now counts too
       const ids = Array.from(this.waiting);
-      this._work = { steps: this.plan.reindexZones(ids), from: ids.map((id) => [id, this._laidFrom(id)]), left: new Set(ids), at: '', all: ids.length };
-      this.message = '';
+      this._work = { steps: this.plan.reindexZones(ids), from: ids.map((id) => [id, this._laidFrom(id)]), seen: 0, at: '', all: this.plan.records('neighbourhoods').length, drawn: 0 };
+      this._tellOpen('');
+    }
+
+    /** Why there are no houses to build here, or ''. */
+    get _cannot() {
+      const blocks = (this.plan.derivedSources || {}).blocks;
+      return blocks && blocks.results ? '' : 'There are no houses to rebuild: the city was opened without its housing. Settings can bring it back.';
+    }
+
+    /** Says `text` in whatever tool is open, as the button is there in all of them. */
+    _tellOpen(text) {
+      (this.session.active || this).message = text;
       this.session.tell();
+    }
+
+    /** How far the rebuilding is, 0 to 1: the layout is the first half, the drawing the second. */
+    get _part() {
+      const w = this._work;
+      return w.steps ? (w.seen / Math.max(1, w.all)) * 0.5 : 1 - (this.streaming.stale.size / Math.max(1, w.drawn)) * 0.5;
     }
 
     _step() {
@@ -433,15 +449,14 @@
       if (!w.steps) {
         if (this.streaming.stale.size) return;
         this._work = null;
-        this.message = this.waiting.size ? '' : 'The houses are up to date.';
-        return this.session.tell();
+        return this._tellOpen(this.waiting.size ? '' : w.drawn ? 'The houses are up to date.' : 'The houses already fit the roads, squares and buildings round them, so nothing was rebuilt.');
       }
       // Areas that stay as they are pass in a moment; one that is laid out takes the rest of the frame.
       const t = performance.now();
       let r;
       do {
         r = w.steps.next();
-        if (r.value !== w.at) w.left.delete(w.at);
+        if (r.value !== w.at) w.seen++;
         w.at = r.value;
       } while (!r.done && performance.now() - t < STEP_MS);
       if (!r.done) return;
@@ -451,7 +466,7 @@
         this._look(id); // it may have been changed again meanwhile
       }
       this.streaming.refresh(r.value);
-      w.all = this.streaming.stale.size;
+      w.drawn = this.streaming.stale.size;
       this._keepBase();
       this.session.tell();
     }
@@ -506,11 +521,12 @@
         this.rebuilding()];
     }
 
-    /** The button that builds the houses of the areas that wait. */
+    /** The button that builds the houses anew; `part`: how far it is, 0 to 1, while it does. */
     rebuilding() {
       const n = this.waiting.size;
-      return { title: this._work ? 'Rebuilding…' : 'Rebuild houses' + (n > 1 ? ' (' + n + ' areas)' : ''), set: () => this.rebuild(), off: !!this._work || !n, main: n > 0,
-        tip: 'Builds the houses of the areas that were changed. Until then the old ones stand.' };
+      const what = 'Fits the houses to the areas, roads, squares and buildings that were changed; the old ones stand until then. You can go on working meanwhile, and unsaved changes stay.';
+      return { title: this._work ? 'Rebuilding…' : 'Rebuild houses' + (n > 1 ? ' (' + n + ' areas)' : ''), set: () => this.rebuild(), off: !!this._work || !!this._cannot, main: n > 0, part: this._work ? this._part : null,
+        tip: this._work ? 'The houses are being rebuilt. You can go on working.' : this._cannot || what };
     }
 
     /** Fields left blank stand for `auto`. */
@@ -537,9 +553,8 @@
     }
 
     hint() {
-      const w = this._work, n = w && !w.steps ? this.streaming.stale.size : 0;
-      if (w && w.steps) return 'Laying out the houses: ' + Math.min(w.all, w.all - w.left.size + 1) + ' of ' + w.all + (w.all === 1 ? ' area…' : ' areas…');
-      if (n) return 'Building the new houses: ' + Math.round((1 - n / w.all) * 100) + '% done…';
+      const w = this._work;
+      if (w) return (w.steps ? 'Laying out the houses: ' : 'Building the new houses: ') + Math.floor(this._part * 100) + '% done…';
       if (this.joining) return this._over ? 'Click to join it with ' + this.nameOf('neighbourhoods', this._over) + '.' : 'Click the neighbour that is to become part of ' + this.nameOf('neighbourhoods', this.record) + '. A right click cancels.';
       if (this.cut) return this.cut.points.length ? 'Click the other side of the outline to split it there, or inside for a bend. A right click cancels.' : 'Click on the outline where the split begins. A right click cancels.';
       if (this.draft) return super.hint() + (this.draft.points.length ? '' : ' Corners near another area are brought onto it.');

@@ -8,6 +8,7 @@
  *
  *  - no two records of a kind have the same id;
  *  - props set down by hand (data/city/props.js) are of known types and within the limits of plan/propkinds.js, and what they are tied to is there;
+ *  - fences (data/city/fences.js) are of known kinds, every kind has a look (world/fencing.js), and their openings and heights fit their course;
  *  - the road kinds table (plan/roadkinds.js) names the same kinds as ROAD_KINDS in plan/schema.js;
  *  - every street's kind is in the table;
  *  - world/occupancy.js: every plan kind that stands on the ground is listed, and the terrain's cover
@@ -35,8 +36,8 @@ ctx.window = ctx; ctx.location = { search: '' };
 const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), { filename: f });
 load('vendor/three.min.js'); load('src/rome.js');
 for (const d of ['data/city', 'data/models']) for (const f of fs.readdirSync(path.join(ROOT, d)).sort()) if (f.endsWith('.js')) load(d + '/' + f);
-for (const f of ['geo/frames', 'geo/geometry', 'plan/propkinds', 'plan/schema', 'plan/roadkinds', 'plan/roadnet', 'plan/edgefill', 'plan/derived', 'plan/regions', 'plan/parcels', 'plan/blocks', 'plan/plots', 'plan/districts', 'plan/groundpaint', 'plan/groundshape', 'plan/mapgrid', 'plan/ties', 'plan/cityplan', 'world/terrain', 'world/models',
-  'world/footways', 'world/roads', 'world/foundations', 'world/squares', 'world/occupancy', 'world/surfaces', 'world/emitters', 'world/shoplife', 'world/wallart', 'world/compita', 'world/devotion', 'render/openings', 'render/textures', 'render/palette', 'world/propkit', 'world/props/home', 'world/quays', 'world/river', 'world/canals', 'world/lanes', 'world/blocks', 'world/camps', 'world/monumental', 'world/worksites', 'world/surrounds', 'world/yards', 'world/vegetation']) load('src/' + f + '.js');
+for (const f of ['geo/frames', 'geo/geometry', 'plan/propkinds', 'plan/fencekinds', 'plan/schema', 'plan/roadkinds', 'plan/roadnet', 'plan/edgefill', 'plan/derived', 'plan/regions', 'plan/parcels', 'plan/blocks', 'plan/plots', 'plan/districts', 'plan/groundpaint', 'plan/groundshape', 'plan/mapgrid', 'plan/ties', 'plan/cityplan', 'world/terrain', 'world/models',
+  'world/footways', 'world/benches', 'world/roads', 'world/foundations', 'world/squares', 'world/occupancy', 'world/surfaces', 'world/emitters', 'world/shoplife', 'world/wallart', 'world/compita', 'world/devotion', 'render/openings', 'render/textures', 'render/palette', 'world/propkit', 'world/props/home', 'world/fencing', 'world/quays', 'world/river', 'world/canals', 'world/lanes', 'world/blocks', 'world/camps', 'world/monumental', 'world/washing', 'world/worksites', 'world/surrounds', 'world/yards', 'world/vegetation']) load('src/' + f + '.js');
 const Rome = ctx.Rome;
 const plan = new Rome.CityPlan(Rome.data.snapshot());
 const raw = new Map(plan.records('props').map((r) => [r.id, Array.isArray(r.onAt)])); // before the plan fills in what is missing
@@ -83,6 +84,18 @@ for (const [kind, layer] of [['groundpaint', plan.paint], ['clearings', plan.cle
   }
   check(props.length <= K.LIMIT.city, props.length + ' props in the city, more than ' + K.LIMIT.city);
   for (const k of Object.keys(cells)) check(cells[k] <= K.LIMIT.chunk, cells[k] + ' props in chunk ' + k + ', more than ' + K.LIMIT.chunk);
+}
+
+{ // fences: every kind can be drawn, and what is written down of each fence fits its course
+  const K = Rome.fenceKinds, F = Rome.fencing;
+  check(K.names.every((k) => F.looks.includes(k)) && F.looks.every((k) => K.get(k)), 'plan/fencekinds.js and world/fencing.js do not have the same kinds');
+  for (const r of plan.records('fences')) {
+    check(K.get(r.kind), 'fence ' + r.id + ' has unknown type ' + r.kind);
+    if (!Array.isArray(r.points) || r.points.length < 2) { check(false, 'fence ' + r.id + ' has fewer than two corners'); continue; }
+    const S = F.layout(r), ways = r.openings || [];
+    check(!r.lifts || r.lifts.length === S.stations.length, 'fence ' + r.id + ' has ' + (r.lifts || []).length + ' heights for ' + S.stations.length + ' posts');
+    check(ways.every((o) => Rome.schema.isPoint(o.at) && o.width > 0), 'fence ' + r.id + ' has an opening without a place or a width');
+  }
 }
 
 const shapes = Rome.occupancy.shapes(plan);

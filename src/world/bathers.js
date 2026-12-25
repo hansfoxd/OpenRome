@@ -142,8 +142,8 @@
       const cg = Rome.crowdgen;
       let a;
       do a = cg.appearance(rand, house.folk); while (a.misc[1] || (a.look[3] < 0.75) || !!a.misc[3] !== woman);
-      if (house.guards) cg.perhapsGermanic(house.guards, a, house.centre[0], house.centre[1], house.friend ? cg.settings.germans.comrade : 0);
-      house.friend = !!a.tongue; // the next who comes may be with them
+      if (house.guards) cg.perhapsForeign(house.guards, a, house.folk, house.centre[0], house.centre[1], house.friend);
+      house.friend = a.tongue || ''; // the next who comes may be with them, and speak as they do
       this.tongue = a.tongue || '';
       this.dressed = { look: a.look, role: a.misc[3] };
       this.dress = a.dress; // in a towel it does not count (Rome.wardrobe.dressOf)

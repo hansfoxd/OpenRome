@@ -3,13 +3,11 @@
  * and the birds follow it. It also reads the keys, while the mouse is captured and no edit mode is open:
  *   T / Shift+T   the hour forward / back; outside the builder T alone opens the panel for all this (ui/skypanel.js)
  *   0             the clock: stopped, running (a game hour a minute), fast (a game hour in ten seconds)
- *   1 2 3 4       clear, hazy, overcast, rain shower
+ * The weather has no keys; it is chosen in that panel or in the settings.
  * `sky.onChange(sky)` is called when the person changes something, so the HUD can say so.
  */
 (function (Rome) {
   'use strict';
-
-  const WEATHER_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 
   class SkySystem {
     /** `edits` is the editor (editsession.js), whose modes have keys of their own; `rain` and `birds` may be null. */
@@ -31,12 +29,11 @@
         world.each(['PlayerControlled', 'CameraTarget'], (id, player) => { onFoot = !player.flying || player.streetLight; });
       }
       sky.onFoot = onFoot;
-      // The hour and the clock have the same keys in the builder; the numbers are its tabs there.
+      // The hour and the clock have the same keys in the builder.
       if (input.pointing) {
         const back = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
         if (input.wasPressed('KeyT') && (back || this.edits.active)) sky.addHours(back ? -1 : 1);
         if (input.wasPressed('Digit0')) sky.cycleClock();
-        if (!this.edits.active) WEATHER_KEYS.forEach((code, i) => { if (input.wasPressed(code)) sky.setWeather(Rome.weatherNames[i]); });
       }
       sky.update(Rome.clock.paused || Rome.clock.held ? 0 : dt);
       if (this.rain) this.rain.frame(sky);

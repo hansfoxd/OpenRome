@@ -30,6 +30,8 @@
     keeper: 0.6, filling: 0.75, chatting: 0.55, praying: 0.35, waiting: 0.35,
     /** Most who sit in a latrine by day when one comes near, and m between them, so that nobody sits in another's lap. */
     sitters: 4, elbow: 0.7,
+    /** On a stone bench: the hours, and that anybody sits there; at a rich door in the hours of the greeting; that a second one sits by; m from which one may see them change. */
+    bench: { hours: [10, 20], chance: 0.45, greeting: [5, 10], clients: 0.85, second: 0.4, change: 14 },
     /** m from the camera within which residents are in the crowd; those who sit are drawn near only. */
     radius: 260, sitting: 50,
   };
@@ -264,7 +266,7 @@
     return a;
   }
 
-  const WATER = ['slave woman', 'workwoman', 'house slave', 'townswoman'], PASSING = ['townsman', 'townswoman', 'workwoman', 'craftsman', 'house slave', 'labourer'], SITS = ['townsman', 'craftsman', 'labourer', 'house slave', 'merchant'];
+  const WATER = ['slave woman', 'workwoman', 'house slave', 'townswoman'], PASSING = ['townsman', 'townswoman', 'workwoman', 'craftsman', 'house slave', 'labourer'], SITS = ['townsman', 'craftsman', 'labourer', 'house slave', 'merchant'], IDLE = SITS.concat(['townswoman', 'workwoman', 'countryman']);
 
   /** Those who sit in the latrine `s` at time `now`, others each time it is asked, and now and then one outside who waits for a friend. */
   function sittersOf(s, now) {
@@ -287,11 +289,16 @@
     return out;
   }
 
+  /** The part of the day on a bench: 0 nobody, 1 the hours of the greeting, 2 the rest of the day. */
+  const benchTime = () => { const h = hour(), S = settings.bench; return h >= S.greeting[0] && h < S.greeting[1] ? 1 : h >= S.hours[0] && h < S.hours[1] ? 2 : 0; };
+
   /** The residents of a spot: { stand: [], sit: [] } of [look, pos, turns]. */
   function residentsOf(s, now) {
     const seed = Rome.crowdgen.hash(s.t + Math.round(s.x * 10) + ',' + Math.round(s.z * 10)), r = Rome.crowdgen.rng(seed), stand = [], sit = [];
     const of = (list) => list[Math.floor(r() * list.length)];
-    const north = (look, friend) => Rome.crowdgen.perhapsGermanic(Rome.crowdgen.prepare(plan, land).guards, look, s.x, s.z, friend ? 1 : 0); // a few are Germanic
+    let place = null; // the sort of place this is (world/wardrobe.js placeOf), found when it is first asked for
+    // a few have a language of their own; `friend`: that of the one they stand with, which they share
+    const foreign = (look, friend) => Rome.crowdgen.perhapsForeign(Rome.crowdgen.prepare(plan, land).guards, look, place === null ? (place = Rome.wardrobe.placeOf(plan, s.x, s.z)) : place, s.x, s.z, friend || '', true);
     const add = (to, look, pos, turns) => to.push(new Resident(look, pos, turns, seed + to.length));
     if (s.t === 'latrine') sit.push(...sittersOf(s, now));
     else if (s.t === 'shop') {
@@ -300,20 +307,31 @@
         const look = person(r, CRAFT.has(s.kind) ? 'craftsman' : r() < 0.3 ? 'workwoman' : r() < 0.4 ? 'merchant' : 'townsman');
         look.misc[2] = -1; // under a roof
         look.rank = s.late ? 0.2 : 0.75 + r() * 0.2;
-        north(look);
+        foreign(look);
         add(stand, look, [x, s.y, z], [[x + s.dx, z + s.dz]]);
       }
     } else if (s.t === 'fountain') {
       const P = s.places, k = Math.min(1.3, much(s.x, s.z, 'fountain')), take = (p, look, turns) => { p.until = 1e12; p.who = look; add(stand, look, [p.x, p.y, p.z], turns); };
-      if (r() < settings.filling * k) take(P[0], north(person(r, of(WATER), r() < 0.6 ? 'bucket' : 'jar on the head')), [[s.x, s.z]]);
+      if (r() < settings.filling * k) take(P[0], foreign(person(r, of(WATER), r() < 0.6 ? 'bucket' : 'jar on the head')), [[s.x, s.z]]);
       if (r() < settings.chatting * k) {
         const [p, q] = s.wall ? [P[2], P[1]] : [P[3], P[5]];
-        const one = north(person(r, of(PASSING)));
+        const one = foreign(person(r, of(PASSING)));
         take(p, one, [[q.x, q.z], [q.x, q.z], [s.x, s.z]]);
-        take(q, north(person(r, of(PASSING), r() < 0.4 ? 'basket' : ''), !!one.tongue), [[p.x, p.z], [p.x, p.z], [s.x, s.z]]);
+        take(q, foreign(person(r, of(PASSING), r() < 0.4 ? 'basket' : ''), one.tongue), [[p.x, p.z], [p.x, p.z], [s.x, s.z]]);
       }
     } else if (s.t === 'shrine') {
       if (r() < settings.praying * much(s.x, s.z, 'shrine')) { const p = s.places[0], look = person(r, of(PASSING)); p.until = 1e12; add(stand, look, [p.x, p.y, p.z], [[s.x, s.z]]); }
+    } else if (s.t === 'bench') {
+      const t = benchTime(), S = settings.bench, waits = s.rich && t === 1, room = s.seats.length;
+      if (r() < (waits ? S.clients : t ? S.chance * Math.min(1.5, much(s.x, s.z, 'counter')) : 0)) {
+        const n = Math.min(room, waits ? 1 + Math.floor(r() * 4) : r() < S.second ? 2 : 1), first = Math.floor(r() * (room - n + 1));
+        for (let i = 0; i < n; i++) {
+          const q = s.seats[first + i], look = person(r, waits ? (r() < 0.6 ? 'citizen' : 'townsman') : of(IDLE), '', 8);
+          look.rank = waits ? r() * 0.25 : 0.4 + r() * 0.4; // a client is up early
+          add(sit, look, [q[0], s.y, q[1]], []);
+          sit[i].seat = { at: q, to: [s.dx, s.dz] }; // whom they talk to they look at, but the knees stay before the bench
+        }
+      }
     } else if (s.t === 'cart') {
       if (roads && roads.edges.includes(s.e)) for (const holds of ['bucket', 'tool on the shoulder']) {
         const look = person(r, r() < 0.5 ? 'labourer' : 'house slave', holds);
@@ -345,7 +363,8 @@
         for (const s of c.spots) {
           const { stand, sit } = residentsOf(s, now);
           c.groups[0].people.push(...stand);
-          if (sit.length || s.t === 'latrine') c.groups.push({ key: 'sitting:' + c.key + ':' + c.groups.length, x: s.x, z: s.z, reach: settings.sitting, people: sit, again: s.t === 'latrine' ? s : null });
+          const again = s.t === 'latrine' || s.t === 'bench' ? s : null;
+          if (sit.length || again) c.groups.push({ key: 'sitting:' + c.key + ':' + c.groups.length, x: s.x, z: s.z, reach: settings.sitting, people: sit, again, time: benchTime() });
         }
         const n = c.places.length || 1;
         for (const s of c.spots) { c.groups[0].x += s.x / c.spots.length; c.groups[0].z += s.z / c.spots.length; }
@@ -353,11 +372,16 @@
         for (const g of c.groups) crowd.dropChunk(g.key); // those of the mesh before this one
       }
       for (const g of c.groups) {
-        const d = Math.hypot(g.x - cam.x, g.z - cam.z), has = crowd.has(g.key);
+        const d = Math.hypot(g.x - cam.x, g.z - cam.z);
+        if (g.again && g.again.t === 'bench' && g.time !== benchTime() && d > settings.bench.change) { // others sit there now
+          g.time = benchTime(); g.people = residentsOf(g.again, now).sit;
+          crowd.dropChunk(g.key);
+        }
+        const has = crowd.has(g.key);
         if (!has && d < g.reach) {
           crowd.reserve(g.key);
           for (const p of g.people) {
-            if (p instanceof Resident && crowd.footing && !p.misc[2] && crowd.footing.known(p.pos[0], p.pos[2])) {
+            if (p instanceof Resident && crowd.footing && !p.misc[2] && p.misc[3] !== 8 && crowd.footing.known(p.pos[0], p.pos[2])) {
               if (crowd.footing.blocked(p.pos[0], p.pos[2], p.pos[1])) continue;
               p.pos[1] = crowd.footing.floor(p.pos[0], p.pos[2], p.pos[1]) + 0.01;
             }
@@ -365,7 +389,7 @@
           }
         } else if (has && d > g.reach + 15) {
           crowd.dropChunk(g.key);
-          if (g.again) g.people = sittersOf(g.again, now); // others by the time one is back
+          if (g.again && g.again.t === 'latrine') g.people = sittersOf(g.again, now); // others by the time one is back
         }
       }
     }

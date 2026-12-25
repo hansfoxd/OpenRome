@@ -33,7 +33,7 @@
     vicus: { draw: { tracks: true, stones: true }, footway: standard, ashlar: true, small: 4 },
     angiportus: { draw: { tracks: false, stones: true, drain: true }, footway: none, alley: true, small: 99 },
     via_publica: { draw: { tracks: true, stones: false }, footway: (w) => (w < 3.4 ? 0 : w >= 7 ? 1.5 : 1.2), arcaded: true, ashlar: true },
-    via_monumentalis: { draw: { tracks: false, stones: false }, footway: (w) => (w < 3.4 ? 0 : clamp(w * 0.2, 1.2, 2.5)), grand: true, arcaded: true, ashlar: true },
+    via_monumentalis: { draw: { tracks: false, stones: false }, footway: (w) => (w < 3.4 ? 0 : clamp(w * 0.2, 1.2, 5)), grand: true, arcaded: true, ashlar: true },
     clivus: { draw: { tracks: true, stones: false, steps: true }, footway: standard, ashlar: true },
     scalae: { draw: { tracks: false, stones: false, steps: true, stairs: true }, footway: none, alley: true, backs: true, ashlar: true, width: 4 },
     glareata: { draw: { tracks: false, stones: false, ditch: true }, footway: none, unpaved: true },

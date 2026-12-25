@@ -1,6 +1,6 @@
 /**
- * Boats: draws the river traffic of world/boats.js. One instanced mesh per kind of boat, two
- * more for the gangs and ox teams on the towpath, one for all ropes and one for the wakes, so at most ten draw calls. There
+ * Boats: draws the river traffic of world/boats.js, the gangplanks, piles, cranes and sledges of world/unloading.js, and the fishermen of world/fishing.js. One instanced mesh per kind of boat, two
+ * more for the gangs and ox teams on the towpath, four for the quays, four for the fishing, one for all ropes and one for the wakes, so at most eighteen draw calls. There
  * are few boats, so every frame each is written out where it lies; the vertex shader does the small things: oars, sweeps
  * and poles, men swaying as they row, the mast that goes down, a load that shrinks as it is carried off, the rocking.
  *
@@ -19,21 +19,29 @@
   const settings = {
     radius: 1500,     // metres to which boats are drawn
     people: 420,      // and the hauling gangs and ropes
-    caps: [40, 24, 12, 24, 8, 12, 160, 40],
-    ropes: 48,
+    caps: [40, 24, 12, 24, 8, 12, 200, 40, 60, 16, 60, 16, 24, 24, 24, 16],
+    ropes: 72,
+    quay: 300,        // and what lies on the quays
     wakes: 110,
     mastAt: 2.6, mastTop: 7.6, // of the barge: metres forward of its middle, and its height over the water
   };
 
+  /**
+   * Metres round its place within which each thing lies, for leaving out what a picture does not show: a crane with its arm and
+   * what hangs from it down to a boat, a pile or a sledge, a man; and of world/fishing.js a man on the bank with his baskets and
+   * the one he throws out, an angler with his rod, a diver wherever he swims and goes down.
+   */
+  const ROUND = { crane: 14, pile: 4, man: 2.6, basket: 8, angler: 5, diver: 15 };
+
   const CLS = Object.assign({}, V.CLS, { pitch: 11, lamp: 12, net: 13 });
-  const ANIM = Object.assign({}, V.ANIM, { oar: 4, sway: 5, sweep: 6, pole: 7, mast: 8 });
+  const ANIM = Object.assign({}, V.ANIM, { oar: 4, sway: 5, sweep: 6, pole: 7, mast: 8, wheel: 9, hook: 10, rope: 11, slope: 12 });
   const WOOLS = [1, 2, 6, 3, 0, 5, 9, 11, 15]; // the wools of working men's tunics (schema.js), as for the drivers of carts
   // Loads (as in world/boats.js): 1 sacks, 2 amphorae, 3 timber, 4 stone, 5 bricks, 6 barrels
   const LOADCOL = [P.crowdLoad, P.woolUndyed, P.terracotta, P.timber, P.travertine, P.brick, P.wood_weathered];
 
   // ---- building the parts -----------------------------------------------------------------------------------------
   class Builder extends V.Builder {
-    constructor() { super(); this.rank = []; this.now = 0; this.man = 0; this.turn = null; this.lean = null; }
+    constructor() { super(); this.rank = []; this.soft = []; this.now = 0; this.man = 0; this.crew = false; this.turn = null; this.lean = null; }
 
     _push(p, n, cls, an, lk) {
       if (this.lean && p[1] > this.lean[0] + 0.12) an = [ANIM.sway, this.lean[0], this.lean[1], 0];
@@ -44,6 +52,7 @@
       }
       super._push(p, n, cls, an, lk);
       this.rank.push(this.now, this.man);
+      this.soft.push(this.crew || cls === CLS.net);
     }
 
     /** Triangle a, b, c looking the way of `hint`. */
@@ -103,7 +112,9 @@
       this.now = o.rank || 0;
       if (o.aft) this.turn = [x, z];
       if (o.row) this.lean = [y + 0.24, z];
+      this.crew = true;
       this.person(x, y, z, !!o.seated, { stola: o.stola });
+      this.crew = false;
       this.turn = this.lean = null; this.now = 0;
     }
 
@@ -233,7 +244,97 @@
       b.animal(-0.42, 0, true); b.animal(0.42, 0, true); b.box(0, 1.42, 0.95, 1.5, 0.12, 0.14, CLS.weathered);
       b.beam([0, 1.3, 0.9], [0, 1.1, -1.6], 0.06, CLS.net); b.hand(1.25, 0, 0.2); b.beam([1.5, 1.1, 0.4], [1.2, 1.9, 1.7], 0.035, CLS.weathered);
     } },
+    { name: 'pile', build(b) { b.cargo([1, 2, 3, 4, 5, 6], 0, -1.6, 1.6, 0.8); } }, // on the quay, as much of it as has come ashore
+    { name: 'crane', build(b) { // turns about its post; +z is the way the arm points, y 0 the paving
+      const C = Rome.unloading.settings.crane, tip = [0, C.tip, C.reach], W = [0, 2.25, -1.75], R = 1.62, N = 10, wheel = { anim: ANIM.wheel, py: W[1], pz: W[2] };
+      for (const s of [-1, 1]) {
+        b.beam([s * 0.2, 0.5, 0.75], [s * 0.1, C.tip + 0.1, C.reach + 0.1], 0.26, CLS.timber); // the two spars of the arm
+        b.beam([s * 0.78, 0.5, 0.75], [s * 0.78, 0.5, -3.1], 0.24, CLS.weathered); // the bed it stands on
+        b.beam([s * 0.78, 0.5, -0.5], [s * 0.78, W[1] + 0.1, W[2]], 0.18, CLS.weathered); b.beam([s * 0.78, 0.5, -3.0], [s * 0.78, W[1] + 0.1, W[2]], 0.18, CLS.weathered); // the trestles of the wheel
+        b.beam([s * 0.6, 0.6, 0.2], [s * 0.08, 5.3, 0.1], 0.22, CLS.timber); // the post
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * 6.2832, e = ((i + 1) / N) * 6.2832, p = (q, r) => [s * 0.56, W[1] + Math.cos(q) * r, W[2] + Math.sin(q) * r];
+          b.beam(p(a, R), p(e, R), 0.13, CLS.weathered, wheel);
+          if (i % 2 === 0) b.beam(p(a, 0.1), p(a, R), 0.09, CLS.weathered, wheel);
+        }
+      }
+      for (let i = 0; i < N; i++) { // the boards one treads on
+        const a = (i / N) * 6.2832, e = ((i + 1) / N) * 6.2832, p = (x, q) => [x, W[1] + Math.cos(q) * R, W[2] + Math.sin(q) * R], m = (a + e) / 2;
+        for (const s of [1, -1]) b.quad(p(-0.56, a), p(0.56, a), p(0.56, e), p(-0.56, e), [0, Math.cos(m) * s, Math.sin(m) * s], CLS.timber, wheel);
+      }
+      for (const z of [0.7, -0.9, -3.0]) b.beam([-0.9, 0.5, z], [0.9, 0.5, z], 0.2, CLS.weathered);
+      b.beam([-0.95, W[1], W[2]], [0.95, W[1], W[2]], 0.2, CLS.timber, wheel); // its axle, which winds the rope
+      b.beam([0, 5.2, 0.1], [0, C.tip - 0.1, C.reach - 0.2], 0.05, CLS.net); b.beam([0, 5.3, 0.1], [0, 0.6, -3.0], 0.06, CLS.net); // stays
+      b.beam([0, W[1] + 0.1, W[2]], [0, C.tip, C.reach - 0.1], 0.04, CLS.net);
+      b.box(0, C.tip - 0.12, C.reach, 0.3, 0.34, 0.3, CLS.weathered);
+      b.hand(0, W[1] - R + 0.07, W[2], { rank: 0.05 }); // he walks in the wheel, and goes home at night
+      const rope = { anim: ANIM.rope, py: C.tip - 0.2 }, hook = { anim: ANIM.hook };
+      for (const x of [-0.06, 0.06]) b.box(x, C.tip - 0.7, C.reach, 0.04, 1, 0.04, CLS.net, rope); // 1 m long; the shader draws it out
+      b.box(0, C.tip - 0.25, C.reach, 0.22, 0.26, 0.16, CLS.weathered, hook); // the lower block, and what hangs from it
+      b.now = 0.5;
+      for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) b.beam([0, C.tip - 0.35, C.reach], [s * 0.62, C.tip - C.block + 0.72, C.reach + z], 0.045, CLS.net, hook);
+      b.box(0, C.tip - C.block + 0.375, C.reach, 1.3, 0.75, 1.4, CLS.load, Object.assign({ load: 4 }, hook));
+      b.now = 0;
+    } },
+    { name: 'plank', build(b) { // 1 m along +z; the shader gives it its length and its rise
+      const o = { anim: ANIM.slope };
+      b.box(0, -0.03, 0.5, 0.62, 0.07, 1, CLS.weathered, o);
+      for (let i = 1; i < 9; i++) b.box(0, 0.02, i / 9, 0.56, 0.03, 0.012, CLS.timber, o);
+    } },
+    { name: 'sledge', build(b) {
+      for (const s of [-1, 1]) { b.beam([s * 0.42, 0.1, -1.05], [s * 0.42, 0.1, 1.0], 0.18, CLS.weathered); b.beam([s * 0.42, 0.1, 1.0], [s * 0.42, 0.3, 1.3], 0.16, CLS.weathered); }
+      for (const z of [-0.8, 0, 0.8]) b.beam([-0.55, 0.24, z], [0.55, 0.24, z], 0.12, CLS.timber);
+      b.now = 0.5;
+      b.box(0, 0.68, 0, 1.3, 0.75, 1.4, CLS.load, { load: 4 });
+      b.now = 0;
+    } },
+    { name: 'fence', build(b) { // 3 m of a weir along +z: stakes, and a net between them; y 0 the water
+      for (const [z, h, l] of [[0, 0.95, 0.06], [1.5, 0.7, -0.05], [3, 0.85, 0.03]]) b.beam([l, h, z], [-l, -1.9, z], 0.1, CLS.weathered);
+      for (const y of [0.55, 0.3, 0.05, -0.25]) b.beam([0, y, 0], [0, y - 0.02, 3], y > 0.5 ? 0.05 : 0.03, CLS.net);
+      for (let i = 0; i < 12; i++) for (const s of [1, -1]) { const z = i * 0.25 + 0.125; b.beam([0, s > 0 ? 0.55 : -0.3, z], [0, s > 0 ? -0.3 : 0.55, Math.min(3, z + 0.42)], 0.022, CLS.net); }
+    } },
+    { name: 'trap', build(b) { // an eel basket: a long wicker jar with a narrow mouth, 0.9 m
+      const S = [[-0.45, 0.07], [-0.3, 0.17], [0.05, 0.21], [0.3, 0.15], [0.42, 0.18], [0.45, 0.1]], N = 6;
+      for (let k = 0; k + 1 < S.length; k++) for (let i = 0; i < N; i++) {
+        const p = (j, q) => [Math.cos((j / N) * 6.2832) * q[1], Math.sin((j / N) * 6.2832) * q[1], q[0]], m = ((i + 0.5) / N) * 6.2832;
+        b.quad(p(i, S[k]), p(i + 1, S[k]), p(i + 1, S[k + 1]), p(i, S[k + 1]), [Math.cos(m), Math.sin(m), 0], k % 2 ? CLS.net : CLS.weathered);
+      }
+      b.box(0, 0, 0.45, 0.13, 0.13, 0.01, CLS.dark); b.box(0, 0, -0.45, 0.09, 0.09, 0.01, CLS.dark);
+    } },
+    { name: 'angler', build(b) { // sits on a stone at the edge, a rod over the water, a basket for the catch beside him
+      const o = { anim: ANIM.mast, py: 0.85, pz: 0.3 };
+      b.box(0, 0.1, 0, 0.42, 0.24, 0.4, CLS.iron); b.hand(0, 0.2, 0, { seated: true });
+      b.beam([0.12, 0.8, 0.2], [0.1, 1.9, 3.2], 0.035, CLS.timber, o);
+      b.beam([0.1, 1.88, 3.17], [0.1, -0.1, 3.35], 0.014, CLS.white, o);
+      b.box(0.1, 0.04, 3.34, 0.07, 0.07, 0.07, CLS.curtain, o); // the float
+      b.now = 0.5;
+      b.box(0.1, -0.26, 3.36, 0.05, 0.3, 0.11, CLS.white, o);
+      b.now = 0;
+      b.box(-0.5, 0.14, -0.05, 0.3, 0.28, 0.3, CLS.net); b.box(-0.5, 0.29, -0.05, 0.22, 0.02, 0.22, CLS.dark);
+    } },
+    { name: 'diver', build(b) { // a man in a loincloth: those who dive, wade or haul baskets
+      b.box(0, 1.14, 0, 0.34, 0.5, 0.2, CLS.skin); b.box(0, 0.85, 0, 0.36, 0.2, 0.24, CLS.white);
+      for (const [s, a] of [[-1, ANIM.legA], [1, ANIM.legB]]) {
+        const o = { anim: a, py: 0.8, pz: 0 };
+        b.box(s * 0.09, 0.42, 0, 0.14, 0.7, 0.15, CLS.skin, o); b.box(s * 0.09, 0.04, 0.04, 0.12, 0.08, 0.22, CLS.skin, o);
+        b.box(s * 0.225, 1.29, 0.02, 0.12, 0.2, 0.15, CLS.skin); b.beam([s * 0.23, 1.2, 0.04], [s * 0.13, 1.08, 0.42], 0.09, CLS.skin);
+      }
+      b.box(0, 1.55, 0, 0.19, 0.24, 0.21, CLS.skin); b.box(0, 1.68, -0.02, 0.22, 0.08, 0.24, CLS.dark); b.box(0, 1.58, -0.11, 0.21, 0.18, 0.05, CLS.dark);
+    } },
   ];
+
+  /** What a kind of boat is made of, for world/boathulls.js: per vertex `pos`, `anim`, `loadK`, `rank` as in the header and `soft`, true for the crew and for ropes and nets; `ranks` in order. */
+  const shapes = [];
+  function boatShape(kind) {
+    if (shapes[kind]) return shapes[kind];
+    const b = new Builder();
+    KINDS[kind].build(b);
+    const f = b.done();
+    return (shapes[kind] = { pos: f.pos, anim: f.anim, loadK: f.loadK, rank: f.rank, soft: b.soft, ranks: Array.from(new Set(Array.from(f.rank).filter((_, i) => i % 2 === 0))).sort((p, q) => p - q) });
+  }
+
+  /** How much a boat rocks (aMisc.y): the big ones less. */
+  const rocking = (b) => (b.name === 'codicaria' || b.kind === 2 ? 0.6 : 2.2);
 
   // ---- shader code ---------------------------------------------------------------------------------------------------
   const GLSL = `
@@ -268,6 +369,10 @@
       else if (t == 6) p = aboutY(p, aAnim.w, aAnim.z, 0.2 * sin(th) * w + 0.05 * sin(uTime * 0.4 + aMisc.x));
       else if (t == 7) p = aboutX(p, aAnim.y, aAnim.z, 0.32 * sin(th) * w) + vec3(0.0, mix(1.3, 0.35 * cos(th), w), 0.0);
       else if (t == 8) p = aboutX(p, aAnim.y, aAnim.z, -1.42 * aDo.z);
+      else if (t == 9) p = aboutX(p, aAnim.y, aAnim.z, th / 1.6); // the treadwheel: th is what its man has walked
+      else if (t == 10) p.y -= aDo.z; // on the rope of a crane
+      else if (t == 11) p.y = aAnim.y - (aAnim.y - p.y) * aDo.z;
+      else if (t == 12) p = vec3(p.x, p.y + p.z * aDo.z, p.z * aDo.y);
       return aMisc.w != 0.0 ? aboutX(p, 0.9, 0.0, aMisc.w * smoothstep(0.7, 1.0, p.y)) : p; // a man leaning into the rope
     }
     vec3 boatWorld(vec3 p) {
@@ -362,11 +467,17 @@
   // ---- the class -------------------------------------------------------------------------------------------------------
   class Boats {
     /** `river`: the traffic, a Rome.boats.River. */
-    constructor(river, terrain) {
+    constructor(river, terrain, quayside, fishery) {
       this.river = river;
+      this.fishery = fishery;
+      this.quayside = quayside;
       this.terrain = terrain;
       this.reach = 1;
       this.stats = { boats: 0, people: 0 };
+      this._view = new THREE.Frustum();
+      this._matrix = new THREE.Matrix4();
+      this._light = new THREE.Vector3(0, 1, 0);
+      this._sharp = this._long = 0;
       this.group = new THREE.Group();
       this.group.userData.noFarShadow = true;
       const u = uniforms();
@@ -409,7 +520,7 @@
       mesh.frustumCulled = false;
       mesh.raycast = () => {};
       mesh.userData.castShadow = true;
-      return { name: kind.name, mesh, geometry: g, attrs, cap, n: 0, triangles: f.count / 3 };
+      return { name: kind.name, mesh, geometry: g, attrs, cap, n: 0, shade: false, triangles: f.count / 3 };
     }
 
     _extra(g, material, shadow) {
@@ -444,42 +555,136 @@
       this.wake = { mesh: this._extra(g, material, false), geometry: g, attrs, cap: settings.wakes, n: 0 };
     }
 
-    _row(T, values) {
+    /** `shade` false: it stands beyond the sun's sharp shadows. Ropes and wakes throw none, and keep no note of it. */
+    _row(T, values, shade) {
       if (T.n >= T.cap) return false;
       const o = T.n++ * 4;
       let i = 0;
       for (const name in T.attrs) T.attrs[name].array.set(values[i++], o);
+      if (shade !== false && T.shade === false) T.shade = true;
       return true;
     }
 
-    /** One hauling gang: men in file or two yokes of oxen, from the last (nearest the boat) forward. Returns the ends of the rope along them. */
-    _gang(g, cam, far) {
+    /** A row for what is `r` m round (x, y, z), unless the picture does not show it. */
+    _put(T, values, x, y, z, r, cam) {
+      return this._shown(x, y, z, r, cam) && this._row(T, values, this._shades(x, y, z, r, cam));
+    }
+
+    /** One hauling gang: men in file or two yokes of oxen, from the last (nearest the boat) forward. Returns the ends of the rope along them. `each`: those of them that the picture does not show are left out; a gang that hauls goes with its boat. */
+    _gang(g, cam, far, each) {
       const N = this.river.net, S = Rome.boats.settings.team, away = g.rest > 0 || g.moving === undefined, step = g.oxen ? 3.6 : S.gap, n = g.oxen ? 2 : S.men;
       const home = this.river.gangs.includes(g), dir = home && g.rest <= 0 ? 1 : -1, out = [];
       for (let i = 0; i < n; i++) {
         const s = home && g.rest <= 0 ? g.s - (n - 1 - i) * step * 1.3 : g.s - i * step; // walking home they turn about
         if (s > N.axes[0].L || s < 0) continue;
         const p = Rome.river.pathAt(N, g.side, s, (i % 2 ? 0.28 : -0.28) * (g.oxen ? 0 : 1)), y = this.terrain.meshHeightAt(p[0], p[1]) + Rome.river.D.path.lift;
-        if (!this._seen(p[0], y, p[1], cam, far)) continue;
+        if (!this._seen(p[0], y, p[1], cam, far) || (each && !this._shown(p[0], y + 1, p[1], 3, cam))) continue;
         out.push([p[0], y + (g.oxen ? 1.15 : 1.15), p[1]]);
         const yaw = Math.atan2(p[2] * dir, p[3] * dir), at = [p[0], y, p[1], yaw], moving = g.moving ? 1 : 0;
-        this._row(this.kinds[g.oxen ? 7 : 6], [at, [g.walked, moving, 0, 1], [(g.seed * 3 + i * 5) % 9, 0, 0, 1], [i * 1.9, 0, 0, g.oxen || home ? 0 : 0.42 * moving + 0.08]]);
+        this._row(this.kinds[g.oxen ? 7 : 6], [at, [g.walked, moving, 0, 1], [(g.seed * 3 + i * 5) % 9, 0, 0, 1], [i * 1.9, 0, 0, g.oxen || home ? 0 : 0.42 * moving + 0.08]], this._shades(p[0], y, p[1], 3, cam));
       }
       return away ? [] : out;
     }
 
+    /** The planks, piles, cranes and sledges of the quays. */
+    _quays(cam, near, far) {
+      const Q = this.quayside, [, , , , , , hauler, , pile, crane, plank, sledge] = this.kinds, S = Rome.unloading.settings.sledge;
+      for (const s of Q.sites) {
+        if (!this._seen(s.x, 6, s.z, cam, near)) continue;
+        if (s.boat && s.boat.on && !s.geo) s.plan(null);
+        const G = s.geo;
+        if (!G) continue;
+        if (s.boat && s.boat.t > 6) for (const [a, b] of G.planks) {
+          const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+          this._put(plank, [[...a, Math.atan2(b[0] - a[0], b[2] - a[2])], [0, len + 0.35, (b[1] + 0.04 - a[1]) / len, 1], [0, 0, 0, 1], [0, 0, 0, 0]], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, len / 2 + 1.5, cam);
+        }
+        if (G.heap && s.pile.amount > 0.03) this._put(pile, [[...G.heap, G.yaw], [0, 0, 0, s.pile.amount], [0, 0, s.pile.load, 1], [0, 0, 0, 0]], G.heap[0], G.heap[1], G.heap[2], ROUND.pile, cam);
+      }
+      for (const c of Q.cranes) {
+        if (!this._seen(c.x, c.y, c.z, cam, far)) continue;
+        this._put(crane, [[c.x, c.y, c.z, c.yaw], [c.walked, c.tread, c.drop, c.load ? 1 : Q.river.day ? 0.1 : 0.01], [c.i * 2, 0, 4, 1], [c.phase, 0, 0, 0]], c.x, c.y + 3.6, c.z, ROUND.crane, cam);
+        const d = c.sledge;
+        if (!d || !this._seen(c.x, c.y, c.z, cam, near)) continue;
+        const p = Q.track(c, d.u), q = Q.track(c, d.u + 0.5), yaw = Math.atan2(q[0] - p[0], q[2] - p[2]);
+        if (d.far) this._put(sledge, [[...p, yaw], [0, 0, 0, d.load ? 1 : 0.1], [0, 0, 4, 1], [0, 0, 0, 0]], p[0], p[1], p[2], ROUND.pile, cam);
+        const w = Q.shore(c.q, c.l0 + c.way * (d.far + 0.2), Rome.unloading.settings.pile), e = [];
+        this._put(pile, [[...w, yaw], [0, 0, 0, d.stack], [0, 0, 4, 1], [0, 0, 0, 0]], w[0], w[1], w[2], ROUND.pile, cam);
+        if (!d.far || (!Q.river.day && d.state === 'home')) continue; // the men are home
+        const round = 1 - Math.abs(d.side), pull = d.moving && round < 0.01 && d.load ? 1 : 0;
+        for (let i = 0; i < S.men; i++) { // two files before the sledge; when they go back they pull at the other end
+          const file = i % 2 ? 1 : -1, m = Q.track(c, d.u + d.side * (2.3 + (i >> 1) * 1.25), file * (0.3 + 0.45 * round)), turned = (d.side < 0) !== (round > 0.01) ? Math.PI : 0;
+          this._put(hauler, [[...m, yaw + (round > 0.01 ? (d.state === 'off' ? Math.PI : 0) : turned)], [d.walked, d.moving, 0, 1], [(c.i * 3 + i * 5) % 9, 0, 0, 1], [i * 1.9, 0, 0, 0.4 * pull]], m[0], m[1] + 1, m[2], ROUND.man, cam);
+          if (round < 0.01) e[i] = m;
+        }
+        if (e.length) for (const f of [0, 1]) { // a rope by the ball about its two ends
+          const m = e[S.men - 2 + f];
+          this._put(this.rope, [[p[0], p[1] + 0.3, p[2], 0.05], [m[0], m[1] + 1.1, m[2], 0]], (p[0] + m[0]) / 2, (p[1] + m[1]) / 2 + 0.7, (p[2] + m[2]) / 2, Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) / 2 + 1.5, cam);
+        }
+      }
+    }
+
+    /** The weirs, baskets, anglers and divers round the island. */
+    _fishing(cam, far) {
+      const F = this.fishery, [, , , , , , , , , , , , fence, trap, angler, diver] = this.kinds, day = this.river.day, y = F.y, none = [0, 0, 0, 1];
+      const seen = (p, r) => this._seen(p.x, p.y, p.z, cam, far) && this._shown(p.x, p.y, p.z, r, cam); // `r`: all of it is within so many m of its place
+      const man = (x, h, z, yaw, walked, moving, lean, i) => this._row(diver, [[x, h, z, yaw], [walked, moving, 0, 1], [i, 0, 0, 1], [i, 0, 0, lean]]);
+      F.weirs.forEach((w, i) => {
+        if (!seen(w, w.r + 3)) return;
+        for (const p of w.panels) this._row(fence, [[p[0], y, p[1], w.yaw], none, none, [0, 0, 0, 0]]);
+        this._row(trap, [[w.end[0], y - 0.02, w.end[1], w.yaw], none, none, [i, 1, 0, 0]]);
+        if (!day) return;
+        const p = F.tender(w), out = F.at(p[0], p[1]);
+        man(p[0], Math.max(y - 0.85, y - 0.1 - Math.max(0, out) * 0.35), p[1], w.moving ? w.yaw + (w.go > 0 ? 0 : Math.PI) : w.yaw + Math.PI / 2 * w.side, w.walked, w.moving, w.moving ? 0.1 : 0.45, i);
+      });
+      F.baskets.forEach((b, i) => {
+        if (!seen(b, ROUND.basket)) return;
+        const tx = -b.nz, tz = b.nx, p = F.basket(b);
+        for (let k = 0; k < 3; k++) this._row(trap, [[b.x + tx * (1 + k * 0.45) - b.nx * 0.5, F.terrain.meshHeightAt(b.x + tx * (1 + k * 0.45) - b.nx * 0.5, b.z + tz * (1 + k * 0.45) - b.nz * 0.5) + 0.2, b.z + tz * (1 + k * 0.45) - b.nz * 0.5, b.yaw + 0.2 * (k - 1)], none, none, [0, 0, 0, 0]]);
+        if (!day) return;
+        this._row(trap, [[p[0], p[1], p[2], b.yaw + 1.2 * b.u], none, none, [0, 0, 0, 0]]);
+        man(b.x - b.nx * 0.1, b.y, b.z - b.nz * 0.1, b.yaw, 0, 0, b.state === 'pull' ? 0.3 + 0.25 * Math.sin(b.t * 4) : b.state === 'look' ? 0.35 : 0, i + 3);
+        if (b.state !== 'look') this._row(this.rope, [[b.x + b.nx * 0.3, b.y + 1.05, b.z + b.nz * 0.3, b.state === 'wait' ? 0.15 : 0.03], [p[0], p[1] + 0.15, p[2], 0]]);
+      });
+      if (!day) return;
+      F.anglers.forEach((a, i) => { if (seen(a, ROUND.angler)) this._row(angler, [[a.x, a.y, a.z, a.yaw + a.turn], [0, 0, 0.3 * a.lift + 0.012 * Math.sin(F.river.hour * 900 + i), a.full ? 1 : 0.1], [(i * 5) % 9, 0, 0, 1], [i * 1.3, 0, 0, 0]]); });
+      F.divers.forEach((d, i) => { if (seen(d, ROUND.diver) && d.py > y - 1.9) man(d.px, d.py, d.pz, d.head === undefined ? d.yaw : d.head, d.walked, d.moving, d.lean, i + 6); });
+    }
+
     _seen(x, y, z, cam, far) { const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = dx * dx + dy * dy + dz * dz; return d < far * far && (d < 4e4 || this.river.plan.built(x, z)); }
 
-    frame(camera) {
+    /** Whether a ball of `r` m there can throw one of the sun's sharp shadows: those are drawn in a box of `_sharp` m each way round the eye. */
+    _shades(x, y, z, r, cam) { return Math.hypot(x - cam.x, y - cam.y, z - cam.z) < this._sharp * 1.42 + r; }
+
+    /** Whether a ball of `r` m there is in the picture, or the sharp shadow of something as high as a mast in it falls into the picture. */
+    _shown(x, y, z, r, cam) {
+      const L = this._light, len = this._shades(x, y, z, r, cam) ? this._long : 0;
+      for (const { normal: n, constant } of this._view.planes) {
+        const s = n.x * x + n.y * y + n.z * z + constant;
+        if (s < -r && s - (n.x * L.x + n.y * L.y + n.z * L.z) * len < -r) return false; // beyond one edge, and so is the end of its shadow
+      }
+      return true;
+    }
+
+    /**
+     * Lays out what the picture taken by `camera` shows. `light`: the way to the sun; `sharp`: metres from the eye to which
+     * its sharp shadows are drawn. A kind of which nothing is shown is not drawn at all, and one of which nothing stands
+     * within reach of those shadows is not drawn into them.
+     */
+    frame(camera, light, sharp) {
       const R = this.river, cam = camera.position, far = settings.radius * Math.max(0.5, this.reach), near = settings.people * Math.max(0.5, this.reach);
       if (!R.net.axes.length) return;
       const y = R.net.surface, stream = Rome.boats.settings.stream, glow = Rome.atmosphere && Rome.atmosphere.uniforms && Rome.atmosphere.uniforms.uLamp ? Rome.atmosphere.uniforms.uLamp.value : 0;
-      for (const k of this.kinds) k.n = 0;
+      camera.updateMatrixWorld();
+      this._view.setFromProjectionMatrix(this._matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      if (light) this._light.copy(light);
+      this._sharp = sharp || 0;
+      this._long = Math.min(2 * this._sharp, (settings.mastTop + 2) / Math.max(0.05, this._light.y));
+      for (const k of this.kinds) { k.n = 0; k.shade = false; }
       this.rope.n = this.wake.n = 0;
       for (const b of R.boats) {
-        if (!b.on || !this._seen(b.x, y, b.z, cam, far)) continue;
-        const big = b.name === 'codicaria';
-        this._row(this.kinds[b.kind], [[b.x, y, b.z, b.yaw], [b.stroke, b.work, b.mast, b.fill], [b.tunic, 0, b.load, b.tone], [b.phase, big || b.kind === 2 ? 0.6 : 2.2, b.lamp ? Math.max(0.3, glow) : 0, 0]]);
+        // a boat goes with its wake, its rope and the gang that hauls it: one ball holds them all
+        if (!b.on || !this._seen(b.x, y, b.z, cam, far) || !this._shown(b.x, y + 2, b.z, b.L * 3.2 + 4, cam)) continue;
+        this._row(this.kinds[b.kind], [[b.x, y, b.z, b.yaw], [b.stroke, b.work, b.mast, b.fill], [b.tunic, 0, b.load, b.tone], [b.phase, rocking(b), b.lamp ? Math.max(0.3, glow) : 0, 0]], this._shades(b.x, y, b.z, b.L, cam));
         // the water runs past a hull at its speed over the ground less the stream's: hauled boats throw a wave, drifting ones hardly any
         const t = R.net.axes[b.k].at(b.s, 0), wx = b.vx - t[2] * stream, wz = b.vz - t[3] * stream, fast = Math.abs(wx * Math.sin(b.yaw) + wz * Math.cos(b.yaw));
         const wave = Math.min(1, Math.max(0, (fast - 0.25) / 1.4)) * (b.kind === 2 ? 0.4 : 1) * (b.state === 'moor' ? 0.35 : 1);
@@ -493,15 +698,21 @@
           }
         }
       }
-      for (const g of R.gangs) this._gang(g, cam, near);
+      for (const g of R.gangs) this._gang(g, cam, near, true);
+      if (this.quayside) this._quays(cam, settings.quay * Math.max(0.5, this.reach), far);
+      if (this.fishery && this.fishery.near) this._fishing(cam, settings.quay * Math.max(0.5, this.reach));
       for (const T of this.kinds.concat(this.rope, this.wake)) {
         for (const name in T.attrs) if (T.n) T.attrs[name].needsUpdate = true;
         T.geometry.instanceCount = T.n;
+        T.mesh.visible = T.n > 0;
+        if (T.shade !== undefined) T.mesh.castShadow = T.shade;
       }
       this.stats.boats = this.kinds.slice(0, 6).reduce((a, k) => a + k.n, 0); this.stats.people = this.kinds[6].n;
     }
   }
 
   Rome.Boats = Boats;
+  Rome.boatShape = boatShape;
+  Rome.boatRocking = rocking;
   Rome.boatSettings = settings;
 })(window.Rome);

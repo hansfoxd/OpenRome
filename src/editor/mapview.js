@@ -21,7 +21,7 @@
   const round = (v) => Math.round(v * 1000) / 1000;
   /** Kinds drawn on the map, by shape. Later in a list is drawn on top. */
   const POLYGONS = ['waters', 'footprints', 'regions', 'neighbourhoods'];
-  const LINES = ['watercourses', 'streets', 'aqueducts', 'walls', 'filllines'];
+  const LINES = ['watercourses', 'streets', 'aqueducts', 'walls', 'filllines', 'fences'];
   const POINTS = ['props', 'tombs', 'landforms', 'landmarks', 'gates', 'fills', 'statues', 'characters'];
 
   class MapView {

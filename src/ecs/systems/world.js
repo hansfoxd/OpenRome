@@ -296,6 +296,7 @@
     _aim(cross, hit) {
       cross.hit = !!hit;
       cross.near = null;
+      cross.translation = cross.about = '';
       if (!hit) {
         cross.kind = cross.recordId = cross.title = cross.category = cross.tag = cross.description = '';
         return;
@@ -332,6 +333,7 @@
         cross.tag = words.tag;
         if (kind === 'landmarks' && !Rome.models.get(rec.modelId)) cross.category += ', not yet modelled';
         cross.description = words.description;
+        if (rec.translation) { cross.translation = rec.translation; cross.about = rec.description || ''; }
       } else {
         cross.kind = 'terrain';
         cross.recordId = '';
@@ -375,6 +377,8 @@
       this.order = Rome.SystemOrder.RenderSync;
       this.render = render;
       this._hooked = false;
+      this._seen = -1; // the world's count of Renderables that came or went, when they were last walked
+      this._moving = []; // those that follow their Transform, as [id, Renderable]
     }
 
     update(dt, world) {
@@ -385,23 +389,30 @@
           if (r.object && r.added) this.render.remove(r.object);
         });
       }
-      world.each(['Renderable'], (id, r) => {
-        if (!r.added) {
-          r.added = true;
-          this.render.addStatic(r.object);
-          const c = this.render.farTiles && world.get(id, 'Chunk');
-          if (c && c.detail === 'far') this.render.farTiles.add(c, r.object, !!r.urgent);
-        }
-        if (r.follow) {
-          const t = world.get(id, 'Transform');
-          if (t) {
-            r.object.position.set(t.x, t.y, t.z);
-            r.object.rotation.y = -t.yaw;
-            r.object.updateMatrix();
-            r.object.updateMatrixWorld(true);
+      // There are over a thousand, nearly all of them chunks that never move: they are walked only when one has come or gone.
+      const n = world.changes('Renderable');
+      if (n !== this._seen) {
+        this._seen = n;
+        this._moving.length = 0;
+        world.each(['Renderable'], (id, r) => {
+          if (!r.added) {
+            r.added = true;
+            this.render.addStatic(r.object);
+            const c = this.render.farTiles && world.get(id, 'Chunk');
+            if (c && c.detail === 'far') this.render.farTiles.add(c, r.object, !!r.urgent);
           }
+          if (r.follow) this._moving.push([id, r]);
+        });
+      }
+      for (const [id, r] of this._moving) {
+        const t = world.get(id, 'Transform');
+        if (t) {
+          r.object.position.set(t.x, t.y, t.z);
+          r.object.rotation.y = -t.yaw;
+          r.object.updateMatrix();
+          r.object.updateMatrixWorld(true);
         }
-      });
+      }
     }
   }
 

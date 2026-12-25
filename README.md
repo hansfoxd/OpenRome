@@ -11,4 +11,4 @@ I have tried to balance orthodox historical accuracy with realism to create a fe
 I have made sure that most of the data in the game is editable by hand. There are tools to move buildings, modify terrain, change the outline and properties of areas, add props (over 800), move and create streets, create custom tours and much more. Feel free to fork or clone the project, run ./start.sh, place some props, and open a PR
 
 # Screenshots
-![A street](https://i.imgur.com/27Dvdfd.jpeg)![Forum Romanum](https://i.imgur.com/Vks1N9o.jpeg)![A bath](https://i.imgur.com/sjZgQww.jpeg)![Locations](https://i.imgur.com/FmI027s.png)![Central rome](https://i.imgur.com/POy0een.jpeg)
+![Rome from the air](screenshots/city.jpg)![Forum Romanum](screenshots/romanum.jpg)![A street](screenshots/render-new.jpg)![An inscription with its translation](screenshots/translation.jpg)![A painting beside the same place in the game](screenshots/painting-compare.jpg)![Placing props in the builder](screenshots/prop-edit.jpg)![The tour editor](screenshots/tour-editor.jpg)

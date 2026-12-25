@@ -11,9 +11,9 @@
 
   const KEYS = [
     ['Mouse', 'look'], ['Right button', 'zoom in (hold)'], ['W A S D', 'move'], ['Shift', 'sprint / faster'], ['Z', 'slow walking / slow flying on, off'], ['Space', 'jump / up (flying)'], ['E', 'up (flying)'], ['Q', 'down (flying)'],
-    ['C', 'crouch (walking, hold)'], ['F', 'fly / walk'], ['V', 'open / shut the door or gate you stand at'], ['T', 'time and weather, in a small panel (in the builder: an hour forward)'], ['Shift+T', 'an hour back'],
-    ['Backspace', 'pause time, people and weather; in a game: leave it'], ['0', 'clock: stopped, running, fast'], ['1 2 3 4', 'clear, hazy, overcast, rain (in the builder: its tabs)'], ['I', 'research notes of the monument aimed at'], ['Y', 'icons over monuments, paintings and your markers'], ['Ctrl+Y', 'free the mouse to choose which icons to show'],
-    ['P', 'sound: how loud the effects and the music are, or mute; pauses a game'], ['M', 'map; right-click it to set a travel marker'], ['R', 'explore: a menu of travel, tours, paintings and coins'], ['L', 'travel: search every place and go there'], ['U', 'guided tours: fly along one, or make your own'], ['B', 'paintings of Rome, each seen from where its painter stood'], ['X', 'photo mode: a free camera, with the hour and the weather to choose; X there saves the picture'], ['N', 'the lost coins: which you have found, and riddles for the others'], ['O', 'these settings'], ['H', 'key bar: all keys, or the main ones'], ['K', 'copy the name aimed at'], ['G', 'evidence colours: how sure each thing is'], ['Enter', 'do what the button before you says: play a game, see a painting, open a door (or click the button or its icon)'], ['Tab', 'open / close the builder'], ['F5', 'reload the game and stay where you are'], ['Esc', 'release the mouse; pressed again, leave full screen'],
+    ['C', 'crouch (walking, hold)'], ['F', 'fly / walk'], ['V', 'open / shut the door or gate you stand at'], ['T', 'time, weather and pause, in a small panel (in the builder: an hour forward)'], ['Shift+T', 'an hour back'],
+    ['Backspace', 'pause time, people and weather; in a game: leave it'], ['0', 'clock: stopped, running, fast'], ['1 to 9', 'in the builder: its tabs'], ['I', 'research notes of the monument aimed at'], ['Y', 'icons over monuments and your markers, and what each icon means'], ['Ctrl+Y', 'free the mouse to choose which icons to show'],
+    ['P', 'sound: how loud the effects and the music are, or mute; pauses a game'], ['M', 'map; right-click it to set a travel marker'], ['R', 'explore: a menu of travel, tours, paintings, coins, icons and evidence colours'], ['L', 'travel: search every place and go there'], ['U', 'guided tours: fly along one, or make your own'], ['B', 'paintings of Rome, each seen from where its painter stood'], ['X', 'open / close the photo mode: a free camera, with the hour and the weather to choose; Enter there takes the picture'], ['N', 'the lost coins, once you switch them on in the explore menu: which you have found, and riddles for the others'], ['O', 'these settings'], ['H', 'hide / show the key bar'], ['K', 'copy the name aimed at'], ['G', 'evidence colours: how sure each thing is'], ['Left button', 'do what the button before you says: play a game, see a painting, open a door; Enter does the same'], ['Tab', 'open / close the builder'], ['F5', 'reload the game and stay where you are'], ['Esc', 'release the mouse; pressed again, leave full screen'],
   ];
 
   class SettingsPanel {
@@ -36,7 +36,8 @@
       this.explore.setPlace(saved.place !== false);
       this.explore.setCoords(saved.coords !== false);
       for (const kind of saved.iconsOff || (saved.pins === false ? ['marker'] : [])) game.markers.off.add(kind); // `pins` is how it was kept before
-      game.markers.onChoose = () => { Rome.quality.save({ iconsOff: [...game.markers.off] }); this.sync(); };
+      if (saved.paintingPosts === true) game.markers.off.delete('painting'); else game.markers.off.add('painting'); // hidden until asked for, whatever else was left out
+      game.markers.onChoose = () => { Rome.quality.save({ iconsOff: [...game.markers.off], paintingPosts: game.markers.wants('painting') }); this.sync(); };
       this.explore.setFps(saved.fps !== false);
       this.keybar.setWanted(saved.shortcuts !== false);
       this.log.setOn(saved.speechLog === true);
@@ -52,6 +53,23 @@
       const body = ui.el('div', 'ui-body');
       root.append(body);
 
+      // Sound
+      if (g.audio) {
+        const snd = ui.section('Sound');
+        this.sound = ui.toggle((on) => { g.audio.unlock(); g.audio.setMuted(!on); this.sync(); });
+        snd.append(ui.row('Sound', this.sound.el, 'P opens these three anywhere, in the games too'));
+        const loud = (what) => ui.slider(0, 100, 5, (v) => Math.round(v) + '%', (v) => {
+          g.audio.unlock();
+          what.setVolume(v / 100);
+          if (v > 0 && g.audio.muted) g.audio.setMuted(false); // turning it up also turns it on
+        });
+        this.volume = loud(g.audio);
+        this.music = loud(g.music);
+        snd.append(ui.row('Effects', this.volume.el, 'the city and all the games'), ui.row('Music', this.music.el));
+        snd.append(ui.button('Hear and change the sounds', () => window.open('sounds.html', 'rome-sounds')));
+        body.append(snd);
+      }
+
       // View
       const view = ui.section('View');
       this.mode = ui.choice([['walk', 'Walk'], ['fly', 'Fly']], (v) => this._setFlying(v === 'fly'));
@@ -62,8 +80,8 @@
       view.append(ui.row('Head movement', this.head.el, 'the view moves with your steps on foot'));
       this.fps = ui.toggle((on) => { this.explore.setFps(on); Rome.quality.save({ fps: on }); this.sync(); });
       view.append(ui.row('Show frame rate', this.fps.el));
-      this.shortcuts = ui.toggle((on) => { this.keybar.setWanted(on); Rome.quality.save({ shortcuts: on }); this.sync(); });
-      view.append(ui.row('Show key bar', this.shortcuts.el, 'at the bottom of the screen; H shows all of it, or the main keys. How to move is under Keyboard controls, below'));
+      this.shortcuts = ui.toggle((on) => this.showBar(on));
+      view.append(ui.row('Show key bar', this.shortcuts.el, 'at the bottom of the screen; H. How to move is under Keyboard controls, below'));
       this.place = ui.toggle((on) => { this.explore.setPlace(on); Rome.quality.save({ place: on }); this.sync(); });
       view.append(ui.row('Show area name', this.place.el, 'where you are, under the clock'));
       this.said = ui.toggle((on) => { this.log.setOn(on); Rome.quality.save({ speechLog: on }); this.sync(); });
@@ -76,6 +94,8 @@
       view.append(ui.row('Icons over monuments', this.icons.el, 'Y; click a kind in their legend to leave it out'));
       this.pins = ui.toggle((on) => g.markers.choose(['marker'], on));
       view.append(ui.row('My markers', this.pins.el, 'with the icons, Y; placed in the travel menu, L'));
+      this.posts = ui.toggle((on) => g.markers.choose(['painting'], on));
+      view.append(ui.row('Paintings in the city', this.posts.el, 'a post where each painter stood; the list of them all is B'));
       body.append(view);
 
       // Graphics
@@ -84,6 +104,11 @@
       gfx.append(ui.row('Quality', this.quality.el));
       this.qualityNote = ui.el('p', 'ui-note');
       gfx.append(this.qualityNote);
+      const looks = Rome.looks.LOOKS;
+      this.look = ui.choice(Object.keys(looks).map((k) => [k, looks[k].title]), (k) => { Rome.looks.set(k); Rome.quality.save({ look: k }); this.sync(); });
+      gfx.append(ui.row('Look', this.look.el));
+      this.lookNote = ui.el('p', 'ui-note');
+      gfx.append(this.lookNote);
       this.effects = {}; // the costly effects of the picture, each with a switch
       for (const [name, e] of Object.entries(Rome.quality.EFFECTS)) {
         this.effects[name] = ui.toggle((on) => { Rome.quality.setEffect(g, name, on); this.sync(); });
@@ -106,7 +131,7 @@
       // Time and weather
       const sky = ui.section('Time and weather');
       this.hour = ui.slider(0, 24, 0.25, (h) => this._clock(h), (h) => g.sky.setHour(Math.min(h, 23.99)));
-      sky.append(ui.row('Hour of day', this.hour.el, 'T has it too, with the weather'));
+      sky.append(ui.row('Hour of day', this.hour.el, 'T has it too'));
       this.pause = ui.toggle((on) => { if (Rome.clock.paused !== on) Rome.clock.toggle(); this.sync(); });
       sky.append(ui.row('Pause time', this.pause.el, 'Backspace · stops people, clouds, rain, water'));
       this.freeze = ui.toggle((on) => this._freezeDay(on));
@@ -114,25 +139,8 @@
       this.clock = ui.choice([[0, 'Stopped'], [1, 'Running'], [2, 'Fast']], (c) => { this.setClock(c); this.sync(); });
       sky.append(ui.row('Clock', this.clock.el, '0'));
       this.weather = ui.choice(Rome.weatherNames.map((n) => [n, n[0].toUpperCase() + n.slice(1)]), (n) => { g.sky.setWeather(n); this.sync(); });
-      sky.append(ui.row('Weather', this.weather.el, '1 to 4'));
+      sky.append(ui.row('Weather', this.weather.el, 'T has it too'));
       body.append(sky);
-
-      // Sound
-      if (g.audio) {
-        const snd = ui.section('Sound');
-        this.sound = ui.toggle((on) => { g.audio.unlock(); g.audio.setMuted(!on); this.sync(); });
-        snd.append(ui.row('Sound', this.sound.el, 'P'));
-        const loud = (what) => ui.slider(0, 100, 5, (v) => Math.round(v) + '%', (v) => {
-          g.audio.unlock();
-          what.setVolume(v / 100);
-          if (v > 0 && g.audio.muted) g.audio.setMuted(false); // turning it up also turns it on
-        });
-        this.volume = loud(g.audio);
-        this.music = loud(g.music);
-        snd.append(ui.row('Effects', this.volume.el, 'the city and all the games'), ui.row('Music', this.music.el));
-        snd.append(ui.button('Hear and change the sounds', () => window.open('sounds.html', 'rome-sounds')));
-        body.append(snd);
-      }
 
       // Tools and keys
       const more = ui.section('More');
@@ -181,6 +189,13 @@
       this.sync();
     }
 
+    /** Shows or hides the key bar, for good. */
+    showBar(on) {
+      this.keybar.setWanted(on);
+      Rome.quality.save({ shortcuts: on });
+      this.sync();
+    }
+
     /** Whether solid things stop the flying player. */
     _setSolid(on) {
       const g = this.game, p = g.world.get(g.player, 'PlayerControlled');
@@ -207,8 +222,11 @@
       this.place.set(this.explore.placeOn);
       this.coords.set(this.explore.coordsOn);
       this.icons.set(g.markers.enabled);
+      this.posts.set(g.markers.wants('painting'));
       this.pins.set(g.markers.wants('marker'));
       this.quality.set(q.current);
+      this.look.set(Rome.looks.name);
+      this.lookNote.textContent = Rome.looks.now.note[0].toUpperCase() + Rome.looks.now.note.slice(1);
       this.built.set(this.city);
       this.rebuild.hidden = !Rome.start.some(this.city);
       this.rebuild.textContent = (g.edits.modes.some((m) => m.dirty) ? 'Save edits and reload' : 'Reload') + (Rome.start.isBuilt(this.city, g.plan) ? ', staying here (F5)' : ' to apply');

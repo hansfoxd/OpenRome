@@ -66,7 +66,7 @@
   /** Gets the sounds of `group` ready: 'city', or a game such as 'arena', whose recordings are all decoded at once. A promise. */
   function need(ctx, group) {
     const city = group === 'city', now = city ? 'city.step.' : group + '.';
-    return load(city ? ['pack', 'street'] : ['pack', 'street', 'games']).then(() => {
+    return load(city ? ['pack', 'street', 'water'] : ['pack', 'street', 'games']).then(() => {
       const table = Rome.data.get('sounds') || {}, names = new Set();
       for (const role of Object.keys(table)) if (role.startsWith(now) && !RUNS.test(role)) for (const n of table[role].files || []) names.add(n);
       return Promise.all(Array.from(names, (n) => decode(ctx, n)));

@@ -3,6 +3,7 @@
  * shapes and textures, so a new prop, model or paving has one without any further work. A picture is asked for with
  *   { prop, look }      a kind of plan/propkinds.js; look: the clothes of a person
  *   { model, part }     a model of data/models, or one part of a kit
+ *   { fence }           a kind of plan/fencekinds.js
  *   { statue }          a type of world/statues.js
  *   { surface }         a palette key, seen from above
  *   { road, paving }    a piece of road of that kind
@@ -110,6 +111,7 @@
   function shapeOf(spec) {
     const mb = new Rome.massing.MeshBuilder();
     if (spec.prop) Rome.propkit.draw(mb, spec.prop, spec.look);
+    else if (spec.fence) Rome.fencing.sample(mb, spec.fence);
     else if (spec.model) {
       const parts = Rome.models.part(spec.model, spec.part || 'L0'), far = !spec.part && parts && trianglesOf(parts) > MOST && Rome.models.part(spec.model, 'L1');
       if (parts) addParts(mb, far || parts);
@@ -283,6 +285,7 @@
     'statues.statueType': (v, rec) => ({ statue: v, material: rec.material || 'bronze' }),
     'streets.kind': (v) => ({ road: v }),
     'streets.paving': (v) => ({ surface: PAVED[v] }),
+    'fences.kind': (v) => ({ fence: v }),
     'footprints.paving': (v) => ({ surface: PAVED[v] }),
   };
   const fieldPicture = (kind, key) => FIELDS[kind + '.' + key] || null;

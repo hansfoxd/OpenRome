@@ -1,6 +1,8 @@
 /**
  * River traffic: the boats of the Tiber and what they do. render/boats.js draws them.
  *
+ * What happens at the berths is in world/unloading.js.
+ *
  *   codicaria   the barge of the sea trade. It comes up from Ostia and Portus on a rope, hauled along either bank by a gang of
  *               men or yokes of oxen, as far as the ports below the Pons Sublicius and no further, is poled along the last quay to
  *               its berth, unloads, swings round and drifts home down the middle of the river with its mast lowered.
@@ -125,11 +127,20 @@
     _berths() {
       const A = this.net.axes[0], S = settings, sea = S.size.codicaria, up = S.size.raft;
       this.berths = { left: [], right: [], upper: [] };
-      const all = this.allBerths = [];
-      const add = (list, s, side, size) => { if (!this._port(0, s, side) || !this._freeBank(0, s, side, size[0] / 2 + 3, [])) return false; const b = Object.assign(this._alongside(0, s, side, size[0], size[1], S.berth.gap), { half: size[0] / 2, by: null, quay: Rome.river.quayAt(this.net, 0, s, side, 4) }); list.push(b); all.push(b); return true; };
+      const all = this.allBerths = (this.plan._warships || []).map((q) => ({ k: q.k, s: q.s, side: q.side, o: q.o, skew: 0, half: q.half + 1, by: null, quay: true, guest: true })); // where the warships lie (world/warships.js)
+      const steps = (this.plan._quayStairs || []).map((p) => A.locate(p[0], p[1])); // nobody lies across the steps of a quay
+      const onSteps = (s, side, half) => steps.some((q) => q.o * side > 0 && Math.abs(q.s - s) < half + 1.8 && Math.abs(Math.abs(q.o) - A.bank(q.s, side)) < 8);
+      const add = (list, s, side, size) => { if (onSteps(s, side, size[0] / 2) || !this._port(0, s, side) || !this._freeBank(0, s, side, size[0] / 2 + 3, all)) return false; const b = Object.assign(this._alongside(0, s, side, size[0], size[1], S.berth.gap), { half: size[0] / 2, by: null, quay: Rome.river.quayAt(this.net, 0, s, side, 4) }); list.push(b); all.push(b); return b; };
       const leftEnd = (this.paths.find((p) => p.side > 0) || { from: A.L }).from;
+      const rowOf = (s, side) => (side > 0 && s > leftEnd - 650 ? this.berths.left : this.berths.right);
+      for (const crane of this.plan._quayCranes || []) { // first under the cranes, for the boats with stone
+        const l = A.locate(crane.x, crane.z), side = l.o > 0 ? 1 : -1;
+        if (l.s < this.low + 45 || l.s > A.L - 60 || Math.abs(Math.abs(l.o) - A.bank(l.s, side)) > 6) continue;
+        const b = add(rowOf(l.s, side), l.s, side, sea);
+        if (b) b.crane = crane;
+      }
       // below the bridges: the quays beside which the left-hand gangs stop take the boats of the left bank, all others those of the right
-      for (const side of [1, -1]) for (let s = this.low + 45; s < A.L - 60;) s += add(side > 0 && s > leftEnd - 650 ? this.berths.left : this.berths.right, s, side, sea) ? S.berth.every : 4;
+      for (const side of [1, -1]) for (let s = this.low + 45; s < A.L - 60;) s += add(rowOf(s, side), s, side, sea) ? S.berth.every : 4;
       const split = this.net.split[0];
       for (const side of [1, -1]) for (let s = split - 40; s > 300;) s -= add(this.berths.upper, s, side, up) ? S.berth.every - 4 : 4;
     }
@@ -323,7 +334,15 @@
       if (!list.length) return;
       const q = this.pick(list.map((a) => [a, a.quay ? settings.quayFirst : 1]));
       q.by = b; b.berth = q;
+      this._suit(b);
       this._aim(b, q);
+    }
+
+    /** Stone goes to a berth with a crane, all else to the others: what one barge in ten or so carries is settled with its berth, at the edge of the map. */
+    _suit(b) {
+      if (b.name !== 'codicaria') return;
+      if (b.berth.crane) b.load = 4;
+      else if (b.load === 4) b.load = 2;
     }
 
     _castOff(b) {
@@ -403,6 +422,8 @@
       b.stay = b.t = this.between(settings.stay[b.name]) * 60;
       b.back = b.name === 'codicaria' ? this.rand() < 0.45 : b.name === 'freighter' ? this.rand() < 0.3 : false;
       b.start = b.fill;
+      b.craned = !!(b.berth && b.berth.crane) && b.load === 4; // the crane empties it (world/unloading.js)
+      if (b.craned) b.back = false;
       this._castOff(b);
     }
 
@@ -419,9 +440,9 @@
       const u = 1 - Math.max(0, b.t) / b.stay;
       if (b.name === 'raft') { b.fill = 1 - clamp(u * 1.05 - 0.05, 0, 1); if (b.t <= 0) this._leave(b); return; }
       if (b.name === 'codicaria') b.mast = clamp(b.mast + dt * 0.05, 0, 1);
-      if (b.name !== 'skiff') {
+      if (b.craned) { if (b.fill > 0.01) b.t = Math.max(b.t, 45); } else if (b.name !== 'skiff') {
         if (u < 0.65) b.fill = Math.min(b.fill, b.start * (1 - clamp((u - 0.05) / 0.55, 0, 1)));
-        else if (b.back && b.t > 0) { if (b.fill <= 0.01) b.load = b.name === 'codicaria' ? this.pick(LOADS.down) : 1; b.fill = Math.max(b.fill, clamp((u - 0.68) / 0.3, 0, 1) * 0.7); }
+        else if (b.back && b.t > 0) { if (b.fill <= 0.01) { b.load = b.name === 'codicaria' ? this.pick(LOADS.down) : 1; this._suit(b); } b.fill = Math.max(b.fill, clamp((u - 0.68) / 0.3, 0, 1) * 0.7); }
       }
       if (b.t > 0 || ((b.id + this._look) % 12) !== 0) return;
       if (b.name === 'skiff' ? !this.late : !this.day) return;
@@ -524,6 +545,7 @@
     /** Puts every boat somewhere sensible for `hour`: on its way, at a berth or away, clear of the others. */
     deal(hour) {
       this.hour = this._last = hour;
+      this.dealt = (this.dealt || 0) + 1;
       this.gangs.length = 0;
       for (const q of this.allBerths) q.by = null;
       for (const q of this.stops) q.by = null;
@@ -548,9 +570,10 @@
           this._put(b, 0);
           b.yaw = this._along(b, b.s, sea ? -1 : 1) + q.skew;
           b.on = true; q.by = b; b.berth = q; b.fill = 1; b.load = b.name === 'raft' ? 3 : this.pick(sea ? LOADS.up : LOADS.upper);
+          this._suit(b);
           this._arrive(b);
           b.t = b.stay * this.rand(); b.mast = sea ? 1 : 0;
-          if (1 - b.t / b.stay > 0.6) b.fill = 0;
+          if (1 - b.t / b.stay > 0.6 && !b.craned) b.fill = 0;
           return;
         }
       } else if (x < berth + way) {
@@ -611,6 +634,7 @@
         const s = mix(from, to, this.rand()), side = this.rand() < 0.5 ? 1 : -1, len = 25 + this.rand() * 30;
         if (N.bridges[k].some((q) => q.s > s - 14 && q.s < s + len + 14)) return false;
         for (let i = 0; i <= 3; i++) if (this._port(k, s + (len * i) / 3, side)) return false;
+        if ((this.weirs || []).some((q) => q.k === k && q.side === side && q.s1 > s - 3 && q.s0 < s + len + 3)) return false; // a fence of nets (world/fishing.js)
         const w = Math.min(A.free(s, side), A.free(s + len, side), A.free(s + len / 2, side));
         b.home = { s, o: side * Math.max(w * 0.5, w - 5), len };
         const p = A.at(s + len / 2, b.home.o);

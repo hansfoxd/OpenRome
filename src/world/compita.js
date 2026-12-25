@@ -173,6 +173,9 @@
     return null;
   }
 
+  /** Where the letters of the shrine of `source` at (x, z) stand, as `fieldOf` of world/decor.js, or null while they are not drawn. */
+  const fieldOf = (source, x, z) => { const s = (shrines.get(source) || []).find((q) => Math.hypot(q.x - x, q.z - z) <= HOVER); return (s && s.field) || null; };
+
   /** Whether a shrine of `source` stands within `reach` m of (x, z). */
   const stands = (source, x, z, reach) => (shrines.get(source) || []).some((s) => Math.hypot(s.x - x, s.z - z) < reach);
 
@@ -203,6 +206,11 @@
   function letters(mb, shrine, band, v, P, n, surf, grade) {
     const solid = mb.solid, ink = surf('painted_red');
     mb.solid = false;
+    const lay = Rome.decor.layout(textOf(shrine).lines.join('/'), band.x1 - band.x0, band.y1 - band.y0, 0.03);
+    if (lay) {
+      const edge = (y) => [P(band.x1, y, v), P(band.x0, y, v)], cy = (band.y0 + band.y1) / 2;
+      shrine.field = { top: edge(cy + lay.total / 2), bottom: edge(cy - lay.total / 2), out: [n[0], n[1]], letter: lay.c * 5 };
+    }
     for (const q of quads(shrine, band)) {
       const p = q.map((g) => P(g[0], g[1], v));
       mb.tri(p[0], p[1], p[2], n[0], 0, n[1], ink, grade);
@@ -240,5 +248,5 @@
     mb.solid = solid;
   }
 
-  Rome.compita = { clear, add, at, stands, textOf, choose, tris, letters, garland };
+  Rome.compita = { clear, add, at, fieldOf, stands, textOf, choose, tris, letters, garland };
 })(window.Rome);

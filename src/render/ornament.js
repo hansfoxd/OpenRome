@@ -117,7 +117,7 @@
               // Corinthian: two rows of gilded leaves, a coil at each corner and a slab with a flower on top
               float seen = 1.0 - smoothstep(0.1, 0.3, px), on = 0.0, rib = 0.0;
               vec2 p = q;
-              for (int i = 0; i < 2; i++) {
+              for (int i = 0; i < 2 + int(uNought); i++) {
                 // the tall row stands behind; each leaf is lobed and bends out at its tip
                 float x = p.x * 1.5 + (i == 0 ? 0.0 : 0.5), h = i == 0 ? 0.8 : 0.5, y = p.y / h;
                 float f = abs(fract(x) - 0.5) * 2.0, wide = (0.5 + 0.42 * sin(min(y, 1.0) * 2.7)) * sqrt(max(1.0 - y * y * y * y, 0.0)) - 0.11 * (0.5 + 0.5 * sin(y * 25.0));
@@ -133,13 +133,15 @@
               c = mix(mix(ground, gold, 0.62), c, seen);
               c = mix(c, mix(white, gold, 0.25), smoothstep(0.87 - w.y, 0.87 + w.y, p.y));
               c = mix(c, romeGround(v + 1.0), 1.0 - smoothstep(-px, px, length(vec2(p.x, (p.y - 0.9) * 0.9)) - 0.11));
-            } else if (kind < ${K.WHOLE}) {
-              c = romeBand(kind, q, w, v, stone);
             } else if (kind < ${K.GABLE}) {
-              // one beam for several bands: architrave, frieze and cornice, or the first two
-              vec2 cut = kind == ${K.WHOLE} ? vec2(0.34, 0.7) : vec2(0.45, 1.01);
-              int part = q.y < cut.x ? ${K.ARCHITRAVE} : q.y < cut.y ? ${K.FRIEZE} : ${K.CORNICE};
-              float lo = q.y < cut.x ? 0.0 : q.y < cut.y ? cut.x : cut.y, hi = q.y < cut.x ? cut.x : min(q.y < cut.y ? cut.y : 1.0, 1.0);
+              // a band by itself, or one beam for several: architrave, frieze and cornice, or the first two
+              int part = kind;
+              float lo = 0.0, hi = 1.0;
+              if (kind >= ${K.WHOLE}) {
+                vec2 cut = kind == ${K.WHOLE} ? vec2(0.34, 0.7) : vec2(0.45, 1.01);
+                part = q.y < cut.x ? ${K.ARCHITRAVE} : q.y < cut.y ? ${K.FRIEZE} : ${K.CORNICE};
+                lo = q.y < cut.x ? 0.0 : q.y < cut.y ? cut.x : cut.y; hi = q.y < cut.x ? cut.x : min(q.y < cut.y ? cut.y : 1.0, 1.0);
+              }
               c = romeBand(part, vec2(q.x, q.y - lo) / (hi - lo), w / (hi - lo), v, stone);
             } else if (kind == ${K.GABLE}) {
               // the field of a pediment: a gilded wreath in the middle and scrolls that run out into the corners

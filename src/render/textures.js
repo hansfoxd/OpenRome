@@ -343,42 +343,51 @@
           ivec2 romePaintBytes(ivec2 at) { return ivec2(texelFetch(uPaint, at, 0).rg * 255.0 + 0.5); }
           int romePaintCell(ivec2 c) {
             if (c.x < 0 || c.y < 0 || c.x >= int(uPaintBox.z) * 64 || c.y >= int(uPaintBox.w) * 64) return 0;
-            ivec2 t = c / 64;
+            ivec2 t = c >> 6;
             int slot = romePaintBytes(ivec2(2 * t.x, t.y)).x + (romePaintBytes(ivec2(2 * t.x + 1, t.y)).x & 127) * 256;
             if (slot == 0) return 0;
             ivec2 v = romePaintBytes(ivec2((slot & 15) * 64 + (c.x & 63), 64 + (slot >> 4) * 64 + (c.y & 63)));
             return v.x + v.y * 256; // the type, and above it the sixteenths that are missing
           }
+          /** For each of the four types t the sum of the weights w of those that are the same. */
+          vec4 romeSums(vec4 w, vec4 t) {
+            return w + w.yxwz * vec4(equal(t, t.yxwz)) + w.zwxy * vec4(equal(t, t.zwxy)) + w.wzyx * vec4(equal(t, t.wzyx));
+          }
+          float romeMost(vec4 s) { return max(max(s.x, s.y), max(s.z, s.w)); }
+          /** The first of the types t whose sum s is most. */
+          float romeFirst(vec4 s, float most, vec4 t) { return s.x == most ? t.x : s.y == most ? t.y : s.z == most ? t.z : t.w; }
           int romePaintAt(vec2 q) {
             q -= 0.5;
             ivec2 c = ivec2(floor(q));
             vec2 f = fract(q);
-            int k0 = romePaintCell(c), k1 = romePaintCell(c + ivec2(1, 0)), k2 = romePaintCell(c + ivec2(0, 1)), k3 = romePaintCell(c + ivec2(1, 1));
-            if (k0 == k1 && k1 == k2 && k2 == k3 && k0 < 256) return k0;
-            vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-            ivec4 k = ivec4(k0, k1, k2, k3), t = k & 255;
+            ivec4 k = ivec4(romePaintCell(c), romePaintCell(c + ivec2(1, 0)), romePaintCell(c + ivec2(0, 1)), romePaintCell(c + ivec2(1, 1)));
+            if (k.x == k.y && k.y == k.z && k.z == k.w && k.x < 256) return k.x;
+            vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y), t = vec4(k & 255);
             vec4 has = w * (1.0 - vec4(k >> 8) / 16.0); // what the paint of each covers; the rest of it belongs to its neighbour
-            int first = 0, second = 0;
-            float most = -1.0, next = 0.0;
-            for (int i = 0; i < 4; i++) {
-              float s = dot(has, vec4(equal(t, ivec4(t[i]))));
-              if (s > most) { if (first != t[i] && most > 0.0) { second = first; next = most; } first = t[i]; most = s; }
-              else if (t[i] != first && s > next) { second = t[i]; next = s; }
-            }
-            vec4 mine = vec4(equal(t, ivec4(first))), rest = w - has;
-            if (second == first) return most >= 0.5 ? first : 0;
-            return most + dot(rest, 1.0 - mine) >= next + dot(rest, mine) ? first : second;
+            vec4 s = romeSums(has, t);
+            float most = romeMost(s), first = romeFirst(s, most, t);
+            vec4 mine = vec4(equal(t, vec4(first))), rest = w - has;
+            s *= 1.0 - mine;
+            float next = romeMost(s), second = next > 0.0 ? romeFirst(s, next, t) : 0.0;
+            if (second == first) return most >= 0.5 ? int(first) : 0;
+            return int(most + dot(rest, 1.0 - mine) >= next + dot(rest, mine) ? first : second);
           }
           int romePaint(vec2 p) {
             vec2 q = p - uPaintBox.xy;
             ivec2 t = ivec2(floor(q / 64.0));
             if (t.x < 0 || t.y < 0 || t.x >= int(uPaintBox.z) || t.y >= int(uPaintBox.w)) return 0;
             if (romePaintBytes(ivec2(2 * t.x + 1, t.y)).x < 128) return 0;
-            int clean = romePaintAt(q);
-            vec2 off = vec2(romeNoise(p * 1.3), romeNoise(p * 1.3 + 17.0)) - 0.5;
-            int ragged = romePaintAt(q + off * 1.6);
-            // the stones of gravel lie scattered over its edge
-            if (min(uPaintTex[clean].y, uPaintTex[ragged].y) < -0.5) ragged = romePaintAt(q + off * 1.6 + vec2(romeNoise(p * 15.0), romeNoise(p * 15.0 + 31.0)) - 0.5);
+            const vec4 k = vec4(1.3, 1.3, 15.0, 15.0), o = vec4(0.0, 17.0, 0.0, 31.0);
+            vec4 off = romeNoise4(p.x * k + o, p.y * k + o, 4) - 0.5;
+            int clean = 0, ragged = 0;
+            for (int i = 0; i < 3 + int(uNought); i++) {
+              ragged = romePaintAt(q);
+              if (i == 0) { clean = ragged; q += off.xy * 1.6; }
+              else {
+                if (min(uPaintTex[clean].y, uPaintTex[ragged].y) >= -0.5) break;
+                q += off.zw; // the stones of gravel lie scattered over its edge
+              }
+            }
             return uPaintTex[clean].y > 0.5 || uPaintTex[ragged].y > 0.5 ? clean : ragged;
           }
           int romeCoverCell(ivec2 c) {
@@ -392,14 +401,8 @@
             ivec4 k = ivec4(romeCoverCell(c), romeCoverCell(c + ivec2(1, 0)), romeCoverCell(c + ivec2(0, 1)), romeCoverCell(c + ivec2(1, 1))) & ${COVER_ALONE - 1};
             if (k.x == k.y && k.y == k.z && k.z == k.w) return k.x;
             vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-            int best = 0;
-            float most = 0.0;
-            for (int i = 0; i < 4; i++) {
-              if (k[i] == 0) continue;
-              float s = dot(w, vec4(equal(k, ivec4(k[i]))));
-              if (s > most) { most = s; best = k[i]; }
-            }
-            return best;
+            vec4 t = vec4(k), s = romeSums(w, t) * vec4(greaterThan(t, vec4(0.5)));
+            return int(romeFirst(s, romeMost(s), t));
           }
           int romeCover(vec2 p) {
             if (uCoverBox.z < 0.5) return 0;
@@ -408,7 +411,9 @@
             if (k >= ${COVER_ALONE}) return k - ${COVER_ALONE};
             int clean = romeCoverAt(q);
             // the edge wanders by a metre or so over some metres, and frays over a pace
-            vec2 off = (vec2(romeNoise(p * 0.43 + 3.0), romeNoise(p * 0.43 + 23.0)) - 0.5) * 2.6 + (vec2(romeNoise(p * 1.9), romeNoise(p * 1.9 + 17.0)) - 0.5) * 1.1;
+            const vec4 kk = vec4(0.43, 0.43, 1.9, 1.9), o = vec4(3.0, 23.0, 0.0, 17.0);
+            vec4 n = romeNoise4(p.x * kk + o, p.y * kk + o, 4) - 0.5;
+            vec2 off = n.xy * 2.6 + n.zw * 1.1;
             int ragged = romeCoverAt(q + off * 0.5);
             if (min(uPaintTex[clean].y, uPaintTex[ragged].y) < -0.5) ragged = romeCoverAt(q + (off + vec2(romeNoise(p * 15.0), romeNoise(p * 15.0 + 31.0)) - 0.5) * 0.5);
             return uPaintTex[clean].y > 0.5 || uPaintTex[ragged].y > 0.5 ? clean : ragged;
@@ -438,19 +443,33 @@
           vec3 romeLook(int look, vec3 c, vec3 tex, vec2 p, float near, float px, inout float water) {
             float g0 = dot(tex, vec3(0.6667)); // the texture alone, about 1
             float seen = 1.0 - smoothstep(0.03, 0.12, px); // 1 where a thing of a hand's breadth can be told from the next
-            float n1 = romeNoise(p * 0.23 + 9.0), n2 = romeNoise(p * 0.83 + 4.0), n3 = romeNoise(p * 2.9 + 1.3);
-            vec2 pr = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6), id; // turned, for a second scatter that does not line up with the first
+            const vec4 k = vec4(0.23, 0.83, 2.9, 0.0), o = vec4(9.0, 4.0, 1.3, 0.0);
+            vec4 n = romeNoise4(p.x * k + o, p.y * k + o, 3);
+            float n1 = n.x, n2 = n.y, n3 = n.z, heap = smoothstep(0.3, 0.75, n1 * 0.5 + n2 * 0.5); // where loose things lie thick
+            vec2 pr = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6), id = vec2(0.0); // turned, for a second scatter that does not line up with the first
             vec3 earth = ${rgb('trampled')} * tex * 2.0; // the trodden earth that loose things lie on
+            // the noises that a look has for itself, and the first of the things scattered in it: cells to a metre, share, size
+            vec4 ox = vec4(0.0), oy = ox;
+            vec3 b1 = vec3(0.0);
+            int own = 0;
+            if (look == ${L.path}) b1 = vec3(5.0, 0.12, 0.16);
+            else if (look == ${L.mud}) { b1 = vec3(3.1, 0.34, 0.2); own = 1; ox.x = p.x * 0.41 + 19.0; oy.x = p.y * 0.41 + 19.0; }
+            else if (look == ${L.bank}) { b1 = vec3(4.3, 0.16, 0.2); own = 2; ox.xy = p.x * vec2(0.09, 0.29) + vec2(31.0, 7.0); oy.xy = p.y * vec2(0.09, 0.29) + vec2(31.0, 7.0); }
+            else if (look == ${L.rock}) { own = 3; ox.xyz = vec3(dot(p, vec2(0.06, 0.035)), p.x * 0.55 + 61.0, p.x * 0.7 + 44.0); oy.xyz = vec3(vWorld.y * 1.3 + n1 * 1.5, p.y * 0.55 + 61.0, p.y * 0.7 + 44.0); }
+            else if (look == ${L.chips}) b1 = vec3(9.0, 0.12 + 0.3 * heap, 0.3);
+            else if (look == ${L.ash}) b1 = vec3(11.0, 0.16, 0.27);
+            else if (look == ${L.sherds}) { own = 1; ox.x = p.x * 2.9 + 8.1; oy.x = p.y * 2.9 + 8.1; }
+            vec4 m = romeNoise4(ox, oy, own);
+            float bit = b1.x > 0.0 ? romeBit(p * b1.x, b1.y, b1.z, px * b1.x, id) : 0.0;
             if (look == ${L.path}) {
               // a path: beaten smooth, a little darker where the damp stays, a stone here and there
               c *= 0.95 + 0.1 * n2 + 0.08 * (n3 - 0.5) * near;
-              float st = romeBit(p * 5.0, 0.12, 0.16, px * 5.0, id) * seen;
-              c = mix(c, c * (0.7 + 0.5 * id.y) * vec3(0.95, 0.97, 1.0), st * 0.8);
+              c = mix(c, c * (0.7 + 0.5 * id.y) * vec3(0.95, 0.97, 1.0), bit * seen * 0.8);
             } else if (look == ${L.mud}) {
               // mud: water in the hollows, more of it in the rain; the high spots dry to a pale crust; prints of feet and hooves
-              float hollow = romeNoise(p * 0.41 + 19.0) * 0.55 + n2 * 0.3 + n3 * 0.15, wet = 0.5 + 0.5 * wetHere;
+              float hollow = m.x * 0.55 + n2 * 0.3 + n3 * 0.15, wet = 0.5 + 0.5 * wetHere;
               c = mix(c, c * vec3(1.45, 1.38, 1.24), smoothstep(0.5, 0.72, 1.0 - hollow) * (1.0 - wetHere) * 0.7);
-              c *= 1.0 - 0.24 * romeBit(p * 3.1, 0.34, 0.2, px * 3.1, id) * seen;
+              c *= 1.0 - 0.24 * bit * seen;
               float edge = 0.76 - 0.15 * wet;
               c *= 1.0 - 0.28 * smoothstep(edge - 0.12, edge, hollow);
               float pool = smoothstep(edge, edge + 0.02, hollow) * (0.6 + 0.4 * wet);
@@ -460,44 +479,39 @@
               // a river bank: silt, sand where it has dried, lines of what the water left as it fell, pebbles and bits of wood, a pool here and there
               float dry = smoothstep(0.42, 0.66, n1 * 0.55 + n2 * 0.45);
               c = mix(c, mix(c, ${rgb('sand')} * tex * 2.0, 0.5), dry * 0.75);
-              float drift = abs(fract(romeNoise(p * 0.09 + 31.0) * 7.0 + n2 * 0.5) - 0.5);
+              float drift = abs(fract(m.x * 7.0 + n2 * 0.5) - 0.5);
               c *= 1.0 - 0.22 * (1.0 - smoothstep(0.02, 0.07, drift)) * (0.4 + 0.6 * near);
-              float st = romeBit(p * 4.3, 0.16, 0.2, px * 4.3, id) * seen;
-              c = mix(c, id.y < 0.7 ? c * (0.55 + 0.7 * id.y) : ${rgb('wood_weathered')} * 0.8, st * 0.85);
-              float pool = smoothstep(0.7, 0.725, romeNoise(p * 0.29 + 7.0) * 0.65 + n2 * 0.35 + 0.08 * wetHere) * (1.0 - dry);
+              c = mix(c, id.y < 0.7 ? c * (0.55 + 0.7 * id.y) : ${rgb('wood_weathered')} * 0.8, bit * seen * 0.85);
+              float pool = smoothstep(0.7, 0.725, m.y * 0.65 + n2 * 0.35 + 0.08 * wetHere) * (1.0 - dry);
               c = mix(c, c * 0.55, pool);
               water = max(water, pool * 0.85);
             } else if (look == ${L.rock}) {
               // rock: the beds of the tufa lie level, with partings between them and clefts running down; lichen; earth and dry grass on every ledge
-              float bed = romeNoise(vec2(dot(p, vec2(0.06, 0.035)), vWorld.y * 1.3 + n1 * 1.5));
-              c *= 0.8 + 0.34 * bed;
+              c *= 0.8 + 0.34 * m.x;
               float parting = abs(fract(vWorld.y * 0.45 + n1 * 0.8 + n2 * 0.12) - 0.5);
               c *= 1.0 - 0.3 * (1.0 - smoothstep(0.015, 0.05, parting)) * near;
-              float cleft = abs(romeNoise(p * 0.55 + 61.0) - 0.5);
+              float cleft = abs(m.y - 0.5);
               c *= 1.0 - 0.2 * (1.0 - smoothstep(0.004, 0.018, cleft)) * (0.5 + 0.5 * near);
-              c = mix(c, c * vec3(0.78, 0.86, 0.66), smoothstep(0.55, 0.8, romeNoise(p * 0.7 + 44.0)) * 0.45);
+              c = mix(c, c * vec3(0.78, 0.86, 0.66), smoothstep(0.55, 0.8, m.z) * 0.45);
               float ledge = (1.0 - smoothstep(0.035, 0.17, vSteep)) * smoothstep(0.28, 0.6, n2 * 0.6 + n3 * 0.4);
-              c = mix(c, uGround * romeEarth(p) * tex * 2.0, ledge * 0.85);
+              c = mix(c, uGround * earthHere * tex * 2.0, ledge * 0.85);
             } else if (look == ${L.chips}) {
               // a stone yard: marble dust trodden into the earth, chips thick round where the blocks are dressed
-              float heap = smoothstep(0.3, 0.75, n1 * 0.5 + n2 * 0.5);
               vec3 dust = mix(earth, c, 0.3 + 0.4 * heap);
-              float a = romeBit(p * 9.0, 0.12 + 0.3 * heap, 0.3, px * 9.0, id);
               vec3 chip = ${rgb('marble')} * (0.6 + 0.26 * id.y) * (id.x > 0.985 ? vec3(1.0, 0.86, 0.55) : vec3(1.0));
               vec2 id2;
               float b = romeBit(pr * 4.1 + 7.7, 0.05 + 0.13 * heap, 0.33, px * 4.1, id2);
-              vec3 close = mix(mix(dust, chip, a * 0.85), ${rgb('marble')} * (0.68 + 0.22 * id2.y), b);
+              vec3 close = mix(mix(dust, chip, bit * 0.85), ${rgb('marble')} * (0.68 + 0.22 * id2.y), b);
               c = mix(mix(dust, ${rgb('marble')} * 0.8, 0.04 + 0.14 * heap), close, seen);
             } else if (look == ${L.ash}) {
               // raked out of kilns and forges: black cinders, pale wood ash, charcoal, burnt clay and clinker
               float pale = smoothstep(0.35, 0.7, n2 * 0.55 + n3 * 0.2 + n1 * 0.25);
               c = mix(c * 0.8, c * vec3(1.42, 1.4, 1.36), pale * (0.45 + 0.55 * near));
-              float a = romeBit(p * 11.0, 0.16, 0.27, px * 11.0, id) * seen;
-              c = mix(c, id.y < 0.72 ? c * 0.3 : (id.y < 0.92 ? ${rgb('terracotta')} * 0.55 : c * 1.6), a * 0.8);
+              c = mix(c, id.y < 0.72 ? c * 0.3 : (id.y < 0.92 ? ${rgb('terracotta')} * 0.55 : c * 1.6), bit * seen * 0.8);
             } else if (look == ${L.straw}) {
               // straw on trodden earth: matted where it lies thick, single stalks where it is thin
-              float mat = smoothstep(0.3, 0.75, n1 * 0.5 + n2 * 0.5), on = 0.0, tone = 0.5;
-              for (int l = 0; l < 2; l++) {
+              float mat = heap, on = 0.0, tone = 0.5;
+              for (int l = 0; l < 2 + int(uNought); l++) {
                 float sc = l == 0 ? 3.7 : 6.3;
                 vec2 q = (l == 0 ? p : pr) * sc + float(l) * 13.3, cc = floor(q), o = fract(q) - 0.5 - 0.3 * (vec2(romeHash(cc + 3.3), romeHash(cc + 8.8)) - 0.5);
                 float a = romeHash(cc + 21.7) * 3.1416, h = romeHash(cc + 5.1);
@@ -512,10 +526,10 @@
               // broken jars: every sherd its own, red, buff or burnt, edge to edge with dark earth between
               vec3 close = c;
               if (near * seen > 0.01) {
-                vec2 q = p * 7.5 + (vec2(n3, romeNoise(p * 2.9 + 8.1)) - 0.5) * 0.5, cc = floor(q), own = vec2(0.0);
+                vec2 q = p * 7.5 + (vec2(n3, m.x) - 0.5) * 0.5, cc = floor(q), own = vec2(0.0);
                 float a = 9.0, b = 9.0;
-                for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-                  vec2 k = cc + vec2(float(i), float(j)), o = k + 0.15 + 0.7 * vec2(romeHash(k), romeHash(k + 71.7)) - q;
+                for (int i = 0; i < 9 + int(uNought); i++) {
+                  vec2 k = cc + vec2(float(i % 3), float(i / 3)) - 1.0, o = k + 0.15 + 0.7 * vec2(romeHash(k), romeHash(k + 71.7)) - q;
                   float d = max(abs(o.x), abs(o.y)) * 0.55 + length(o) * 0.45;
                   if (d < a) { b = a; a = d; own = k; } else if (d < b) b = d;
                 }
@@ -557,49 +571,23 @@
           }`;
   };
 
-  /** After the colour of the surface is known: paint takes its place, or the ground that was laid out there. */
-  const PAINT_COLOR = `
-          {
-            vec2 pdx = dFdx(vWorld.xz), pdz = dFdy(vWorld.xz); // outside the branch, where they are defined
-            int pt = PAINT_HERE ? romePaint(vWorld.xz) : 0;
-            if (pt == 0 && PAINT_HERE) {
-              pt = romeCover(vWorld.xz);
-              if (pt == ${COVER_OWN} || (NATURAL_AS_IS && pt == 1)) pt = 0;
-            }
-            if (pt > 0) {
-              vec4 pc = uPaintColor[pt];
-              vec3 pk = uPaintTex[pt]; // repeats per metre, the edge, the look
-              float ps = pk.x;
-              vec3 pn = textureGrad(uTexArray, vec3(vWorld.xz * ps, pc.w), pdx * ps, pdz * ps).rgb;
-              vec3 pf = textureGrad(uTexArray, vec3(vWorld.xz * ps * 0.25, pc.w), pdx * ps * 0.25, pdz * ps * 0.25).rgb;
-              pf = mix(vec3(0.5), pf, 0.7 * (1.0 - smoothstep(uFade.z, uFade.w, vTexDist)));
-              float pNear = 1.0 - smoothstep(uFade.x, uFade.y, vTexDist);
-              vec3 pt3 = mix(pf, pn, pNear);
-              // natural ground is that of the terrain beside it, worn where that is worn
-              vec3 pcol = (pt == 1 ? uGround * romeEarth(vWorld.xz) : pc.rgb) * pt3 * 2.0;
-              int look = int(pk.z + 0.5);
-              if (look == ${PAINT_LOOKS.gravel}) pcol = romeGravel(pcol, pt3, vWorld.xz, 0.0, 1.0, pNear, pdx, pdz);
-              else if (look > 0) pcol = romeLook(look, pcol, pt3, vWorld.xz, pNear, max(length(pdx), length(pdz)), laneWater);
-              vec2 pmp = vWorld.xz + vWorld.y * vec2(0.37, 0.61);
-              pcol *= 0.87 + 0.26 * (romeNoise(pmp * 0.041) * 0.6 + romeNoise(pmp * 0.19 + 7.3) * 0.4);
-              // weathered as a floor of that stuff is (PROCEDURAL below): pits and rust, veins, polish, stains, dapple
-              float pkd = uKind[int(pc.w + 0.5)], pBroad = 1.0 - smoothstep(uFade.y, uFade.z, vTexDist);
-              if (look > 1) pkd = 0.0; // what has a look of its own is done
-              if (pkd > 2.5 && pkd < 3.5) {
-                pcol *= 1.0 - 0.3 * smoothstep(0.74, 0.82, romeNoise(vWorld.xz * 13.0)) * pNear;
-                pcol = mix(pcol, pcol * vec3(1.05, 0.92, 0.78), smoothstep(0.55, 0.8, romeNoise(vWorld.xz * 0.45 + 3.0)) * 0.5 * pBroad);
-              } else if (pkd > 3.5 && pkd < 4.5) {
-                float pv1 = 1.0 - abs(romeNoise(vWorld.xz * 1.6) * 2.0 - 1.0), pv2 = 1.0 - abs(romeNoise(vWorld.xz * 4.7 + 4.0) * 2.0 - 1.0);
-                pcol *= 1.04 * (1.0 - 0.22 * smoothstep(0.93, 0.99, pv1) * pNear - 0.12 * smoothstep(0.94, 0.99, pv2) * pNear);
-              } else if (pkd > 4.5 && pkd < 5.5) {
-                pcol *= 0.88 + 0.3 * smoothstep(0.35, 0.8, romeNoise(vWorld.xz * 0.35) * 0.65 + romeNoise(vWorld.xz * 1.7) * 0.35) * pBroad;
-              } else if (pt == 1 || (pkd > 7.5 && pkd < 8.5 && look == 0)) {
-                pcol *= 1.0 + (romeNoise(vWorld.xz * 2.1) * 0.5 + romeNoise(vWorld.xz * 7.3 + 2.0) * 0.5 - 0.5) * 0.28 * pNear;
-              } else if (pkd > 8.5 && pkd < 9.5) {
-                pcol *= 0.93 + 0.14 * romeNoise(vWorld.xz * 3.0) * pNear;
-              }
-              diffuseColor.rgb = pcol * (1.0 - 0.3 * wetHere);
-            }
+  /**
+   * Before the texture is looked up: the type of ground painted here, or laid out, whose colour (`laid`), layer and look then take the place of
+   * the surface's own. It is weathered as a floor of that stuff is (PROCEDURAL below); what has a look of its own is done with that.
+   */
+  const PAINT_HERE_GLSL = `
+          int pt = PAINT_HERE ? romePaint(vWorld.xz) : 0;
+          if (pt == 0 && PAINT_HERE) {
+            pt = romeCover(vWorld.xz);
+            if (pt == ${COVER_OWN} || (NATURAL_AS_IS && pt == 1)) pt = 0;
+          }
+          if (pt > 0) {
+            painted = true;
+            vec4 pc = uPaintColor[pt];
+            vec3 pk = uPaintTex[pt]; // repeats per metre, the edge, the look
+            layer = pc.w; laid = pc.rgb; scale = pk.x;
+            natural = pt == 1; // that of the terrain beside it, worn where that is worn
+            look = int(pk.z + 0.5);
           }`;
 
   /** The uniforms of the paint: colour and layer, and repeats per metre, the edge (1 clean, 0 ragged, -1 loose stones) and the look, by type. */
@@ -647,13 +635,16 @@
    * `romeGravel(c, t, p, bare, tone, near, dx, dz)`: gravel of colour `c`, already multiplied by its texture `t`, with the earth it lies on
    * showing through. `bare`: how much is worn off there, 0 to 1 (1: the natural ground beside the road, so its edge has
    * no line); patches of their own come on top. Earth fills the gaps first and the light tops of the stones go last.
-   * `tone`: what the earth is multiplied by, as `c` was already. `near`: 1 where stones can be told apart, 0 where only the average is seen; `dx`, `dz`: the derivatives of `p`.
+   * `tone`: what the earth is multiplied by, as `c` was already. The earth is that of `earthHere`. `near`: 1 where stones can be told apart, 0 where only the average is seen; `dx`, `dz`: the derivatives of `p`.
    */
   const GRAVEL_GLSL = `
+          vec3 earthHere = vec3(1.0); // romeEarth at this point, where it is wanted
           vec3 romeEarth(vec2 p) {
-            float gv = romeNoise(p * 0.0093 + 3.1) * 0.65 + romeNoise(p * 0.031) * 0.35;
+            const vec4 k = vec4(0.0093, 0.031, 0.17, 0.9), o = vec4(3.1, 0.0, 11.0, 2.7);
+            vec4 n = romeNoise4(p.x * k + o, p.y * k + o, 4);
+            float gv = n.x * 0.65 + n.y * 0.35;
             float ww = texture(uWear, (p - uWearBox.xy) * uWearBox.zw).r;
-            float wn = romeNoise(p * 0.17 + 11.0) * 0.6 + romeNoise(p * 0.9 + 2.7) * 0.4;
+            float wn = n.z * 0.6 + n.w * 0.4;
             ww = smoothstep(0.28, 0.62, ww * (0.7 + 0.6 * wn));
             return mix(mix(uDry, uGreen, smoothstep(0.3, 0.7, gv)), uWorn * (0.94 + 0.12 * wn), ww);
           }
@@ -665,7 +656,7 @@
             float earth = mix(e, smoothstep(h - 0.12, h + 0.12, level), near);
             vec3 soil = textureGrad(uTexArray, vec3(p * SOIL_SCALE, SOIL_LAYER), dx * SOIL_SCALE, dz * SOIL_SCALE).rgb * 2.0;
             soil = mix(vec3(1.0), soil, 1.0 - smoothstep(uFade.y, uFade.z, vTexDist));
-            soil *= tone * mix(uGround * uWorn, uGround * romeEarth(p), smoothstep(0.55, 0.95, bare));
+            soil *= tone * uGround * mix(uWorn, earthHere, smoothstep(0.55, 0.95, bare));
             return mix(c, soil, earth);
           }`;
 
@@ -750,10 +741,12 @@
             // patches relaid with tiles of another making, tile by tile where tiles can be seen
             vec2 at = px < 0.25 ? id + 0.5 : g;
             float lim = 0.97 - 0.36 * worn, which = romeHash(vec2(own, 5.5));
-            float patched = smoothstep(lim - 0.01, lim + 0.01 + px * 0.2, romeNoise(at * vec2(0.17, 0.21) + own * 1.3));
+            vec4 n1 = romeNoise4(vec4(at.x * 0.17 + own * 1.3, g.x * 0.8 + own, g.x * 0.23 + own * 2.0, vWorld.x * 0.21 + 31.0 + own),
+              vec4(at.y * 0.21 + own * 1.3, g.y * 0.12, g.y * 0.31, vWorld.z * 0.21 + 31.0 + own), 4);
+            float patched = smoothstep(lim - 0.01, lim + 0.01 + px * 0.2, n1.x);
             c *= mix(vec3(1.0), which < 0.4 ? vec3(1.15, 0.95, 0.84) : which < 0.7 ? vec3(1.13, 1.15, 1.12) : vec3(0.76, 0.72, 0.72), patched);
             // what the rain washes down the slope: soot in streaks, broken where a course ends
-            float run = romeNoise(vec2(g.x * 0.8 + own, g.y * 0.12)) * 0.65 + romeNoise(vec2(g.x * 0.23 + own * 2.0, g.y * 0.31)) * 0.35;
+            float run = n1.y * 0.65 + n1.z * 0.35;
             c *= 1.06 - 0.5 * old * smoothstep(0.42, 0.78, run);
             c *= t;
             // lichen, a pale crust, and moss, which starts in the joints
@@ -761,7 +754,7 @@
             float damp = old * (0.3 + 0.7 * shade + 0.35 * exp(-up * 0.8));
             float grown = romeNoise(vWorld.xz * 0.29 + own) * 0.6 + romeNoise(vWorld.xz * 1.37 + 4.0) * 0.4;
             float moss = smoothstep(0.0, 0.2, grown - 0.84 + 0.4 * damp + 0.3 * (1.0 - lum));
-            float crust = smoothstep(0.0, 0.22, romeNoise(vWorld.xz * 0.21 + 31.0 + own) * 0.7 + 0.3 * h2 * seen + 0.15 * (1.0 - seen) - 0.72 + 0.26 * old);
+            float crust = smoothstep(0.0, 0.22, n1.w * 0.7 + 0.3 * h2 * seen + 0.15 * (1.0 - seen) - 0.72 + 0.26 * old);
             c = mix(c, ${rgb('roof_lichen')} * (0.3 + 0.7 * lum) / clay, crust * 0.5);
             c = mix(c, ${rgb('roof_moss')} * (0.45 + 0.6 * lum) / clay, moss * 0.72);
             // where a pan has slid away or broken, the boards under it lie open, in the shade of the covers
@@ -823,11 +816,14 @@
     return `
           vec3 romeLane(vec3 soil, vec3 grain, vec2 p, float mid, float wall, float made, vec2 dx, vec2 dz, out float water) {
             float px = max(length(dx), length(dz));
-            float n1 = romeNoise(p * 0.21 + 9.0), n2 = romeNoise(p * 0.83 + 4.0), n3 = romeNoise(p * 2.9 + 1.3), n4 = romeNoise(p * 0.11 + 77.0);
+            const vec4 ka = vec4(0.21, 0.83, 2.9, 0.11), oa = vec4(9.0, 4.0, 1.3, 77.0), kb = vec4(0.17, 0.33, 7.0, 11.0), ob = vec4(31.0, 23.0, 0.0, 0.0);
+            const vec4 kc = vec4(0.62, 0.55, 1.7, 0.0), oc = vec4(19.0, 13.0, 40.0, 0.0);
+            vec4 na = romeNoise4(p.x * ka + oa, p.y * ka + oa, 4), nb = romeNoise4(p.x * kb + ob, p.y * kb + ob, 4), nc = romeNoise4(p.x * kc + oc, p.y * kc + oc, 3);
+            float n1 = na.x, n2 = na.y, n3 = na.z, n4 = na.w;
             float g0 = dot(grain, vec3(0.6667)); // about 1
             float seen = 1.0 - smoothstep(0.05, 0.16, px);
             // the middle people walk along and the water runs down wanders from side to side
-            float m = abs(mid + (romeNoise(p * 0.17 + 31.0) - 0.5) * 1.3 + (n2 - 0.5) * 0.35);
+            float m = abs(mid + (nb.x - 0.5) * 1.3 + (n2 - 0.5) * 0.35);
             float w = wall + (n3 - 0.5) * 0.32, whole = smoothstep(0.72, 0.95, made);
             float foot = 1.0 - smoothstep(0.04, 0.5, w); // the dirt against the walls
             // earth: greyer than that of the fields from ash and slops, beaten hard and lighter where feet go, darker and loose beside it
@@ -838,7 +834,7 @@
             // the gutter: a hollow, silted dark, lost for a stretch here and there, with some stones set along it
             float gw = 0.05 + 0.12 * n2, run = smoothstep(0.3, 0.48, n4) * (1.0 - 0.45 * whole);
             float cover = made + ((n1 - 0.5) * 1.35 + (n2 - 0.5) * 0.6) * mix(1.0, 0.3, whole) - 0.32 * foot * (1.0 - 0.6 * whole);
-            cover += 0.4 * run * smoothstep(0.45, 0.65, romeNoise(p * 0.33 + 23.0)) * (1.0 - smoothstep(gw + 0.2, gw + 0.45, m));
+            cover += 0.4 * run * smoothstep(0.45, 0.65, nb.y) * (1.0 - smoothstep(gw + 0.2, gw + 0.45, m));
             cover = smoothstep(0.3, 0.74, cover);
             // the small stones: each lies whole, has sunk so far that earth covers its rim, or is gone
             vec4 st = textureGrad(uTexArray, vec3(p * SMALL_SCALE, SMALL_LAYER), dx * SMALL_SCALE, dz * SMALL_SCALE);
@@ -851,14 +847,14 @@
             vec3 close = mix(earth, stone, smoothstep(sunk - 0.12, sunk + 0.12, tall + 0.12) * smoothstep(0.02, 0.35, lies) * (1.0 - smoothstep(0.0, 0.02, st.a - cover)));
             vec3 far = mix(earth, ${rgb('lane_basalt')}, cover * 0.85);
             vec3 c = mix(far, close, seen);
-            float gut = run * (1.0 - smoothstep(gw, gw + 0.09, m + (romeNoise(p * 7.0) - 0.5) * 0.09)), lip = run * smoothstep(gw + 0.28, gw + 0.14, m) * (1.0 - gut);
-            c = mix(c, c * (0.38 + 0.4 * g0 * romeNoise(p * 11.0) + 0.1 * n2) * vec3(0.97, 1.0, 1.0), gut * 0.9) * (1.0 + 0.07 * lip);
+            float gut = run * (1.0 - smoothstep(gw, gw + 0.09, m + (nb.z - 0.5) * 0.09)), lip = run * smoothstep(gw + 0.28, gw + 0.14, m) * (1.0 - gut);
+            c = mix(c, c * (0.38 + 0.4 * g0 * nb.w + 0.1 * n2) * vec3(0.97, 1.0, 1.0), gut * 0.9) * (1.0 + 0.07 * lip);
             // damp, and water: in the gutter now and then, in the hollows when it rains
-            float hollow = romeNoise(p * 0.62 + 19.0) * 0.62 + n2 * 0.2 + n3 * 0.18 - 0.1 * cover - 0.1 * foot;
-            water = max(gut * smoothstep(0.62, 0.74, romeNoise(p * 0.55 + 13.0)) * (0.55 + 0.45 * wetHere), smoothstep(0.6, 0.625, hollow) * smoothstep(0.35, 0.8, wetHere));
+            float hollow = nc.x * 0.62 + n2 * 0.2 + n3 * 0.18 - 0.1 * cover - 0.1 * foot;
+            water = max(gut * smoothstep(0.62, 0.74, nc.y) * (0.55 + 0.45 * wetHere), smoothstep(0.6, 0.625, hollow) * smoothstep(0.35, 0.8, wetHere));
             c *= 1.0 - 0.3 * smoothstep(0.46, 0.61, hollow) * (0.35 + 0.65 * wetHere);
             // against the walls moss and, all about, sherds, bones and straw
-            c = mix(c, ${rgb('foliage_shrub')} * (0.45 + 0.3 * n3), smoothstep(0.58, 0.72, romeNoise(p * 1.7 + 40.0)) * (1.0 - smoothstep(0.05, 0.3, w)) * 0.75);
+            c = mix(c, ${rgb('foliage_shrub')} * (0.45 + 0.3 * n3), smoothstep(0.58, 0.72, nc.z) * (1.0 - smoothstep(0.05, 0.3, w)) * 0.75);
             vec2 lc = floor(p * 9.0), lq = fract(p * 9.0) - 0.2 - 0.6 * vec2(romeHash(lc + 3.3), romeHash(lc + 8.8));
             float lh = romeHash(lc + 21.7), ln = romeHash(lc + 5.1);
             float bit = step(mix(0.965, 0.8, foot) + 0.03 * whole, lh) * (1.0 - smoothstep(0.14, 0.14 + px * 9.0 + 0.03, length(lq * vec2(1.0, 0.5 + 1.6 * ln)))) * seen;
@@ -878,6 +874,8 @@
    *     from the middle of the track and how worn it is there;
    *   occlusion: true if the geometry has `aAo`, the ambient occlusion baked
    *     per corner (0 = shut in, 1 = open to the sky; world/massing.js);
+   *   windows: true for what is built, with its shops, windows and tiled roofs; plain: true besides for the props, which
+   *     have nothing of what only the chunks lay down (painted ground, lanes, painted marble), so their program is far shorter;
    *   far: the far shadow map of the RenderContext;
    *   open: the openness map (render/openness.js), for the sky light in lanes, courts and at the feet of walls;
    *   water: true for a surface that mirrors the sky;
@@ -892,57 +890,63 @@
    * layer's kind (uKind) and the fade weights `fine` (to FADE[1]) and `broad` (to FADE[2]).
    */
   const PROCEDURAL = `
-            float kind = uKind[int(vTexLayer + 0.5)];
+            float kind = wk;
+            if (painted) kind = natural ? 8.0 : look > 1 || kind < 2.5 || (kind > 5.5 && kind < 7.5) ? 0.0 : kind;
             if (roofed) {
               TILES
+            } else if (kind > 8.1 && kind < 8.4) {                // gravel: what is worn off comes with the occlusion (world/roads.js)
+              GRAVEL
             } else if (kind > 0.5 && kind < 9.5) {
               vec3 wn = normalize(vWN);
-              float vert = 1.0 - abs(wn.y);                       // 1 on a wall, 0 on a roof or a floor
+              float vert = painted ? 0.0 : 1.0 - abs(wn.y);       // 1 on a wall, 0 on a roof or a floor
               float fine = texNear;
               float broad = 1.0 - smoothstep(uFade.y, uFade.z, vTexDist);
               vec2 sq = vert > 0.5 ? vec2(dot(vWorld.xz, normalize(vec2(wn.z, -wn.x) + 1e-4)), vWorld.y) : vWorld.xz;
               vec3 c = diffuseColor.rgb;
+              // the noises each stuff needs, up to four
+              vec4 nx = vec4(0.0), ny = nx;
+              int count = 2;
+              if (kind < 1.5) { count = 3; nx.xyz = vec3(sq.x * 0.7, vWorld.x * 0.35 + 5.0, sq.x * 6.0); ny.xyz = vec3(vWorld.y * 0.12, vWorld.z * 0.35 + 5.0, sq.y * 6.0); }
+              else if (kind < 2.5) { count = 4; nx = sq.x * vec4(1.3, 4.0, 3.0, 11.0) + vec4(0.0, 0.0, 9.0, 0.0); ny = vec4(vWorld.yy, sq.yy) * vec4(0.18, 0.5, 3.0, 11.0) + vec4(0.0, 0.0, 9.0, 0.0); }
+              else if (kind > 5.5 && kind < 6.5) {
+                vec2 gq = vert > 0.5 ? vec2(sq.x * 26.0, vWorld.y * 1.5) : vec2(vWorld.x * 1.5, vWorld.z * 26.0);
+                count = 3; nx.xyz = vec3(gq.x, gq.x * 2.3 + 1.7, sq.x * 0.8); ny.xyz = vec3(gq.y, gq.y * 2.3 + 1.7, sq.y * 0.8);
+              } else if (kind > 8.5) { nx.xy = sq.x * vec2(0.6, 3.0); ny.xy = vec2(vWorld.y * 0.1, sq.y * 3.0); }
+              else {
+                // two sizes of the same: scale and offset of each
+                vec4 k = kind < 3.5 ? vec4(13.0, 0.45, 0.0, 3.0) : kind < 4.5 ? vec4(1.6, 4.7, 0.0, 4.0) : kind < 5.5 ? vec4(0.35, 1.7, 0.0, 0.0) : kind < 7.5 ? vec4(2.5, 0.0, 8.0, 0.0) : vec4(2.1, 7.3, 0.0, 2.0);
+                vec2 at = kind > 7.5 ? vWorld.xz : sq;
+                nx.xy = at.x * k.xy + k.zw; ny.xy = at.y * k.xy + k.zw;
+              }
+              vec4 n = romeNoise4(nx, ny, count);
               if (kind < 1.5) {                                   // fired clay: soot streaks below eaves, moss on the roofs
-                float st = romeNoise(vec2(sq.x * 0.7, vWorld.y * 0.12));
-                c *= 1.0 - (kind > 1.1 ? 0.08 : 0.2) * smoothstep(0.45, 0.8, st) * vert * broad; // painted bricks stay calm
-                float ms = smoothstep(0.64, 0.8, romeNoise(vWorld.xz * 0.35 + 5.0)) * broad * (1.0 - vert);
+                c *= 1.0 - (kind > 1.1 ? 0.08 : 0.2) * smoothstep(0.45, 0.8, n.x) * vert * broad; // painted bricks stay calm
+                float ms = smoothstep(0.64, 0.8, n.y) * broad * (1.0 - vert);
                 c = mix(c, c * vec3(0.78, 0.95, 0.68), ms * 0.65);
-                c *= 0.94 + 0.12 * romeNoise(sq * 6.0) * fine;
+                c *= 0.94 + 0.12 * n.z * fine;
               } else if (kind < 2.5) {                            // plaster: rain streaks, damp, flaking down to the brick
-                float st = romeNoise(vec2(sq.x * 1.3, vWorld.y * 0.18)) * 0.6 + romeNoise(vec2(sq.x * 4.0, vWorld.y * 0.5)) * 0.4;
-                c *= 1.0 - 0.08 * smoothstep(0.5, 0.85, st) * vert * broad;
-                float fl = smoothstep(0.80, 0.86, romeNoise(sq * 3.0 + 9.0) * 0.7 + romeNoise(sq * 11.0) * 0.3) * vert * fine;
+                c *= 1.0 - 0.08 * smoothstep(0.5, 0.85, n.x * 0.6 + n.y * 0.4) * vert * broad;
+                float fl = smoothstep(0.80, 0.86, n.z * 0.7 + n.w * 0.3) * vert * fine;
                 c = mix(c, c * vec3(0.93, 0.85, 0.78), fl * 0.35);
               } else if (kind < 3.5) {                            // travertine: pits and a little rust
-                float pit = smoothstep(0.74, 0.82, romeNoise(sq * 13.0)) * fine;
-                c *= 1.0 - 0.3 * pit;
-                c = mix(c, c * vec3(1.05, 0.92, 0.78), smoothstep(0.55, 0.8, romeNoise(sq * 0.45 + 3.0)) * 0.5 * broad);
+                c *= 1.0 - 0.3 * smoothstep(0.74, 0.82, n.x) * fine;
+                c = mix(c, c * vec3(1.05, 0.92, 0.78), smoothstep(0.55, 0.8, n.y) * 0.5 * broad);
               } else if (kind < 4.5) {                            // marble: veins, clean and bright
-                float v1 = 1.0 - abs(romeNoise(sq * 1.6) * 2.0 - 1.0);
-                float v2 = 1.0 - abs(romeNoise(sq * 4.7 + 4.0) * 2.0 - 1.0);
-                c *= 1.0 - 0.22 * smoothstep(0.93, 0.99, v1) * fine - 0.12 * smoothstep(0.94, 0.99, v2) * fine;
-                c *= 1.04;
+                vec2 v = 1.0 - abs(n.xy * 2.0 - 1.0);
+                c *= 1.04 * (1.0 - 0.22 * smoothstep(0.93, 0.99, v.x) * fine - 0.12 * smoothstep(0.94, 0.99, v.y) * fine);
               } else if (kind < 5.5) {                            // basalt: polished where feet and wheels pass, dark in the gaps
-                float pol = romeNoise(sq * 0.35) * 0.65 + romeNoise(sq * 1.7) * 0.35;
-                c *= 0.88 + 0.3 * smoothstep(0.35, 0.8, pol) * broad;
+                c *= 0.88 + 0.3 * smoothstep(0.35, 0.8, n.x * 0.65 + n.y * 0.35) * broad;
               } else if (kind < 6.5) {                            // timber: grain
-                vec2 gq = vert > 0.5 ? vec2(sq.x * 26.0, vWorld.y * 1.5) : vec2(vWorld.x * 1.5, vWorld.z * 26.0);
-                float gr = romeNoise(gq) * 0.65 + romeNoise(gq * 2.3 + 1.7) * 0.35;
-                c *= 1.0 + 0.5 * (gr - 0.5) * fine;
-                c *= 0.92 + 0.16 * romeNoise(sq * 0.8);
+                c *= 1.0 + 0.5 * (n.x * 0.65 + n.y * 0.35 - 0.5) * fine;
+                c *= 0.92 + 0.16 * n.z;
               } else if (kind < 7.5) {                            // bronze and gilt: patina in the recesses, gilding stays bright
                 bool gilt = c.r > c.b * 2.0;
-                float pt = smoothstep(0.58, 0.82, romeNoise(sq * 2.5 + 8.0)) * broad;
-                c = mix(c, c * vec3(0.55, 1.05, 0.9), pt * (gilt ? 0.12 : 0.5));
-              } else if (kind > 8.1 && kind < 8.4) {              // gravel: what is worn off comes with the occlusion (world/roads.js)
-                c = GRAVEL;
+                c = mix(c, c * vec3(0.55, 1.05, 0.9), smoothstep(0.58, 0.82, n.x) * broad * (gilt ? 0.12 : 0.5));
               } else if (kind < 8.5) {                            // ground, sand, moss: dapple at the foot
-                float d = romeNoise(vWorld.xz * 2.1) * 0.5 + romeNoise(vWorld.xz * 7.3 + 2.0) * 0.5;
-                c *= 1.0 + (d - 0.5) * 0.28 * fine;
+                c *= 1.0 + (n.x * 0.5 + n.y * 0.5 - 0.5) * 0.28 * fine;
               } else {                                            // ashlar, cliff, concrete: streaks and stains
-                float st = romeNoise(vec2(sq.x * 0.6, vWorld.y * 0.1));
-                c *= 1.0 - 0.2 * smoothstep(0.5, 0.85, st) * vert * broad;
-                c *= 0.93 + 0.14 * romeNoise(sq * 3.0) * fine;
+                c *= 1.0 - 0.2 * smoothstep(0.5, 0.85, n.x) * vert * broad;
+                c *= 0.93 + 0.14 * n.y * fine;
               }
               diffuseColor.rgb = c;
             }`;
@@ -972,7 +976,8 @@
       uWearBox: wearBox,
     };
     if (Rome.DepthLight) Object.assign(uniforms, Rome.DepthLight.mirror);
-    const painted = opt.steep || opt.windows; // the ground, and what the chunks lay on it
+    const plan = opt.windows && !opt.plain; // the chunks
+    const painted = opt.steep || plan; // the ground, and what the chunks lay on it
     const rooms = opt.windows && opt.far; // rooms behind windows and doorways (render/openings.js)
     if (opt.river) Object.assign(uniforms, Rome.riverwater.uniforms);
     if (opt.steep && !opt.track) Object.assign(uniforms, Rome.country.carpet);
@@ -986,7 +991,8 @@
         .replace('#include <common>', `#include <common>
           attribute vec3 aTex;
           ${opt.occlusion ? 'attribute float aAo; varying float vAo;' : ''}
-          ${opt.windows ? 'uniform float uShopShut; uniform float uShopLamp; flat varying float vMark; flat varying float vPaint; flat varying float vLane; flat varying float vOrnament;' : ''}
+          ${opt.windows ? 'uniform float uShopShut; uniform float uShopLamp; flat varying float vMark;' : ''}
+          ${plan ? 'flat varying float vPaint; flat varying float vLane; flat varying float vOrnament;' : ''}
           ${opt.sway ? 'uniform float uTime; ' + SWAY : ''}
           varying vec2 vTexUv; flat varying float vTexLayer; varying float vSteep; varying float vTexDist; varying vec3 vWorld; varying vec3 vWN;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1009,9 +1015,9 @@
           ${opt.windows ? `// Shops (the marks of Rome.shoplife.MARK, in sixteenths of the layer): shutters that are down and lamps that
           // are out are folded away to a point outside the view, so neither costs a fragment.
           vMark = floor(fract(aTex.z) * 16.0 + 0.5);
-          vPaint = abs(fract(aTex.z) * 16.0 - ${Rome.schema.PAINTABLE.toFixed(2)}) < 0.1 ? 1.0 : 0.0; // a floor that paint may replace
+          ${plan ? `vPaint = abs(fract(aTex.z) * 16.0 - ${Rome.schema.PAINTABLE.toFixed(2)}) < 0.1 ? 1.0 : 0.0; // a floor that paint may replace
           vOrnament = abs(fract(fract(aTex.z) * 16.0) - ${Rome.ornament.MARK.toFixed(2)}) < 0.03 && aTex.z > -0.5 ? 1.0 : 0.0; // painted marble (render/ornament.js)
-          vLane = abs(fract(aTex.z) * 16.0 - ${Rome.schema.LANE_GROUND.toFixed(2)}) < 0.03 ? 1.0 : 0.0; // the ground of a lane
+          vLane = abs(fract(aTex.z) * 16.0 - ${Rome.schema.LANE_GROUND.toFixed(2)}) < 0.03 ? 1.0 : 0.0; // the ground of a lane` : ''}
           if ((vMark > 3.5 && vMark < 6.5 && uShopShut < (vMark - 3.0) * 0.25) || (vMark > 2.5 && vMark < 3.5 && uShopLamp < 0.05)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);` : ''}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>
@@ -1029,8 +1035,9 @@
           ${opt.windows ? TILE_GLSL().replace(/TILE_LAYER/g, layerOf('tile').toFixed(1)) : ''}
           ${painted ? PAINT_GLSL + LOOK_GLSL() : ''}
           ${opt.track ? TRACK_GLSL.replace(/SOIL_LAYER/g, layerOf(USES.ground[0]).toFixed(1)).replace(/SOIL_SCALE/g, (1 / USES.ground[1]).toFixed(4)) : ''}
-          ${opt.windows ? LANE_GLSL().replace(/SMALL_LAYER/g, layerOf(USES.lane_basalt[0]).toFixed(1)).replace(/SMALL_SCALE/g, (1 / USES.lane_basalt[1]).toFixed(4)) : ''}
-          ${opt.windows ? `flat varying float vMark; flat varying float vPaint; flat varying float vLane; flat varying float vOrnament;
+          ${plan ? LANE_GLSL().replace(/SMALL_LAYER/g, layerOf(USES.lane_basalt[0]).toFixed(1)).replace(/SMALL_SCALE/g, (1 / USES.lane_basalt[1]).toFixed(4)) : ''}
+          ${plan ? 'flat varying float vPaint; flat varying float vLane; flat varying float vOrnament;' : ''}
+          ${opt.windows ? `flat varying float vMark;
           const vec3 R_LAMP = ${A.vec3(P.lampGlow, 1)};` : ''}
           ${opt.open ? Rome.Openness.GLSL + Rome.Still.GLSL : ''}
           const vec3 R_WINDOW = ${A.vec3(P.windowGlow, 1)};
@@ -1056,21 +1063,30 @@
           ${rooms ? Rome.openings.head() : ''}
           ${opt.river ? Rome.riverwater.glsl() : ''}
           ${opt.steep && !opt.track ? Rome.country.carpetGlsl() : ''}
-          ${opt.windows ? Rome.ornament.head() : ''}`)
+          ${plan ? Rome.ornament.head() : ''}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
-          vec2 wdx = dFdx(vWorld.xz) * uFine.x, wdz = dFdy(vWorld.xz) * uFine.x; // outside the branch, where they are defined
+          vec2 pdx = dFdx(vWorld.xz), pdz = dFdy(vWorld.xz), wdx = pdx * uFine.x, wdz = pdz * uFine.x; // outside the branch, where they are defined
           float laneWater = 0.0;
           ${opt.water ? '' : `if (uWet > 0.0) wetHere = uWet${opt.open ? ' * romeRained(vWorld, normalize(vWN))' : ''};`}
           // Painted bricks lie along the wall whichever way it faces, so they are as long on a slanting wall as on a straight one.
           vec2 bq = (abs(vWN.y) < 0.7 ? vec2(dot(vWorld.xz, normalize(vec2(vWN.z, -vWN.x) + 1e-4)), vWorld.y) : vWorld.xz) * ${(1 / USES.brick[1]).toFixed(4)};
           vec2 bdx = dFdx(bq) * uFine.x, bdy = dFdy(bq) * uFine.x;
           ${opt.windows ? 'vec2 rdx = dFdx(vTexUv) * uFine.x, rdy = dFdy(vTexUv) * uFine.x;' : ''}
-          if (vTexLayer > -0.5) {
-            vec2 tuv = ${opt.track ? `vWorld.xz * ${(1 / USES.ground[1]).toFixed(4)}` : `${opt.windows ? `vLane > 0.5 ? vWorld.xz * ${(1 / USES.trampled[1]).toFixed(4)} : vOrnament > 0.5 ? bq * ${(USES.brick[1] / USES.marble[1]).toFixed(4)} : ` : ''}vTexUv + uScroll * uTime`};
-            float wk = uKind[int(vTexLayer + 0.5)];
-            bool bricks = wk > 1.1 && wk < 1.4, tiles = wk > 1.4 && wk < 1.5, roofed = ${opt.windows ? 'tiles && vWN.y > 0.15' : 'false'};
-            vec3 t = bricks ? romeBricks(bq, floor(vTexLayer + 0.5), bdx, bdy) : tiles ? vec3(0.5) : texture(uTexArray, vec3(tuv, vTexLayer), uFine.y).rgb;
-            if (uSteepLayer > -0.5) {
+          // What the point is made of: its own texture layer, unless other ground is painted on it.
+          float layer = vTexLayer, scale = 1.0;
+          vec3 laid = vec3(1.0);
+          bool painted = false, natural = false;
+          int look = 0;
+          ${painted ? PAINT_HERE_GLSL.replace(/PAINT_HERE/g, plan ? 'vPaint > 0.5' : 'true').replace('NATURAL_AS_IS', plan ? 'false' : 'true') : ''}
+          if (layer > -0.5) {
+            vec2 tuv = ${opt.track ? `vWorld.xz * ${(1 / USES.ground[1]).toFixed(4)}` : `${plan ? `vLane > 0.5 ? vWorld.xz * ${(1 / USES.trampled[1]).toFixed(4)} : vOrnament > 0.5 ? bq * ${(USES.brick[1] / USES.marble[1]).toFixed(4)} : ` : ''}vTexUv + uScroll * uTime`};
+            float wk = uKind[int(layer + 0.5)];
+            bool bricks = !painted && wk > 1.1 && wk < 1.4, tiles = !painted && wk > 1.4 && wk < 1.5, roofed = ${opt.windows ? 'tiles && vWN.y > 0.15' : 'false'};
+            ${painted ? `if (natural || look == ${PAINT_LOOKS.gravel} || look == ${PAINT_LOOKS.rock} || ${opt.steep ? '!painted' : '(!painted && wk > 8.1 && wk < 8.4)'}) earthHere = romeEarth(vWorld.xz);
+            if (natural) laid = uGround * earthHere;` : opt.windows ? 'if (wk > 8.1 && wk < 8.4) earthHere = romeEarth(vWorld.xz);' : ''}
+            vec3 t = painted ? textureGrad(uTexArray, vec3(vWorld.xz * scale, layer), pdx * scale, pdz * scale).rgb
+              : bricks ? romeBricks(bq, floor(layer + 0.5), bdx, bdy) : tiles ? vec3(0.5) : texture(uTexArray, vec3(tuv, layer), uFine.y).rgb;
+            if (uSteepLayer > -0.5 && !painted) {
               vec3 s = texture(uTexArray, vec3(tuv * uSteepScale, uSteepLayer), uFine.y).rgb;
               t = mix(t, s, smoothstep(0.02, 0.10, vSteep));
             }
@@ -1079,28 +1095,34 @@
             // large takes over (at that distance it looks the size the fine one does close by),
             // and only that melts into the plain colour, much further off.
             float texNear = 1.0 - smoothstep(uFade.x, uFade.y, vTexDist);
-            vec3 coarse = bricks || tiles || (wk > 9.1 && wk < 9.4) ? vec3(0.5) : texture(uTexArray, vec3(tuv * 0.25, vTexLayer), uFine.y).rgb; // no giant bricks, tiles or blocks: an even wall
+            vec3 coarse = painted ? textureGrad(uTexArray, vec3(vWorld.xz * scale * 0.25, layer), pdx * scale * 0.25, pdz * scale * 0.25).rgb
+              : bricks || tiles || (wk > 9.1 && wk < 9.4) ? vec3(0.5) : texture(uTexArray, vec3(tuv * 0.25, layer), uFine.y).rgb; // no giant bricks, tiles or blocks: an even wall
             coarse = mix(vec3(0.5), coarse, 0.7 * (1.0 - smoothstep(uFade.z, uFade.w, vTexDist)));
-            t = mix(mix(coarse, t, texNear), vec3(0.5), uCalm);
+            t = mix(mix(coarse, t, texNear), vec3(0.5), painted ? 0.0 : uCalm);
+            if (painted) diffuseColor.rgb = laid;
             // Water is one clear tone; its ripples are normals, worked out in the sheen below.
             if (wk < 9.5 || uScroll.x > 0.05) diffuseColor.rgb *= t * 2.0;
+            ${painted ? `if (look > ${PAINT_LOOKS.gravel}) diffuseColor.rgb = romeLook(look, diffuseColor.rgb, t, vWorld.xz, texNear, max(length(pdx), length(pdz)), laneWater);` : ''}
             ${opt.water ? '' : `// No large surface is one even tone: weathering, damp and patching, over about 25 m and 5 m.
             vec2 mp = vWorld.xz + vWorld.y * vec2(0.37, 0.61);
             float mv = romeNoise(mp * 0.041) * 0.6 + romeNoise(mp * 0.19 + 7.3) * 0.4;
             diffuseColor.rgb *= wk > 9.5 ? 1.0 : 0.87 + 0.26 * mv;
-            ${PROCEDURAL.replace('TILES', opt.windows ? 'diffuseColor.rgb *= mix(romeTiles(vTexUv, rdx, rdy, normalize(vWN), max(vColor.rgb, vec3(0.002))), vec3(1.0), 0.6 * uCalm);' : '').replace('GRAVEL', opt.windows // the colour of the vertices is multiplied in later (color_fragment), and the earth has its own
-              ? 'romeGravel(c * vColor.rgb, t, vWorld.xz, 1.0 - vAo, 0.87 + 0.26 * mv, texNear, wdx, wdz) / max(vColor.rgb, vec3(0.002))' : 'c')}`}
-            ${opt.windows ? 'if (vLane > 0.5) diffuseColor.rgb = romeLane(diffuseColor.rgb * vColor.rgb, t, vWorld.xz, vTexUv.x, vTexUv.y, vAo, wdx, wdz, laneWater) / max(vColor.rgb, vec3(0.002));' : ''}
+            ${PROCEDURAL.replace('TILES', opt.windows ? 'diffuseColor.rgb *= mix(romeTiles(vTexUv, rdx, rdy, normalize(vWN), max(vColor.rgb, vec3(0.002))), vec3(1.0), 0.6 * uCalm);' : '').replace('GRAVEL', !painted && !opt.windows ? '' : opt.windows // the colour of the vertices is multiplied in later (color_fragment), and the earth has its own
+              ? `vec3 own = painted ? vec3(1.0) : vColor.rgb;
+              diffuseColor.rgb = romeGravel(diffuseColor.rgb * own, t, vWorld.xz, painted ? 0.0 : 1.0 - vAo, 0.87 + 0.26 * mv, texNear, wdx, wdz) / max(own, vec3(0.002));`
+              : 'if (painted) diffuseColor.rgb = romeGravel(diffuseColor.rgb, t, vWorld.xz, 0.0, 0.87 + 0.26 * mv, texNear, wdx, wdz);')}`}
+            ${plan ? 'if (vLane > 0.5) diffuseColor.rgb = romeLane(diffuseColor.rgb * vColor.rgb, t, vWorld.xz, vTexUv.x, vTexUv.y, vAo, wdx, wdz, laneWater) / max(vColor.rgb, vec3(0.002));' : ''}
             // Rain darkens what it falls on, the more so on porous stone, earth and plaster.
-            ${opt.water ? '' : 'diffuseColor.rgb *= 1.0 - 0.3 * wetHere * (wk > 9.5 ? 0.0 : (wk > 3.5 && wk < 7.5 ? 0.55 : 1.0));'}
-            ${opt.steep ? `diffuseColor.rgb *= romeEarth(vWorld.xz);` : ''}
+            ${opt.water ? '' : 'diffuseColor.rgb *= 1.0 - 0.3 * wetHere * (painted ? 1.0 : wk > 9.5 ? 0.0 : (wk > 3.5 && wk < 7.5 ? 0.55 : 1.0));'}
+            ${opt.steep ? 'if (!painted) diffuseColor.rgb *= earthHere;' : ''}
+            laid = diffuseColor.rgb;
           }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          ${painted ? PAINT_COLOR.replace(/PAINT_HERE/g, opt.windows ? 'vPaint > 0.5' : 'true').replace('NATURAL_AS_IS', opt.windows ? 'false' : 'true') : ''}
+          ${painted ? 'if (painted) diffuseColor.rgb = laid; // the colour of the corners is that of what it covers' : ''}
           ${opt.steep && !opt.track ? 'diffuseColor.rgb = romeCarpet(diffuseColor.rgb, vWorld.xz, max(length(wdx), length(wdz)) / uFine.x);' : ''}
           ${opt.track ? 'diffuseColor = romeTrack(vWorld.xz, vTexUv.x, vTexUv.y, wdx, wdz);' : ''}
           ${rooms ? Rome.openings.color() : ''}
-          ${opt.windows ? Rome.ornament.color : ''}`)
+          ${plan ? Rome.ornament.color : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           ${opt.windows ? `if (roofLean != vec3(0.0)) { // the round of the covers of a tiled roof
             float rl = min(dot(roofLean, roofLean), 0.95);
@@ -1151,7 +1173,7 @@
             ${opt.open ? 'vec2 opened = romeOpenness(vWorld, rn); float sees = seenHere = opened.x;' : 'float sees = 1.0;'}
             ${opt.occlusion ? '' : `reflectedLight.indirectDiffuse *= ${opt.open ? 'romeSkySeen(sees, vWorld, rn)' : 'sees'};`}
             ${opt.occlusion ? `// The model's own occlusion or the city's, whichever shuts the point in more: they measure the same thing.
-            float ao = rk > 8.1 && rk < 8.4${opt.windows ? ' || vLane > 0.5' : ''} ? 1.0 : vAo; // gravel and the lanes say something else with it
+            float ao = rk > 8.1 && rk < 8.4${plan ? ' || vLane > 0.5' : ''} ? 1.0 : vAo; // gravel and the lanes say something else with it
             float open = min(ao, sees);
             ${opt.open ? 'open = romeSkySeen(open, vWorld, rn);' : ''}
             // A shop is open to the street over nearly its whole front, and the bright paving throws the day back in: its
@@ -1197,10 +1219,9 @@
               vec2 wp = vWorld.xz;
               float wt = uTime;
               vec2 q1 = wp * 1.9 + vec2(0.35, 0.22) * wt, q2 = wp * 4.3 + vec2(-0.5, 0.3) * wt, q3 = wp * 9.0 + vec2(0.2, -0.6) * wt;
-              const vec2 e = vec2(0.06, 0.0);
-              vec2 sl = vec2(romeNoise(q1 + e.xy) - romeNoise(q1 - e.xy), romeNoise(q1 + e.yx) - romeNoise(q1 - e.yx)) * 0.9
-                      + vec2(romeNoise(q2 + e.xy) - romeNoise(q2 - e.xy), romeNoise(q2 + e.yx) - romeNoise(q2 - e.yx)) * 0.6
-                      + (vec2(romeNoise(q3 + e.xy) - romeNoise(q3 - e.xy), romeNoise(q3 + e.yx) - romeNoise(q3 - e.yx)) * 0.35) * (1.0 - smoothstep(25.0, 90.0, vTexDist));
+              const vec4 ex = vec4(0.06, -0.06, 0.0, 0.0), ey = vec4(0.0, 0.0, 0.06, -0.06); // two points along and two across: how it slopes
+              vec4 w1 = romeNoise4(q1.x + ex, q1.y + ey, 4), w2 = romeNoise4(q2.x + ex, q2.y + ey, 4), w3 = romeNoise4(q3.x + ex, q3.y + ey, 4);
+              vec2 sl = (w1.xz - w1.yw) * 0.9 + (w2.xz - w2.yw) * 0.6 + (w3.xz - w3.yw) * 0.35 * (1.0 - smoothstep(25.0, 90.0, vTexDist));
               vec3 wv = normalize(cameraPosition - vWorld);
               if (uRain > 0.01) sl += romeRings(wp, wt) * uRain * 1.6 * (1.0 - smoothstep(12.0, 45.0, vTexDist)); // drops falling in it
               vec3 wn = normalize(vec3(-sl.x * 0.5 * wd, 1.0, -sl.y * 0.5 * wd));
@@ -1222,7 +1243,7 @@
             }
           }`);
     };
-    material.customProgramCacheKey = () => 'rome-textured-' + ['steep', 'track', 'occlusion', 'far', 'open', 'water', 'river', 'windows'].map((k) => (opt[k] ? 1 : 0)).join('');
+    material.customProgramCacheKey = () => 'rome-textured-' + ['steep', 'track', 'occlusion', 'far', 'open', 'water', 'river', 'windows', 'plain'].map((k) => (opt[k] ? 1 : 0)).join('');
     material.needsUpdate = true;
     return material;
   }

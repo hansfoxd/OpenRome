@@ -51,7 +51,7 @@
 
       // Soft shadows from the sun, in a box that follows the camera.
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
       // The picture is drawn at its true brightness and brought to the screen
       // by render/post.js. Without floating point targets (or with ?nopost)
       // it is drawn straight to the screen with the renderer's own filmic curve.
@@ -173,7 +173,7 @@
       const tex = Rome.textures;
       const far = this.farShadow, open = this.openness, sky = this.skyMaps;
       tex.install(this.planMaterial, this.renderer, { far, open, sky, occlusion: true, windows: true, sway: true });
-      tex.install(this.propMaterial, this.renderer, { far, open, sky, occlusion: true, windows: true, sway: true });
+      tex.install(this.propMaterial, this.renderer, { far, open, sky, occlusion: true, windows: true, sway: true, plain: true });
       tex.install(this.groundMaterial, this.renderer, { far, open, sky, steep: true });
       tex.install(this.trackMaterial, this.renderer, { far, open, sky, steep: true, track: true });
       if (this.post && this.post.light) this.post.light.render = this;
@@ -458,6 +458,31 @@
         over(ctx);
       }
       return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('the browser could not make the picture'))), 'image/png'));
+    }
+
+    /**
+     * Has the browser make the shader programs of all that is in the scene, one at a time, before the first picture needs
+     * them all at once. `onStep(done, total)` is awaited before each. On Windows the browser hands them to Microsoft's
+     * compiler, which takes many seconds over the long ones (GLSL in atmosphere.js); elsewhere this is soon over.
+     */
+    async prepare(onStep) {
+      const r = this.renderer, kinds = new Map();
+      if (this.leaves) this.leaves.update(this.camera.position); // makes its meshes when it is first asked
+      this.scene.traverse((o) => {
+        for (const m of o.material ? [].concat(o.material) : []) {
+          const key = [m.uuid, !!o.isInstancedMesh, !!o.instanceColor, !!o.receiveShadow].join(); // each has a program of its own
+          if (!kinds.has(key)) kinds.set(key, { object: o, material: m });
+        }
+      });
+      let n = 0;
+      for (const { object, material } of kinds.values()) {
+        await onStep(n++, kinds.size);
+        r.setRenderTarget(this.post ? this.post.sceneTarget : null); // the program also depends on what is drawn on
+        r.compile(object, this.camera, this.scene);
+        r.setRenderTarget(null);
+        const program = r.properties.get(material).currentProgram;
+        if (program) program.getUniforms(); // waits until it is made
+      }
     }
 
     /** Draws the next frame; without the signs while `clean` is set (the photo mode, ui/photo.js). */

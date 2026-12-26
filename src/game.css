@@ -114,6 +114,9 @@ a { color: inherit; }
 .ui-choice.citymap-sizes button { padding: 4px 7px; }
 #loading-stage { margin: 0; min-height: 1.4em; font-size: 18px; }
 #loading-stage.loading-error { color: #ff8a6a; }
+#loading-wait { margin: 6px 0 0; font-size: 14px; color: #c9c7c1; animation: breathe 2.4s ease-in-out infinite alternate; }
+#loading-wait:empty { display: none; }
+@keyframes breathe { to { opacity: 0.55; } }
 #signature { position: absolute; right: 48px; bottom: 32px; margin: 0; font-size: 14px; line-height: 1; color: #a9a9a6; pointer-events: none; }
 
 /* ---- exploring interface ---- */

@@ -44,7 +44,7 @@
       const total = Math.max(1, near(s.queue));
       s.finish(); // `update` has begun the nearest one
       while (s.queue.length && s.queue[s.queue.length - 1].d <= NEAR) {
-        report('chunks', 0.82 + 0.18 * (1 - near(s.queue) / total));
+        report('chunks', 0.82 + 0.1 * (1 - near(s.queue) / total));
         await paint();
         const start = performance.now();
         do {
@@ -52,6 +52,8 @@
           s.build(chunk, level);
         } while (s.queue.length && s.queue[s.queue.length - 1].d <= NEAR && performance.now() - start < 40);
       }
+      for (const system of [this.eye, this.sync]) system.update(0, this.world); // what has been built goes into the scene, seen from where the player stands
+      await this.render.prepare((done, all) => { report('graphics', 0.92 + 0.08 * (done / all)); return paint(); });
       report('ready', 1);
       await paint();
     }
@@ -124,7 +126,7 @@
       const services = { plan: this.plan, terrain: this.terrain, tracks: this.tracks, input: this.input, factories: this.factories, streaming: this.streaming,
         flight: body, render: this.render, session: this.edits, props: this.props, fences: this.fences, water: () => this._drawWater() };
       for (const Mode of [S.BuildEditSystem, S.RoadEditSystem, S.AreaEditSystem, S.FillEditSystem, S.FillOverrideEditSystem, S.PaintEditSystem, S.PropEditSystem, S.RecordEditSystem, S.TerrainEditSystem, S.FenceEditSystem]) w.addSystem(new Mode(services));
-      w.addSystem(new S.CameraSystem(this.render));
+      this.eye = w.addSystem(new S.CameraSystem(this.render));
       w.addSystem(new S.PropSystem(this.props, this.render));
       w.addSystem(new S.FenceSystem(this.fences, this.render));
       // The words on walls, shops and tombs (render/writing.js).
@@ -159,7 +161,7 @@
       w.addSystem(new S.TravelMarkSystem(this.travelMark, this.terrain, this.render, this.travel, this.edits, this.factories));
       this.translation = w.addSystem(new S.TranslationSystem(this)); // the English of a text, above it
       this.overlay = w.addSystem(new S.ProvenanceOverlaySystem());
-      w.addSystem(new S.RenderSyncSystem(this.render));
+      this.sync = w.addSystem(new S.RenderSyncSystem(this.render));
 
       yield step('meshes', 0.74);
       // World.

@@ -17,8 +17,8 @@
     loading.set(0.01, 'data');
     return game.load((stage, at) => loading.set(at, stage));
   }).then(() => {
-    loading.done();
-    run();
+    // The loading screen goes once the first picture is drawn: `run` has asked for it, and this comes right after it.
+    try { run(); } finally { requestAnimationFrame(() => loading.done()); }
   }, (err) => {
     const report = window.RomeReport;
     report.add('start', err);

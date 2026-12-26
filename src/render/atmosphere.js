@@ -107,6 +107,7 @@
     uFlash: V3(0, 0, 0), // lightning: the way to it, as long as it is bright
     uBow: { value: 0 }, // the rainbow after a shower
     uCalm: { value: 0 }, // how far the pattern of walls and paving fades into its colour (render/looks.js)
+    uNought: { value: 0 }, // always 0: added to the end of a loop it keeps the compiler from writing the loop out (`glsl`)
   };
   const UNIFORM_DECL = Object.keys(uniforms).map((k) => {
     const v = uniforms[k].value;
@@ -123,6 +124,11 @@
     return 'vec3(' + f(color.r * k) + ', ' + f(color.g * k) + ', ' + f(color.b * k) + ')';
   }
 
+  /**
+   * On Windows the browser hands every shader to Microsoft's compiler, whose time grows with the cube of the shader's length: the
+   * materials of the city once took it three minutes. So what is long is written once: what several branches need is worked out before or after
+   * them from numbers they choose, and four noises are one loop (`romeNoise4`). Keep it so when something is added.
+   */
   function glsl() {
     const s = settings;
     return `
@@ -140,15 +146,29 @@
       const float R_CLOUD_H = ${f(CLOUD_HEIGHT)};
 
       float romeHash(vec2 p) {
-        vec3 q = fract(vec3(p.xyx) * 0.1031);
-        q += dot(q, q.yzx + 33.33);
-        return fract((q.x + q.y) * q.z);
+        vec2 q = fract(p * 0.1031);
+        q += q.x * (q.x + 2.0 * q.y + 66.66) + 33.33 * q.y;
+        return fract((q.x + q.y) * q.x);
       }
+      /** The hashes of the four corners of a cell, all at once, and between them. */
       float romeNoise(vec2 p) {
-        vec2 i = floor(p), u = fract(p);
+        vec2 i = floor(p), u = p - i;
         u = u * u * (3.0 - 2.0 * u);
-        return mix(mix(romeHash(i), romeHash(i + vec2(1.0, 0.0)), u.x),
-                   mix(romeHash(i + vec2(0.0, 1.0)), romeHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        vec4 q = fract(i.xyxy * 0.1031 + vec4(0.0, 0.0, 0.1031, 0.1031)), a = q.xzxz, b = q.yyww, s = a * (a + 2.0 * b + 66.66) + 33.33 * b;
+        a += s;
+        vec4 h = fract((a + (b + s)) * a);
+        vec2 m = mix(h.xz, h.yw, u.x);
+        return mix(m.x, m.y, u.y);
+      }
+      /** The noise at the first (count) of the places (x.x, y.x), (x.y, y.y), ...; 0 for the others. */
+      vec4 romeNoise4(vec4 x, vec4 y, int count) {
+        vec4 n = vec4(0.0), one = vec4(1.0, 0.0, 0.0, 0.0);
+        count += int(uNought);
+        for (int i = 0; i < count; i++) {
+          n += one * romeNoise(vec2(x.x, y.x));
+          one = one.wxyz; x = x.yzwx; y = y.yzwx;
+        }
+        return n;
       }
       /** Cloud: the low layer, a function of the point on the layer (metres) so that sky and ground agree. 0 clear, 1 solid. */
       float romeCloudLow(vec2 p) {

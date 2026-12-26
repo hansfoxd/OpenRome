@@ -39,7 +39,12 @@
     systems: 'Raising the world',
     meshes: 'Building terrain and the Tiber',
     chunks: 'Building the city around you',
+    graphics: 'Preparing the graphics',
     ready: 'Ready',
+  };
+  // Stages that can stand still for long, and what to say of it.
+  const WAITS = {
+    graphics: /Windows/.test(navigator.userAgent) ? 'On Windows this can take a minute or two, and the screen may stand still. The city appears by itself.' : '',
   };
 
   let shown = 0;
@@ -75,6 +80,8 @@
         Array.from(columns.children).forEach((c, i, all) => c.classList.toggle('lit', shown >= (i + 1) / all.length));
       }
       if (text) text.textContent = (STAGES[stage] || stage) + (shown < 1 ? '…' : '');
+      const wait = el('loading-wait');
+      if (wait) wait.textContent = WAITS[stage] || '';
       log(stage, STAGES[stage] || stage);
     },
     /** Fades out, then removes the overlay and calls `then`. */

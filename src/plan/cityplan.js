@@ -618,7 +618,7 @@
       }
       this._roadMemo = live ? this._roadMemo || {} : null; // the streets that are not dragged stay as they are
       this._indexStreets(this._roadMemo);
-      this._indexWalls(); // gates stand square to their road
+      this._indexWalls(); // gates stand square to their road; the piers of the arcades step out of a changed street with the next load
       const changed = [];
       this._roadsWere = this._roadSignatures();
       for (const [key, now] of this._roadsWere) if ((before.get(key) || '') !== now) changed.push(key);
@@ -672,6 +672,16 @@
           dir = [-way.axis[1] * out, way.axis[0] * out];
           at = way.at;
         }
+        const over = walled ? null : this._arcadeOver(r.position);
+        if (over) { // one of the arches of an aqueduct: it stands in the line of the piers, and its road is drawn through it
+          const s = over.dir[0] * dir[0] + over.dir[1] * dir[1] < 0 ? -1 : 1;
+          dir = [over.dir[0] * s, over.dir[1] * s];
+          at = over.at;
+        }
+        if (Number.isFinite(r.outwardDeg)) {
+          const h = (r.outwardDeg * Math.PI) / 180;
+          if (dir[1] * Math.sin(h) + dir[0] * Math.cos(h) < 0) dir = [-dir[0], -dir[1]];
+        }
         frames.push({ record: r, at, dir, structures, design: Rome.schema.gateDesign(r, structures) });
       }
       const drawn = frames.filter((f) => Rome.schema.gateShown(f.record));
@@ -720,6 +730,22 @@
       }
     }
 
+    /** The arcade that runs over the point `p` (within half its width): { at: the point of its line, dir }, or null. */
+    _arcadeOver(p) {
+      for (const r of this._records.aqueducts) {
+        if (r.structure !== 'arcade' || !Array.isArray(r.points) || !r.points.every(Rome.schema.isPoint)) continue;
+        for (let i = 1; i < r.points.length; i++) {
+          const a = r.points[i - 1], b = r.points[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (!len) continue;
+          const dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+          const s = (p[0] - a[0]) * dir[0] + (p[1] - a[1]) * dir[1];
+          if (s < 0 || s > len || Math.abs((p[0] - a[0]) * dir[1] - (p[1] - a[1]) * dir[0]) > (r.width || 2) / 2) continue;
+          return { at: [a[0] + dir[0] * s, a[1] + dir[1] * s], dir };
+        }
+      }
+      return null;
+    }
+
     /** Whether (x, z) is in the opening of a gate that stands, or in line with it just before or behind. */
     inGateway(x, z) {
       return this.gateways.some(({ at, dir, design }) => {
@@ -729,11 +755,83 @@
     }
 
     /**
+     * Where the piers of an arcade stand on its straight piece from `p` to `q` (`len` m long): m from `p`, both ends included.
+     * They stand evenly, a bay apart. Where one of them would stand in a street, the two beside that street stand at its
+     * edges instead, with a wider arch over it, and the others are spread evenly again between those. An arch of a city
+     * gate that the arcade runs over gets a bay of its own length, so that the piers stand on its shoulders.
+     */
+    _joints(r, p, q, len) {
+      const bay = r.bay || 8, evenly = (a, b) => {
+        const n = Math.max(1, Math.round((b - a) / bay));
+        return Array.from({ length: n }, (_, k) => a + ((b - a) * k) / n);
+      };
+      const even = evenly(0, len).concat(len);
+      if (r.structure !== 'arcade' || !this.roads) return even;
+      const u = [(q[0] - p[0]) / len, (q[1] - p[1]) / len], hp = Math.min(r.pier || bay * 0.3, bay * 0.6) / 2, side = (r.width || 2) / 2;
+      const along = (x, z) => (x - p[0]) * u[0] + (z - p[1]) * u[1], across = (x, z) => (z - p[1]) * u[0] - (x - p[0]) * u[1];
+
+      const gates = [];
+      for (const g of this._records.gates) {
+        if (!Rome.schema.isPoint(g.position) || !Rome.schema.gateShown(g) || Math.abs(across(...g.position)) > side) continue;
+        const s = along(...g.position), half = Rome.schema.gateDesign(g, []).half - 0.05; // the pier beside it reaches just into its end
+        if (s - half > 0 && s + half < len) gates.push([s - half, s + half]);
+      }
+
+      // The stretches of the line where no pier may have its middle: a street's width, and half a pier each side.
+      const streets = [];
+      for (const e of this.roads.edges) {
+        const b = e.box, m = e.half + side;
+        if (e.unseen || !e.samples.length || Math.max(p[0], q[0]) < b[0] - m || Math.min(p[0], q[0]) > b[2] + m || Math.max(p[1], q[1]) < b[1] - m || Math.min(p[1], q[1]) > b[3] + m) continue;
+        const last = e.samples[e.samples.length - 1], line = [Object.assign({}, e.samples[0], { x: e.from.x, z: e.from.z }), ...e.samples, Object.assign({}, last, { x: e.to.x, z: e.to.z })];
+        const rim = line.map((s) => [s.half, -s.half].map((h) => [along(s.x + s.nx * h, s.z + s.nz * h), across(s.x + s.nx * h, s.z + s.nz * h)]));
+        let lo = Infinity, hi = -Infinity;
+        const end = () => { if (hi > lo && hi > 0 && lo < len) streets.push([lo - hp - 0.1, hi + hp + 0.1]); lo = Infinity; hi = -Infinity; };
+        for (let i = 1; i < rim.length; i++) {
+          let ring = [rim[i - 1][0], rim[i - 1][1], rim[i][1], rim[i][0]];
+          for (const t of [1, -1]) ring = ring.flatMap((a, k) => { // the part of it under the arcade
+            const c = ring[(k + 1) % ring.length], da = side - a[1] * t, dc = side - c[1] * t;
+            return (da >= 0 ? [a] : []).concat(da * dc < 0 ? [[a[0] + ((c[0] - a[0]) * da) / (da - dc), a[1] + ((c[1] - a[1]) * da) / (da - dc)]] : []);
+          });
+          if (!ring.length) end();
+          for (const a of ring) { lo = Math.min(lo, a[0]); hi = Math.max(hi, a[0]); }
+        }
+        end();
+      }
+      const widest = bay * 1.75, keep = [];
+      for (const s of streets.sort((a, b) => a[0] - b[0])) {
+        const was = keep[keep.length - 1];
+        if (gates.some((g) => s[0] < g[1] && s[1] > g[0])) continue;
+        if (was && s[0] < was[1] && Math.max(was[1], s[1]) - was[0] <= widest) was[1] = Math.max(was[1], s[1]);
+        else keep.push(s);
+      }
+      const holes = keep.filter((s) => s[1] - s[0] <= widest);
+      if (!gates.length && !holes.some((h) => even.some((s, k) => k && k < even.length - 1 && s > h[0] && s < h[1]))) return even;
+      for (const h of holes) { // a narrow street gets an arch like the others
+        const more = (bay - (h[1] - h[0])) / 2;
+        if (more > 0) { h[0] -= more; h[1] += more; }
+      }
+
+      const spans = gates.map((g) => g.concat(true)).concat(holes).sort((a, b) => a[0] - b[0]), least = bay * 0.6;
+      const fixed = [0];
+      for (let i = 0; i < spans.length; i++) {
+        const [a, b, gate] = spans[i], next = i + 1 < spans.length ? spans[i + 1][0] : len, was = fixed[fixed.length - 1];
+        if (a - was >= least || (gate && a > was) || b - was > widest) { if (a > was + 0.5) fixed.push(a); }
+        if (b < len && (gate || len - b >= least || len - fixed[fixed.length - 1] > widest) && b > fixed[fixed.length - 1] + 0.5) fixed.push(!gate && next < len && next - b < least && next > b ? (b + next) / 2 : b);
+      }
+      if (len - fixed[fixed.length - 1] > 0.5) fixed.push(len);
+      else fixed[fixed.length - 1] = len;
+      const out = [];
+      for (let i = 1; i < fixed.length; i++) out.push(...(spans.some((h) => fixed[i - 1] < (h[0] + h[1]) / 2 && fixed[i] > (h[0] + h[1]) / 2) ? [fixed[i - 1]] : evenly(fixed[i - 1], fixed[i])));
+      return out.concat(len);
+    }
+
+    /**
      * Cuts the aqueducts above ground into bays, pier to pier.
      *
      * Every corner of a line is a pier, and each straight piece between two
      * corners is cut into a whole number of bays as near the record's bay
-     * length as fits, so no bay cuts a corner. The channel level runs evenly
+     * length as fits, so no bay cuts a corner (`_joints`, which also keeps the
+     * piers out of the streets). The channel level runs evenly
      * from the record's start level to its end level along the whole line.
      * Where one stretch ends on the point where another starts, the two are
      * one run: no end wall is drawn between them and the corner is closed.
@@ -779,17 +877,17 @@
         for (let i = 0; i < pts.length - 1; i++) {
           const p = pts[i], q = pts[i + 1];
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-          const count = Math.max(1, Math.round(len / (r.bay || 8)));
+          const joints = this._joints(r, p, q, len), count = joints.length - 1;
           for (let k = 0; k < count; k++) {
-            const a = [p[0] + ((q[0] - p[0]) * k) / count, p[1] + ((q[1] - p[1]) * k) / count];
-            const b = [p[0] + ((q[0] - p[0]) * (k + 1)) / count, p[1] + ((q[1] - p[1]) * (k + 1)) / count];
+            const a = [p[0] + ((q[0] - p[0]) * joints[k]) / len, p[1] + ((q[1] - p[1]) * joints[k]) / len];
+            const b = [p[0] + ((q[0] - p[0]) * joints[k + 1]) / len, p[1] + ((q[1] - p[1]) * joints[k + 1]) / len];
             const firstOfRun = i === 0 && k === 0;
             const lastOfRun = i === pts.length - 2 && k === count - 1;
             const chunk = this._chunk(this.chunkCol((a[0] + b[0]) / 2), this.chunkRow((a[1] + b[1]) / 2), true);
             chunk.aqueductBays.push({
               record: r, a, b,
-              levelA: level(done + (len * k) / count),
-              levelB: level(done + (len * (k + 1)) / count),
+              levelA: level(done + joints[k]),
+              levelB: level(done + joints[k + 1]),
               // An open end gets an end wall. A joined end does not.
               first: firstOfRun && !joinedStart,
               last: lastOfRun && !joinedEnd,

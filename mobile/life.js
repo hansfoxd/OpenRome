@@ -198,7 +198,7 @@
       this.music = new Rome.Music(this.audio);
       this.system = new Rome.systems.AudioSystem({
         audio: this.audio, music: this.music, particles: this.particles, crowd: this.crowd, player: 1, collision: this.solids, terrain: me.terrain,
-        plan: { records: (kind) => (kind === 'waters' ? head.rivers : kind === 'landmarks' ? head.halls : []) }, regionTrack: { get current() { return life.here; } },
+        plan: { config: {}, records: (kind) => (kind === 'waters' ? head.rivers : kind === 'landmarks' ? head.halls : []) }, regionTrack: { get current() { return life.here; } },
       });
       this.system._ground = ({ x, z }) => this.ground(x, z);
     }

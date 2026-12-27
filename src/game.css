@@ -76,6 +76,15 @@ a { color: inherit; }
 .loading-bar i { display: block; width: 3%; height: 100%; background: var(--accent); transition: width 0.25s ease; }
 #start { position: relative; display: flex; gap: 12px; }
 #start { flex-wrap: wrap; }
+.start-sounds { flex: 1 0 100%; display: flex; gap: 12px; }
+.start-sounds .ui-button { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 52px; padding: 5px; font-size: 16px; color: #eceae4; background: #202327; border: 1px solid var(--line); border-radius: 26px; }
+.start-sounds .ui-button:hover { background: #33363b; }
+.start-sounds i { flex: none; display: grid; place-items: center; width: 40px; height: 40px; color: #fff; background: var(--accent); border-radius: 50%; }
+.start-sounds svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.start-sounds .under { stroke: #3d4147; stroke-width: 6; }
+.start-sounds :not(.off) > i :is(.under, .strike) { display: none; }
+.start-sounds .off { color: #b5b4b0; }
+.start-sounds .off i { background: #3d4147; }
 #start .start-go { flex: 1; height: 64px; font-size: 20px; font-weight: 600; color: #16181b; background: #eceae4; border: 0; border-radius: 32px; }
 #start .start-go:hover { background: #fff; }
 #start .start-go:disabled { opacity: 0.4; cursor: default; }
@@ -84,7 +93,7 @@ a { color: inherit; }
 #start .start-cog.on { box-shadow: 0 0 0 3px #16181b, 0 0 0 5px var(--accent); }
 .start-cog svg { display: block; width: 32px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
 #loading :is(button, canvas):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.start-options { position: absolute; z-index: 1; top: calc(100% + 16px); left: 0; right: 0; box-sizing: border-box; max-height: calc(50vh - 60px); overflow: auto; padding: 14px; font-size: 14px; background: #202327; border: 1px solid var(--line); border-radius: 12px; }
+.start-options { position: absolute; z-index: 1; top: calc(100% + 16px); left: 0; right: 0; box-sizing: border-box; max-height: calc(50vh - 136px); overflow: auto; padding: 14px; font-size: 14px; background: #202327; border: 1px solid var(--line); border-radius: 12px; }
 .start-options .start-lead { margin: 0 0 10px; font-size: 15px; }
 .start-options .ui-choice.citymap-sizes { align-self: auto; justify-content: space-between; gap: 0; }
 .start-options .ui-choice button { padding: 6px 5px; font-size: 12.5px; white-space: nowrap; color: #c9c7c1; }

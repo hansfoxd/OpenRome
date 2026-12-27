@@ -347,6 +347,7 @@
         { key: 'name', label: 'Latin name', type: 'text', required: true },
         { key: 'state', label: 'State in AD 211', type: 'select', options: WALL_STATES },
         { key: 'dateBuilt', label: 'Year the standing gate was built (AD, negative for BC)', type: 'int' },
+        { key: 'outwardDeg', label: 'Out of the city (degrees from north)', type: 'number', hint: 'Which of its two fronts looks out. Blank: worked out from the wall that meets it' },
       ].concat(identity, provenance),
     },
     landforms: {

@@ -224,7 +224,7 @@ The type "Route through a square" draws no paving: people take it and the square
 Save writes into `data/city/`; Save and reload also builds the paving, yards and trees round the changes again.
 A save is merged with what else was written to the same file since the page was opened (`src/plan/merge.js`).
 Behind the start screen, the loading screen and the cover of a journey a street of the Viminal at first light goes round, a silent film of 12 s (`src/loading.js`; `node tools/record/loading.js` makes it anew).
-The start screen has a button to enter and a cogwheel that opens the options: which part of the map to build, and whether with the generated neighbourhoods.
+The start screen has a button to enter and a cogwheel that opens the options: which part of the map to build, and whether with the generated neighbourhoods. Two switches turn the music and all other sound off and on (`src/audio/switches.js`): they move the same volumes as the sliders in the game.
 A new visit begins on foot in the Forum Romanum (`spawn` in `data/city/config.js`). The first time in a browser a word of welcome says what the city is built from and where to begin (`src/ui/welcome.js`); `?welcome` in the address shows it again.
 The map in its ring (`src/ui/ringmap.js`) is drawn from the plan data and the models, with what will be loaded in light; while the options are open its circles can be clicked, and the columns of the ring light up as the city loads. The part is a size
 from the Forum Romanum outwards (Forum, Centre, Inner city, Whole city) or squares of 284 m picked on the map there by clicking and

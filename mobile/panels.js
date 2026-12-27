@@ -1,6 +1,6 @@
 /**
  * What the phone page says in words: the word of welcome, the name of the building one looks at, the card about it, and the
- * options. The choices are kept in the browser (`phone.kept`); the mute is that of the game (audio/audio.js).
+ * options. The choices are kept in the browser (`phone.kept`); the sound is switched as on the start screen of the game (audio/switches.js).
  */
 (function (Rome) {
   'use strict';
@@ -13,6 +13,26 @@
   const kept = (phone.kept = { thumbs: false, people: true, full: true, music: false, passing: false, hour: 11, weather: 'clear' });
   try { const old = localStorage.getItem(STORE); if (old) Object.assign(kept, { thumbs: true }, JSON.parse(old)); } catch (e) { /* storage blocked */ }
   const keep = (phone.keep = (what) => { Object.assign(kept, what); try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch (e) { /* storage blocked */ } });
+
+  // The music and the other sound, each by itself, in the word of welcome and in the options. Before the city is there it is only kept, and the city begins
+  // with it. With both off the mute is on too, so that the sound costs nothing.
+  let switches = new Rome.SoundSwitches();
+  const heard = (which) => switches.on(which) && (which === 'sound' || kept.music);
+  function hear(which, on) {
+    if (which === 'music') { keep({ music: on }); switches.of.music.hushed = !on; }
+    if (on || which === 'sound') switches.set(which, on);
+    if (!heard('music') && !heard('sound')) switches.audio.setMuted(true);
+    tellHeard();
+  }
+  function tellHeard() {
+    for (const which of ['music', 'sound']) {
+      const on = heard(which), b = document.querySelector('[data-heard="' + which + '"]');
+      for (const e of [b, $(which)]) e.setAttribute('aria-checked', on);
+      b.querySelector('span').textContent = (which === 'music' ? 'Music' : 'Sound') + (on ? '' : ' off');
+    }
+  }
+  for (const which of ['music', 'sound']) for (const b of [$(which), document.querySelector('[data-heard="' + which + '"]')]) b.addEventListener('click', () => hear(which, !heard(which)));
+  tellHeard();
 
   // It can be read while the city loads.
   $('enter').addEventListener('click', () => { $('welcome').hidden = true; });
@@ -55,8 +75,6 @@
       };
       const { audio, music } = life;
       flip('people', () => life.on, (on) => { life.setPeople(on); keep({ people: on }); });
-      flip('sound', () => !audio.muted, (on) => audio.setMuted(!on));
-      flip('music', () => !music.hushed, (on) => { music.hushed = !on; keep({ music: on }); });
       flip('passing', () => sky.clock > 0, (on) => { sky.clock = on ? 1 : 0; keep({ passing: on, hour: sky.hour }); });
       flip('sure', () => sure.value, (on) => { sure.value = on ? 1 : 0; $('grades').hidden = !on; });
       this._legend();
@@ -64,8 +82,9 @@
       $('more').addEventListener('click', () => { about.textContent = usual; });
       $('writing').addEventListener('click', () => { if (walls.write()) show(); else about.textContent = 'No wall is near enough. Go up to one, point the dot at it and try again'; });
       flip('speed', () => !$('stats').hidden, (on) => { $('stats').hidden = !on; });
+      switches = new Rome.SoundSwitches(audio, music);
       music.hushed = !kept.music;
-      $('music').setAttribute('aria-checked', kept.music);
+      tellHeard();
       if (!kept.people) { life.setPeople(false); $('people').setAttribute('aria-checked', false); }
 
       $('time').addEventListener('input', () => { sky.setHour(+$('time').value); this.tick(); });

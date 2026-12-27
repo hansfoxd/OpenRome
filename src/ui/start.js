@@ -1,7 +1,7 @@
 /**
  * StartScreen: what is built is chosen here, before anything is: which part of the map, and whether the generated
  * neighbourhoods are in it. It stands beside the map in the ring (index.html #start) until Enter is pressed: a button to enter,
- * and a cogwheel that opens the options. Then the picture takes its place while the city loads (`picture` on #loading). The part is one of the sizes round the Forum (AREAS) or squares of the person's own, picked on
+ * a cogwheel that opens the options, and switches for the music and the sound (audio/switches.js). Then the picture takes its place while the city loads (`picture` on #loading). The part is one of the sizes round the Forum (AREAS) or squares of the person's own, picked on
  * the map in the ring (ui/ringmap.js, plan/mapgrid.js) or in the settings (ui/citymap.js). The
  * choice is kept with the settings (ui/quality.js: `mapLimit`, `mapSquares`, `monumentsOnly`), and the settings panel
  * changes the same.
@@ -128,6 +128,30 @@
 
   const COG = '<svg viewBox="-16 -16 32 32" aria-hidden="true"><path d="M9.6 -2.7L13.8 -2.4L13.8 2.4L9.6 2.7L8.7 4.9L11.4 8.1L8.1 11.4L4.9 8.7L2.7 9.6L2.4 13.8L-2.4 13.8L-2.7 9.6L-4.9 8.7L-8.1 11.4L-11.4 8.1L-8.7 4.9L-9.6 2.7L-13.8 2.4L-13.8 -2.4L-9.6 -2.7L-8.7 -4.9L-11.4 -8.1L-8.1 -11.4L-4.9 -8.7L-2.7 -9.6L-2.4 -13.8L2.4 -13.8L2.7 -9.6L4.9 -8.7L8.1 -11.4L11.4 -8.1L8.7 -4.9Z"/><circle r="4.4"/></svg>';
 
+  const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', HORN = '<path d="M3 9.5v5h4l5 4.5V5L7 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.5 8.5 0 0 1 0 12"/>';
+  /** The switches for the music and for all other sound: a round icon with its name, struck through while it is off. */
+  function sounds() {
+    const row = ui.el('div', 'start-sounds'), switches = new Rome.SoundSwitches();
+    const all = [['music', 'Music', NOTE], ['sound', 'Sound', HORN]].map(([which, name, icon]) => {
+      const b = ui.button('', () => { switches.set(which, !switches.on(which)); show(); }), word = ui.el('span'), round = ui.el('i');
+      round.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '<path class="under" d="M3 3l18 18"/><path class="strike" d="M3 3l18 18"/></svg>';
+      b.append(round, word);
+      b.setAttribute('role', 'switch');
+      b.setAttribute('aria-label', name);
+      row.append(b);
+      return () => {
+        const on = switches.on(which);
+        b.classList.toggle('off', !on);
+        b.setAttribute('aria-checked', String(on));
+        b.title = 'Switch the ' + which + (on ? ' off' : ' on');
+        word.textContent = name + (on ? '' : ' off');
+      };
+    });
+    const show = () => { for (const f of all) f(); }; // both, as the mute of the game covers both
+    show();
+    return row;
+  }
+
   /** Shows the screen and resolves with the choice, at once if there is nothing to ask. */
   function ask() {
     const box = document.getElementById('start'), ring = document.getElementById('ring'), now = choice();
@@ -173,7 +197,7 @@
       options.id = 'start-options';
       cog.setAttribute('aria-controls', options.id);
       options.append(ui.el('p', 'start-lead', 'Which part of the city should be loaded?'), ...c.rows, c.note, map.el, c.clear);
-      box.append(enter, cog, options);
+      box.append(enter, cog, sounds(), options);
       window.addEventListener('keydown', key);
       progress.hidden = true;
       box.hidden = false;

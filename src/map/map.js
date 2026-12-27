@@ -27,7 +27,7 @@
       const canvas = el('canvas'), side = el('aside', 'map-side'), card = el('aside', 'map-card'), tip = (this.tip = el('div', 'map-tip')), bar = el('div', 'map-buttons');
       card.hidden = tip.hidden = true;
       bar.append(ui.button('−', () => this.chart.zoom(1 / 1.5)), ui.button('+', () => this.chart.zoom(1.5)), ui.button('Whole map', () => this.chart.fit(true)), ui.button('Where I am (H)', () => this.chart.centre(true)),
-        (this.marker = ui.button('', () => this._place())), ui.button('Travel menu (L)', options.openTravel), ui.button('Close (M)', options.close));
+        (this.marker = ui.button('', () => this._place())), ui.button(Rome.keys.fill('Travel menu ({travel})'), options.openTravel), ui.button(Rome.keys.fill('Close ({map})'), options.close));
       bar.children[0].setAttribute('aria-label', 'Zoom out');
       bar.children[1].setAttribute('aria-label', 'Zoom in');
       root.append(canvas, side, bar, card, tip);
@@ -115,9 +115,9 @@
       if (e.code === 'Escape') { if (!c.placing) return false; this._placing(false); } // else it closes the map
       else if (e.code === 'Home') c.fit(true);
       else if (e.code === 'KeyH') c.centre(true);
-      else if (e.code === 'Equal' || e.code === 'NumpadAdd') c.zoom(1.4);
-      else if (e.code === 'Minus' || e.code === 'NumpadSubtract') c.zoom(1 / 1.4);
-      else if (e.code === 'Slash' || e.code === 'KeyF') this.panel.input.focus();
+      else if (Rome.keys.code(e) === 'Plus') c.zoom(1.4);
+      else if (Rome.keys.code(e) === 'Dash') c.zoom(1 / 1.4);
+      else if (e.key === '/' || e.code === 'KeyF') this.panel.input.focus();
       else return false;
       return true;
     }

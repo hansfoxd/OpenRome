@@ -227,6 +227,7 @@
       for (const [name, mod] of Rome.derived.sources) {
         if ((mod.phase || 'early') !== phase) continue;
         if (this.monumentsOnly && Rome.derived.neighbourhood.has(name)) continue; // the generated quarters are off (settings)
+        if (this.config.derived && !this.config.derived.includes(name)) continue; // a plan may ask for some of it only
         yield name;
         const found = this._indexed(name, () => mod.index(this, this.ground));
         this.derivedSources[name] = found;
@@ -273,7 +274,7 @@
     _indexFill() {
       for (const c of this.chunks.values()) c.fillers = [];
       this.fill = null;
-      if (!this.ground || !Rome.edgefill || !Rome.edgefill.index || this.monumentsOnly) return;
+      if (!this.ground || !Rome.edgefill || !Rome.edgefill.index || this.monumentsOnly || (this.config.derived && !this.config.derived.includes('fill'))) return;
       this.fill = this._indexed('fill', () => Rome.edgefill.index(this, this.ground));
       for (const p of this.fill.pieces) this._chunk(p.col, p.row, true).fillers.push(p);
     }

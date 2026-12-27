@@ -1,12 +1,13 @@
 /**
  * The regulars at the table: seated people whose arms reach for a point (two bones and an elbow, solved each frame), so the same
- * figure shakes a cup, pushes coins and moves a piece. Lengths in metres, feet at 0, facing +z, their left at +x. A figure is a group of
- * seven meshes in one material: seat and legs, trunk, head, two upper arms, two forearms.
+ * figure shakes a cup, pushes coins and moves a piece. They are the people of the city (render/person.js) with a face and with hands that hold things.
+ * Lengths in metres, feet at 0, facing +z, their left at +x. A figure is a group of seven meshes in one material: seat and legs, trunk, head, two
+ * upper arms, two forearms.
  */
 (function (Rome) {
   'use strict';
   const C = (Rome.dice = Rome.dice || {});
-  const P = Rome.palette;
+  const P = Rome.palette, N = Rome.person, J = N.JOINTS;
 
   class Geo {
     constructor() { this.pos = []; this.nrm = []; this.col = []; this._c = new THREE.Color(); }
@@ -37,67 +38,39 @@
 
   /** The material of everything the mode brings: palette colours, lit like people under a roof (as render/crowd.js has it). */
   function material(o) {
-    const m = new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, flatShading: true }, o));
-    m.customProgramCacheKey = () => 'rome-dice'; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= 0.8;'); };
-    return m;
+    return N.material('rome-dice', (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= 0.8;'); }, o);
   }
 
   const dark = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
-  const HIP = 0.5, NECK = 0.53, ARM = 0.285, FORE = 0.27, SHOULDER = [0.185, 0.475, 0.005]; // trunk parts count from the hip, the head from the neck
+  const HIP = 0.56, NECK = J.neck - J.hip, ARM = J.arm[1] - J.elbow, FORE = 0.27, SHOULDER = [J.arm[0], J.arm[1] - J.hip, 0]; // the trunk counts from the hip, the head from the neck
+  const SEATED = Object.assign({}, N.POSES.sit, { up: HIP - J.hip });
 
-  function seat(L, woman) {
-    const g = new Geo(), t = L.tunic, f = dark(t, 0.82), knee = 0.42;
-    for (const s of [-1, 1]) {
-      g.limb([s * 0.09, 0.53, 0], [s * 0.115, 0.52, knee], 0.095, 0.085, t, 9);
-      if (woman) g.limb([s * 0.115, 0.55, knee - 0.02], [s * 0.1, 0.1, knee - 0.02], 0.088, 0.105, f, 9);
-      else { g.limb([s * 0.115, 0.52, knee - 0.01], [s * 0.11, 0.38, knee], 0.088, 0.082, f, 9); g.limb([s * 0.112, 0.47, knee], [s * 0.11, 0.07, knee - 0.02], 0.055, 0.038, L.skin, 8); }
-      g.box([s * 0.11, 0.04, knee + 0.045], [0.085, 0.075, 0.24], P.leatherDark);
-    }
-    g.box([0, 0.52, 0.2], [0.2, 0.12, 0.38], f); g.limb([0, 0.47, -0.01], [0, 0.6, 0], 0.19, 0.165, t, 10, 0.8);
-    return g.geometry();
+  /** What a regular wears. */
+  function dress(folk) {
+    const K = folk.look, who = { garment: folk.woman ? 'long dress' : 'tunic', head: folk.woman ? 'hair in a bun' : K.beard ? 'beard' : 'short hair', woman: folk.woman, tunic: K.tunic, trim: 'woolWhite', skin: K.skin, hair: K.hair };
+    if (K.hair === 'hairGrey') who.age = 2;
+    who.more = N.face(who); return who;
   }
-  function trunk(L, woman) {
-    const g = new Geo(), t = L.tunic, f = dark(t, 0.8);
-    g.limb([0, 0.02, 0], [0, 0.13, 0.005], 0.175, 0.158, t, 10, 0.76); g.limb([0, 0.1, 0.005], [0, 0.15, 0.005], 0.166, 0.164, woman ? P.woolWhite : P.leatherDark, 10, 0.78);
-    g.limb([0, 0.14, 0.005], [0, 0.42, 0.005], 0.16, 0.198, t, 10, 0.68); g.limb([0, 0.42, 0.005], [0, 0.505, 0], 0.198, 0.075, t, 10, 0.68);
-    if (!woman) for (const x of [-0.09, -0.03, 0.04, 0.1]) g.box([x, 0.29, 0.128 - Math.abs(x) * 0.25], [0.014, 0.25, 0.012], f, -0.09);
-    g.quad([-0.06, 0.487, 0.055], [0, 0.415, 0.142], [0.06, 0.487, 0.055], [0, 0.505, 0.05], L.skin);
-    g.limb([0, 0.45, 0], [0, 0.57, 0.012], 0.055, 0.05, L.skin, 9);
-    for (const s of [-1, 1]) g.ball([s * SHOULDER[0], SHOULDER[1] - 0.012, 0], 0.074, t, [1, 1, 0.95], 9, 5);
-    if (woman) { g.limb([-0.2, 0.47, -0.03], [0.13, 0.12, 0.13], 0.05, 0.045, P.woolUndyed, 6, 0.5); }
-    return g.geometry();
-  }
-  function head(L, woman) {
-    const g = new Geo(), sk = L.skin, h = L.hair, y = 0.135; // the middle of the skull over the neck
-    g.ball([0, y, 0.01], 0.107, sk, [0.87, 1.14, 1], 12, 8); g.ball([0, y - 0.062, 0.035], 0.07, sk, [0.93, 0.95, 0.95], 10, 6);
-    g.tri([-0.016, y - 0.035, 0.112], [0.016, y - 0.035, 0.112], [0, y - 0.03, 0.142], sk); g.quad([-0.009, y + 0.018, 0.112], [-0.016, y - 0.035, 0.112], [0, y - 0.03, 0.142], [0, y + 0.02, 0.118], sk); g.quad([0, y + 0.02, 0.118], [0, y - 0.03, 0.142], [0.016, y - 0.035, 0.112], [0.009, y + 0.018, 0.112], sk);
-    for (const s of [-1, 1]) {
-      g.box([s * 0.036, y + 0.008, 0.105], [0.03, 0.013, 0.012], P.woolWhite); g.box([s * 0.035, y + 0.008, 0.109], [0.012, 0.013, 0.008], P.hairDark);
-      g.box([s * 0.037, y + 0.02, 0.106], [0.036, 0.008, 0.016], dark(sk, 0.8)); g.box([s * 0.038, y + 0.034, 0.105], [0.042, 0.009, 0.014], h === P.hairGrey ? h : dark(h, 0.8), 0, s * -0.12);
-      g.ball([s * 0.095, y - 0.002, 0.005], 0.025, dark(sk, 0.93), [0.45, 1.15, 0.8], 6, 4);
-    }
-    g.box([0, y - 0.064, 0.103], [0.044, 0.007, 0.012], dark(sk, 0.55)); g.box([0, y - 0.073, 0.1], [0.036, 0.011, 0.014], dark(woman ? P.woolRose : sk, 0.88));
-    g.ball([0, y + 0.036, -0.018], 0.114, h, [0.93, 0.98, 1.0], 12, 7);
-    if (woman) { g.ball([0, y + 0.05, -0.12], 0.052, h, [1, 1, 0.9], 9, 5); for (const s of [-1, 1]) g.ball([s * 0.072, y + 0.045, 0.045], 0.045, h, [0.85, 1.1, 1.05], 8, 5); g.limb([0, y + 0.075, -0.02], [0, y + 0.09, -0.025], 0.108, 0.1, P.woolWhite, 12); }
-    else for (let k = 0; k < 7; k++) { const a = Math.PI * (0.16 + (0.68 * k) / 6); g.ball([Math.cos(a) * 0.082, y + 0.083, Math.sin(a) * 0.082 + 0.002], 0.026, h, [1, 0.85, 1], 6, 4); }
-    if (L.beard) { g.ball([0, y - 0.092, 0.045], 0.062, h, [1.02, 0.85, 0.95], 9, 6); for (const s of [-1, 1]) g.box([s * 0.071, y - 0.052, 0.05], [0.028, 0.08, 0.06], h); g.box([0, y - 0.052, 0.112], [0.058, 0.011, 0.014], h); }
-    return g.geometry();
-  }
-  /** Both parts of an arm hang along -y from their joint. */
-  function upper(L) { const g = new Geo(); g.limb([0, 0.01, 0], [0, -ARM, 0], 0.054, 0.042, L.skin, 8); g.limb([0, 0.03, 0], [0, -0.2, 0], 0.066, 0.07, L.tunic, 9); return g.geometry(); }
-  function fore(L, side) {
-    const g = new Geo(), w = -FORE + 0.055, sk = L.skin; g.ball([0, 0, 0], 0.042, sk, [1, 1, 1], 8, 5); g.limb([0, 0, 0], [0, w, 0], 0.042, 0.029, sk, 8);
-    g.box([0, w - 0.04, 0], [0.03, 0.08, 0.062], sk); for (let k = 0; k < 4; k++) g.box([0.006 * side, w - 0.1 + (k === 0 || k === 3 ? 0.007 : 0), -0.0235 + k * 0.0157], [0.018, 0.052, 0.0135], dark(sk, k % 2 ? 0.95 : 1), 0, side * 0.35);
-    g.box([-0.018 * side, w - 0.045, 0.036], [0.016, 0.048, 0.017], sk, -0.5); return g.geometry();
+  /** The lap and the legs, on the bench. */
+  const seat = (who) => new N.Pen().person(who, SEATED, { only: (p) => /^(skirt|leg|shin)/.test(p) }).geometry();
+  /** One part between two joints, from the upper one; an arm hangs down from there. */
+  const part = (who, name) => new N.Pen().person(who, SEATED, { local: true, only: (p) => p === name }).geometry();
+  /** A forearm as far as the wrist, and a hand with fingers. */
+  function fore(who, side) {
+    const pen = new N.Pen(), name = side < 0 ? 'foreR' : 'foreL', w = -FORE + 0.055, sk = N.hexOf(who.skin), [x0, y0] = N.origin(name), at = new THREE.Matrix4().makeTranslation(-x0, -y0, 0);
+    Rome.garments.GARMENTS[who.garment].blocks.forEach((b, slot) => { if (b && b.move === (side < 0 ? 'armR' : 'armL')) N.piece(b, { part: name, slot, who, at, from: y0 + w, to: y0 }, (t) => pen.put(t, N.dye('trim', who))); });
+    const g = new Geo(); g.box([0, w - 0.04, 0], [0.03, 0.08, 0.062], sk); for (let k = 0; k < 4; k++) g.box([0.006 * side, w - 0.1 + (k === 0 || k === 3 ? 0.007 : 0), -0.0235 + k * 0.0157], [0.018, 0.052, 0.0135], dark(sk, k % 2 ? 0.95 : 1), 0, side * 0.35);
+    g.box([-0.018 * side, w - 0.045, 0.036], [0.016, 0.048, 0.017], sk, -0.5);
+    return pen.add(g.geometry()).geometry();
   }
 
   const DOWN = new THREE.Vector3(0, -1, 0), T = { s: new THREE.Vector3(), d: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Vector3(), q: new THREE.Quaternion() };
   class Sitter {
     constructor(folk, mat) {
-      const K = folk.look, L = { tunic: P[K.tunic], skin: P[K.skin], hair: P[K.hair], beard: K.beard }, mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.userData.noFarShadow = true; return m; };
-      this.folk = folk; this.group = new THREE.Group(); this.trunk = new THREE.Group(); this.trunk.position.y = HIP; this.head = mesh(head(L, folk.woman)); this.head.position.set(0, NECK, 0.01); this.head.rotation.order = 'YXZ';
-      this.trunk.add(mesh(trunk(L, folk.woman)), this.head); this.group.add(mesh(seat(L, folk.woman)), this.trunk);
-      this.arms = [-1, 1].map((side) => { const a = { side, up: mesh(upper(L)), fore: mesh(fore(L, side)), at: new THREE.Vector3(side * 0.16, 0.84, 0.42), to: new THREE.Vector3(side * 0.16, 0.84, 0.42) }; this.group.add(a.up, a.fore); return a; });
+      const who = dress(folk), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.userData.noFarShadow = true; return m; };
+      this.folk = folk; this.group = new THREE.Group(); this.trunk = new THREE.Group(); this.trunk.position.y = HIP; this.head = mesh(part(who, 'head')); this.head.position.set(0, NECK, 0); this.head.rotation.order = 'YXZ';
+      this.trunk.add(mesh(part(who, 'body')), this.head); this.group.add(mesh(seat(who)), this.trunk);
+      this.arms = [-1, 1].map((side) => { const a = { side, up: mesh(part(who, side < 0 ? 'armR' : 'armL')), fore: mesh(fore(who, side)), at: new THREE.Vector3(side * 0.16, 0.84, 0.42), to: new THREE.Vector3(side * 0.16, 0.84, 0.42) }; this.group.add(a.up, a.fore); return a; });
       this.lean = 0.2; this.leanTo = 0.2; this.gaze = new THREE.Vector3(0, 0.8, 0.8); this.gazeTo = this.gaze.clone(); this.nod = 0; this.phase = (folk.id.charCodeAt(0) * 7) % 10;
       if (folk.woman) this.group.scale.setScalar(0.96);
     }

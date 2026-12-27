@@ -94,10 +94,9 @@
       remembered = this.opts; C.active = null;
     }
 
-    /** A show is on: leaving takes a second press (ui/gamesgate.js). */
+    /** A show is on, and Esc and P pause it (ui/gamesgate.js). */
     get inPlay() { return this.state === 'show'; }
-    /** Stands still for the panel of P (ui/soundpanel.js); gives back what goes on again. */
-    standStill() { this._pause(); return () => { if (this.state === 'paused') this.resume(); }; }
+    standStill() { this._pause(); }
     get dancing() { return this.opts.role === 'dancer'; }
     _locked() { return document.pointerLockElement === this.game.input.target; }
     _lock() { try { this.game.input.lock(); } catch (e) { this.drag = true; } if (this.lockTries++ > 1) this.drag = true; }
@@ -178,13 +177,13 @@
     _watch(dt) {
       const v = this.look, sens = 0.0022 * this.opts.sens * (v.zoom ? 0.3 : 1), any = (c) => this.down.has(c), hit = (c) => this.pressed.has(c);
       if (this.lx || this.ly) { v.follow = false; v.yaw -= this.lx * sens; v.pitch -= this.ly * sens; this.lx = this.ly = 0; }
-      v.zoom = this.zoom || any('KeyZ');
+      v.zoom = this.zoom || Rome.keys.has(this.down, 'zoom');
       const slide = (any('KeyD') ? 1 : 0) - (any('KeyA') ? 1 : 0); if (slide) v.seat.t = clamp(v.seat.t + (slide * (v.seat.flip ? -1 : 1) * 3 * dt) / v.seat.len, 0.04, 0.96);
       if (hit('KeyW') || hit('KeyS')) this._row(hit('KeyW') ? 1 : -1);
-      if (hit('KeyC')) { v.follow = !v.follow; this.ui.note(v.follow ? 'Following the dancer' : 'Look where you like', 1.2); }
-      if (hit('KeyN')) this.show.skip();
+      if (Rome.keys.has(this.pressed, 'view')) { v.follow = !v.follow; this.ui.note(v.follow ? 'Following the dancer' : 'Look where you like', 1.2); }
+      if (Rome.keys.has(this.pressed, 'skip')) this.show.skip();
       const s = this.mood, mine = C.HouseMood.sectionOf(...this._mine());
-      if (any('KeyE')) s.sec[mine] = Math.min(1, s.sec[mine] + dt * 1.1); else if (any('KeyF')) s.sec[mine] = Math.min(Math.max(0.45, s.sec[mine]), s.sec[mine] + dt * 0.9);
+      if (Rome.keys.has(this.down, 'cheer')) s.sec[mine] = Math.min(1, s.sec[mine] + dt * 1.1); else if (Rome.keys.has(this.down, 'clap')) s.sec[mine] = Math.min(Math.max(0.45, s.sec[mine]), s.sec[mine] + dt * 0.9);
       if (hit('Digit1')) { s.cheer(0.5, mine); this.ui.note('\u201cEuge!\u201d', 1.4); }
       if (hit('Digit2')) { this.audio.event('whistle'); this.ui.note('You whistle. Heads turn.', 1.4); }
     }
@@ -201,13 +200,13 @@
     update(dt) {
       dt = Math.min(dt, 0.1); this.t += dt;
       const g = this.game, st = this.stage; g.input.down.clear(); g.input.pressed.clear();
-      if (this.pressed.has('Escape')) { if (this.state === 'show') this._pause(); else if (this.state === 'paused') this.resume(); else if (this.state === 'menu') { this.leave(); return; } }
+      if (this.pressed.has('Escape')) { if (this.state === 'show') this._pause(); else if (this.state === 'paused') this.resume(); else if (this.state === 'menu' || this.state === 'results') { this.leave(); return; } }
       this.ui.tick(dt);
       if (this.sky) this.sky.hour = R.hour;
       if (this.state === 'menu') { st.overview(this.t); this.mood.update(dt); st.setMood(this.mood.sec, this.t); this.audio.update(dt, 0.12); this.pressed.clear(); return; }
       const s = this.show;
       if (this.state === 'show') {
-        if (this.dancing) { if (this.pressed.has('KeyC')) { st.view = st.view === 'house' ? 'stage' : 'house'; this.ui.note(st.view === 'house' ? 'From the house' : 'From the stage', 1.2); } } else this._watch(dt);
+        if (this.dancing) { if (Rome.keys.has(this.pressed, 'view')) { st.view = st.view === 'house' ? 'stage' : 'house'; this.ui.note(st.view === 'house' ? 'From the house' : 'From the stage', 1.2); } } else this._watch(dt);
         this._sync(dt); this._events();
         if (s.part.kind === 'dance') this.audio.pump(s.t);
         this.mood.update(dt); st.act(s, dt, this.t);

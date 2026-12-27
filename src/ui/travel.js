@@ -12,7 +12,7 @@
   const FADE = 350; // ms in which the cover goes, as in game.css
   const ui = Rome.ui;
   const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-  const LARGER = 'Not in the part of the city you loaded. Choose more of it in the settings (O).';
+  const LARGER = Rome.keys.fill('Not in the part of the city you loaded. Choose more of it in the settings ({settings}).');
 
   /** What one can sift the places by: [key, title, tip, whether a place fits]. Both ask the history of the place. */
   const SIFTS = [
@@ -88,7 +88,10 @@
         logo.append(img);
       }
       wait.append(ui.el('i'), this.message);
-      this.cover.append(logo, wait);
+      this.film = ui.el('video', 'film'); // that of the loading screen (loading.js)
+      Object.assign(this.film, { src: 'src/ui/loading-loop.webm', poster: 'src/ui/loading-still.webp', preload: 'none', muted: true, loop: true, playsInline: true, tabIndex: -1 });
+      this.film.setAttribute('aria-hidden', 'true');
+      this.cover.append(this.film, logo, wait);
     }
 
     _key(e) {
@@ -96,7 +99,7 @@
       if (!this.open || document.querySelector('.photo-veil')) return; // a photo over it all takes the keys itself
       e.stopImmediatePropagation();
       if (this.docs.open) { // the history of a place over the menu: the rest of the keys scroll it
-        if (e.code === 'Escape' || (e.code === 'KeyI' && !e.ctrlKey && !e.metaKey)) { this.docs.close(); e.preventDefault(); }
+        if (e.code === 'Escape' || (Rome.keys.is(e, 'history') && !e.ctrlKey && !e.metaKey)) { this.docs.close(); e.preventDefault(); }
         return;
       }
       if (this.form) { // writing a marker: the keys are those of its fields
@@ -180,13 +183,14 @@
       clearTimeout(this._fading); // of the journey before
       this.cover.classList.remove('gone');
       this.cover.hidden = false;
+      window.RomeLoading.film(this.film, true);
       this.game.travel.go(place);
       this.close();
     }
 
     _arrived(place) {
       this.cover.classList.add('gone'); // it fades, and nothing in it takes the mouse any more
-      this._fading = setTimeout(() => { this.cover.hidden = true; }, FADE);
+      this._fading = setTimeout(() => { this.cover.hidden = true; window.RomeLoading.film(this.film, false); }, FADE);
       if (this.onToggle) this.onToggle(false);
       const away = this._away(place);
       this.say(away ? place.name + ': not here now. Comes out from ' + away + '. T moves the hour' : place.name, away ? 6000 : 2500);
@@ -225,7 +229,7 @@
       else if (!this.rows.length) this.list.append(ui.el('p', 'travel-none', 'No place fits. Try fewer letters' + (this.group ? ', or choose All places' : '') + (sifts.length ? ', or switch off ' + sifts.map((s) => s[1]).join(' and ') + '.' : '.')));
       this.list.scrollTop = 0;
       const off = this.shown.filter((p) => !p.open).length;
-      this.foot.textContent = '↑ ↓ choose · Enter teleport · Esc close' + (off ? ' · ' + off + ' lie outside the map you loaded; the settings (O) have larger ones' : '');
+      this.foot.textContent = '↑ ↓ choose · Enter teleport · Esc close' + (off ? ' · ' + off + ' lie outside the map you loaded; the settings (' + Rome.keys.label('settings') + ') have larger ones' : '');
       if (this.said) this.foot.replaceChildren(...this.said);
       this._mark(Math.min(this.at, Math.max(0, this.rows.length - 1)));
     }

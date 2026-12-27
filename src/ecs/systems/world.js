@@ -93,10 +93,11 @@
       this._lastKey = null;
     }
 
-    /** Builds the chunks `keys` (a Set) in full and before the others, however far they are, until this is called again; null: none. For a view that stands still, and for a flight that is known ahead (tours/show.js). `fair`: more keys, for mid at least. */
-    sharpen(keys, fair) {
+    /** Builds the chunks `keys` (a Set) in full and before the others, however far they are, until this is called again; null: none. For a view that stands still, and for a flight that is known ahead (tours/show.js). `fair`: more keys, for mid at least. `soon`: keys that are built as they would be, but before the rest. */
+    sharpen(keys, fair, soon) {
       this.sharp = keys;
       this.fair = fair || null;
+      this.soon = soon || null;
       this._lastKey = null;
     }
 
@@ -187,7 +188,7 @@
             if (level !== this.levels.get(chunk.key) || this.stale.has(chunk.key)) queue.push({ chunk, d, level }); // moved into another level, or changed
           }
         }
-        const sharp = this.sharp, late = (q) => (sharp && !sharp.has(q.chunk.key) ? (this.fair && this.fair.has(q.chunk.key) ? 1 : 2) : 0);
+        const sharp = this.sharp, next = (key) => (this.fair && this.fair.has(key)) || (this.soon && this.soon.has(key)), late = (q) => (sharp && !sharp.has(q.chunk.key) ? (next(q.chunk.key) ? 1 : 2) : 0);
         queue.sort((a, b) => late(b) - late(a) || b.d - a.d); // nearest last, so pop() takes it first
         this.queue = queue;
       }

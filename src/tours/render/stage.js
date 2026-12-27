@@ -54,7 +54,7 @@
 
     /** Shows what `tour` has at time `t`. `all`: also what is there at another time, for placing it in the editor (a set of item numbers). */
     update(tour, t, all) {
-      const seen = new Set();
+      const seen = new Set(), mouths = tour.items.filter((i) => i.track === 'mouths');
       for (const i of tour.items) {
         if (i.track !== 'props') continue;
         const now = t >= i.t && t <= i.t + i.d, wanted = now || (all && all.has(i.n));
@@ -64,6 +64,7 @@
         seen.add(i.n);
         const at = M.propAt(i, t), grown = i.enter === 'now' || !now ? 1 : Math.max(0.01, smooth(Math.min((t - i.t) / GROW, (i.t + i.d - t) / GROW + (i.t + i.d >= M.lengthOf(tour) - 0.1 ? 1 : 0))));
         this._place(p, i, at, grown, wanted);
+        this._mouth(p, i, M.mouthAt(mouths, i, t));
       }
       for (const n of Array.from(this.props.keys())) if (!seen.has(n)) this._drop(n);
       const glow = new Map();
@@ -128,6 +129,21 @@
       const p = { key, mesh, id: this.game.factories.propField(mesh), e: { rec, kind, m: new Float32Array(16) }, lit: '' };
       this.props.set(i.n, p);
       return p;
+    }
+
+    /** The mouth of a person, in a copy of the geometry that differs from it in the faces alone. The shader moves it. */
+    _mouth(p, i, key) {
+      if (key === (p.mouth || '') || !Rome.skins || !p.e.kind.about.person) return;
+      const whole = p.e.kind.shape.geometry;
+      if (!p.own) {
+        p.own = new THREE.BufferGeometry();
+        for (const name of Object.keys(whole.attributes)) p.own.setAttribute(name, name === 'aTex' ? whole.attributes.aTex.clone() : whole.attributes[name]);
+        p.own.setIndex(whole.index);
+        p.own.boundingSphere = whole.boundingSphere;
+      }
+      p.mouth = key;
+      p.mesh.geometry = key ? p.own : whole;
+      if (key) Rome.mouths.give(p.own, key, i.n);
     }
 
     _place(p, i, at, grown, shown) {

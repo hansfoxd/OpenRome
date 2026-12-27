@@ -1,0 +1,37 @@
+/* The tours of the game (src/tours/tours.css) under a thumb: larger buttons, and nothing to touch while they are not to be seen. */
+#tours { --glass-line: var(--line); --ink-dim: var(--dim); }
+.touring :is(#top, #acts, #stick, #dot, #name, #grades, #translation, .how, .panel) { display: none !important; }
+#tours button { transform: none; }
+#tours .ui-button { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px; background: rgba(250, 246, 236, 0.12); border: 1px solid var(--line); font: 600 14px/1 system-ui, sans-serif; }
+#tours .ui-button.on, #tours .ui-button.main { color: #231d12; background: var(--accent); }
+#tours select.ui-menu { height: 44px; padding: 0 8px; color: var(--ink); background: #2c2821; border: 1px solid var(--line); border-radius: 22px; font: 600 14px/1 system-ui, sans-serif; }
+#tours .ui-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#tours .tour-bar { bottom: calc(10px + env(safe-area-inset-bottom)); width: min(980px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 6px 8px; border-radius: 28px; }
+#tours .tour-bar > .ui-button:has(svg) { padding: 0; }
+#tours .tour-bar svg { stroke: none; }
+#tours .tour-line { height: 44px; margin: 0 6px; }
+#tours .tour-line::before, #tours .tour-line i { top: 19px; }
+#tours .tour-line u { top: 16px; }
+#tours .tour-tip { bottom: 42px; }
+#tours .tour-player.idle .tour-bar { pointer-events: none; }
+#tours .tour-words { transition: transform 0.3s; }
+#tours .tour-player:not(.idle) .tour-words:not(.middle) { transform: translate(-50%, -34px); }
+#tours .tour-brand { right: calc(16px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); font-size: 17px; }
+#tours .tour-brand img { height: 28px; }
+#tours .tour-end { width: min(520px, calc(100vw - 28px)); max-height: calc(100vh - 24px); overflow: auto; }
+#tours .tour-grades { left: calc(14px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
+@media (max-height: 460px) {
+  #tours .tour-grades p { font-size: 13px; line-height: 18px; margin: 2px 0; } #tours .tour-grades i { width: 18px; font-size: 11px; line-height: 18px; }
+  #tours .tour-words:not(.middle) { bottom: calc(14px + env(safe-area-inset-bottom)); }
+  #tours .tour-player:not(.idle) .tour-words:not(.middle) { transform: translate(-50%, -62px); }
+  #tours .tour-words p { font-size: 15px; line-height: 1.4; } #tours .tour-words h2 { font-size: 15px; }
+}
+@media (orientation: portrait) {
+  #tours .tour-bar { flex-wrap: wrap; border-radius: 22px; }
+  #tours .tour-line { order: -1; flex: 1 0 calc(100% - 12px); height: 34px; }
+  #tours .tour-line::before, #tours .tour-line i { top: 14px; }
+  #tours .tour-line u { top: 11px; }
+  #tours .tour-time { flex: 1; }
+  #tours .tour-words { width: calc(var(--w) - 28px); padding: 12px 16px 13px; }
+  #tours .tour-player:not(.idle) .tour-words:not(.middle) { transform: translate(-50%, -72px); }
+}

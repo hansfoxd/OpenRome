@@ -4,7 +4,8 @@
  * smoke.js, birds.js, rain.js, writing.js, audio/ and ecs/systems/audio.js). Here is only what feeds them: what
  * tools/mobile/pack.js wrote of each tile into data/l*.js, brought in round the camera.
  *
- * The people walk to and fro on the ways that the game's generator gave them; they do not talk, shop or make way for carts.
+ * The people walk to and fro on the ways that the game's generator gave them; they do not talk, shop or make way for carts. Those in the furnished rooms,
+ * and the doors and what is at the windows of these tiles, are drawn by things.js.
  */
 (function (Rome) {
   'use strict';
@@ -15,9 +16,11 @@
   const HOLD = 1.2; // a tile is let go only this much further out
   const FINE = 0.04; // m: the unit of the ways (tools/mobile/gather.js)
   const ROOFS = 128; // squares of the map to a side of the picture of the roofs round the camera
+  const ROOMS = 120; // of the people there can be, those kept for the rooms of the buildings (things.js)
+  const WINDOWS = Object.keys(Rome.livedin.KINDS); // the things at the windows, as tools/mobile/gather.js numbers them
   const NEAR_SOLID = 38; // m within which walls are known, so that a text behind one is not read out
 
-  Object.assign(Rome.crowdSettings, { cap: 900, near: { radius: 30, cap: 80 }, mid: { radius: 120, cap: 500 }, far: { radius: 250, cap: 700 }, repack: 0.3, eventsPerFrame: 40 });
+  Object.assign(Rome.crowdSettings, { cap: 1020, near: { radius: 30, cap: 80 }, mid: { radius: 120, cap: 500 }, far: { radius: 250, cap: 700 }, repack: 0.3, eventsPerFrame: 40 });
   Rome.crowdSettings.low.boost = 1.4;
   Rome.crowdSettings.lanterns.cap = 120;
 
@@ -52,7 +55,9 @@
     const { n, m, o } = head, who = (i, k) => bin[head.who + k * n + i], out = [];
     const xyz = [0, 1, 2].map((k) => {
       const a = new Float32Array(m), from = head.way + k * 2 * m;
-      for (let i = 0, v = 0; i < m; i++) { v = ((v + bin[from + i] + (bin[from + m + i] << 8)) << 16) >> 16; a[i] = o[k] + v * FINE; }
+      for (let one = 0, i = 0; one < n; one++) { // the way of each of them is counted from the middle of the tile again
+        for (let v = 0, end = i + who(one, 15); i < end; i++) { v = ((v + bin[from + i] + (bin[from + m + i] << 8)) << 16) >> 16; a[i] = o[k] + v * FINE; }
+      }
       return a;
     });
     for (let i = 0, at = 0; i < n; i++) {
@@ -187,7 +192,6 @@
 
       // ---- what the sound asks for ----
       Rome.errands = { chunks: new Map(), nearest(t, x, z, reach) { let best = null; for (const c of this.chunks.values()) for (const s of c.spots) { const d = s.t === t ? Math.hypot(s.x - x, s.z - z) : Infinity; if (d < reach && (!best || d < best.d)) best = { s, d }; } return best; } };
-      Rome.doors = { store: { chunks: new Map() } };
       Rome.quarters.at = () => Rome.quarters.CHARACTERS[this.here ? this.here.quarter : ''] || Rome.quarters.of(null);
       const life = this;
       this.audio = new Rome.Audio();
@@ -223,13 +227,19 @@
       return true;
     }
 
+    /** Is there anything under someone at `at`, or at least beside them, as on the edge of a stair? */
+    _footed([x, y, z]) {
+      const { tall, head: { map: M } } = this, i = Math.floor((x - M.x0) / M.cell), j = Math.floor((z - M.z0) / M.cell);
+      return [0, 1, -1, M.W, -M.W].some((d) => tall[j * M.W + i + d] * M.step > y - 0.9);
+    }
+
     _home(t) { if (t.streets) { this.crowd.dropChunk(t.name); t.streets = false; } }
 
     _drop(t) {
       this._home(t);
       this.tiles.delete(t.name);
       this.texts.delete(t.name);
-      for (const p of t.head.parts) { this.particles.remove(p.key); Rome.errands.chunks.delete(p.key); Rome.doors.store.chunks.delete(p.key); if (p.texts.length) Rome.writing.store.remove(p.key); }
+      for (const p of t.head.parts) { this.particles.remove(p.key); Rome.errands.chunks.delete(p.key); Rome.doors.store.remove(p.key); Rome.livedin.store.remove(p.key); if (p.texts.length) Rome.writing.store.remove(p.key); }
     }
 
     _take(name, { head, bin }) {
@@ -238,7 +248,12 @@
       for (const p of head.parts) {
         this.particles.set(p.key, p.emit);
         if (p.spots.length) Rome.errands.chunks.set(p.key, { spots: p.spots.map(([k, kind, x, y, z, dx, dz, late]) => ({ t: k, kind, x, y, z, dx, dz, late: !!late })) });
-        if (p.doors.length) Rome.doors.store.chunks.set(p.key, p.doors.map(([x, y, z]) => ({ x, y, z })));
+        Rome.doors.store.set(p.key, p.doors);
+        if (p.things.length) {
+          const S = Rome.livedin.store, out = p.things.map((v) => [v[0], ...v.slice(1).map((n) => n / 100)]);
+          S.chunks.set(p.key, { x: p.at[0], z: p.at[1], things: out.map(([kind, x, y, z, a, sx, sy, r0, r1]) => ({ kind: WINDOWS[kind], x, y, z, ox: Math.sin(a), oz: Math.cos(a), sx, sy, roll: [r0, r1], goal: -1, s: 0 })) });
+          S.turn++;
+        }
         if (p.texts.length) {
           Rome.writing.store.set(p.key, p.texts);
           p.texts.forEach((x, i) => { const id = 'writing:' + p.key + ':' + i; if (x.entry.en && x.entry.k !== 'p') texts.push({ id, en: x.entry.en, field: Rome.writing.fieldOf(id) }); });
@@ -257,12 +272,12 @@
       if (near.length) for (const q of near[0][1].head.parts) if (!this.here || Math.hypot(q.at[0] - p.x, q.at[1] - p.z) < Math.hypot(this.here.at[0] - p.x, this.here.at[1] - p.z)) this.here = q;
       if (this.on) {
         // The nearest first, until the streets are full: whoever is farthest makes room.
-        let room = Rome.crowdSettings.cap * this.share, put = 0;
+        let room = (Rome.crowdSettings.cap - ROOMS) * this.share, put = 0;
         for (const [d, t] of near) {
           const fits = d < STREETS * (t.streets ? HOLD : 1) && room >= t.head.n * (t.streets ? 0.7 : 1);
           room -= fits ? t.head.n : 0;
           if (t.streets && !fits) this._home(t);
-          else if (!t.streets && fits && put < 2 && t.head.n) { put++; t.streets = true; for (const one of t.people || (t.people = strollers(t))) if (!this.crowd.add(t.name, one, Rome.clock.t)) break; }
+          else if (!t.streets && fits && put < 2 && t.head.n) { put++; t.streets = true; for (const one of t.people || (t.people = strollers(t).filter((p) => p.way.every(this._footed, this)))) if (!this.crowd.add(t.name, one, Rome.clock.t)) break; }
         }
       }
       if (this.asked.size > 1) return;

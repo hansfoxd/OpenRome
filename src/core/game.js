@@ -18,6 +18,7 @@
       this.canvas = canvas;
       this.options = Object.assign({ viewDistance: 1400 }, options);
       this.fps = 0;
+      this._counted = this._took = 0; // the frames and the seconds behind it
       this._failed = 0; // frames that failed in a row
       this._last = 0;
       this._frame = this._frame.bind(this);
@@ -154,7 +155,8 @@
       this.coins = w.addSystem(new S.CoinSystem(this.plan, this.terrain, this.collision, this.render, this)); // the lost coins, to be found on foot
       const walls = new Rome.Graffiti(this.collision, (x, z) => this.terrain.heightAt(x, z), new Rome.GraffitiBox()); // what the player writes on them, kept in the browser
       this.graffiti = w.addSystem(new S.GraffitiSystem(walls, this.render, this));
-      this.actions = w.addSystem(new S.ActionSystem(this.render, this, [this.entrances, this.paintings, this.doors, this.markers])); // what Enter or a click does here
+      this.cats = w.addSystem(new S.CatSystem(this)); // the street cats, for who gets near one
+      this.actions = w.addSystem(new S.ActionSystem(this.render, this, [this.entrances, this.paintings, this.doors, this.cats, this.markers])); // what Enter or a click does here
       this.marks = new Rome.UserMarks(); // the person's own markers, kept in the browser
       this.pins = w.addSystem(new S.UserMarkSystem(this.marks, this.markers, this.render, this.input, this.edits));
       this.travelMark = new Rome.TravelMark(this.plan, this.travel.landing); // the one place set out for, kept in the browser
@@ -239,9 +241,15 @@
       const dt = Math.max(0, Math.min((now - this._last) / 1000, 0.1));
       this._last = now;
       Rome.clock.advance(dt);
-      if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
+      // The frames of about the last second by the time they took. A mean of the rates of single frames reads far too high as soon as they are uneven.
+      if (dt > 0) {
+        const fade = Math.exp(-dt);
+        this._counted = this._counted * fade + 1;
+        this._took = this._took * fade + dt;
+        this.fps = this._counted / this._took;
+      }
 
-      if (this.input.wasPressed('KeyG')) this.overlay.active = !this.overlay.active;
+      if (Rome.keys.pressed(this.input, 'evidence')) this.overlay.active = !this.overlay.active;
 
       // One bad frame does not stop the game, and what went wrong is kept (src/report.js).
       try {

@@ -2,7 +2,8 @@
  * Street cats; render/animals.js draws them. A few in the built-up city, grade D, nothing
  * stored. A cat has a stretch of one side of one street. It sits at the foot of the wall or up on whatever is there to sit
  * on (a bench, a block, a step: any level top up to `ledge` over the paving), washes, moves on along the wall, and runs
- * from somebody who comes close, unless it is a bold one. In the rain there are none.
+ * from somebody who comes close, unless it is a bold one or they creep up on it; who gets to one can pet it (ecs/systems/cats.js).
+ * In the rain there are none.
  *
  * The solids that say what can be sat on are loaded near the camera only (the crowd's `footing`, world/footing.js). Further off a
  * cat keeps to the paving. As with the other animals, `next(t)` -> { seg, at, pose }; pose[3] is -1 for one that sits.
@@ -13,8 +14,10 @@
   const settings = {
     /** Cats per 100 m of street in the built-up city; metres from the camera to which there are any. */
     cats: 0.7, radius: 130, keep: 60,
-    /** How near one may come (m), and the share that does not mind. */
-    shy: 2.8, bold: 0.35,
+    /** How near one may come (m) by how one comes along: [a shy one, a bold one]; and the share that is bold. */
+    shy: { creep: [0, 0], walk: [2.8, 0], run: [4.5, 2.8] }, bold: 0.35,
+    /** Seconds for which one that was petted does not mind who stands there. */
+    trust: 25,
     /** Seconds it sits; chance that it then goes on; chance that it looks for something to sit on. */
     sits: [15, 70], roam: 0.6, climbs: 0.75,
     /** Samples of the street either side of its home that are its own. */
@@ -54,6 +57,8 @@
       this.pace = WALK;
       this.sat = false;
       this.scared = false;
+      this.petted = null; // while it is petted: { x, z: who does it, till: when it has had enough, half: until when it stands, then 0 }
+      this.trusts = -1; // until when it does not mind the player
       this.due = 0;
       this.last = null;
     }
@@ -139,12 +144,29 @@
       this.idx = best;
     }
 
+    /** It sits there, for anybody to come up to. */
+    get still() { return !!this.last && this.last.pose[3] < 0 && !this.scared && !this.petted; }
+
+    /** Petted for `time` s by somebody at (x, z): it gets up and puts its head to the hand, then sits and holds still for it. */
+    pet(t, time, x, z) {
+      this.petted = { x, z, till: t + time, half: t + time * 0.45 };
+      this.trusts = t + time + settings.trust;
+      this.due = t;
+    }
+
     next(t) {
       if (this.last && t < this.due - 0.05 && !this.scared) return this.last; // another cat of its street was disturbed
+      if (this.scared) this.petted = null;
       if (this.scared) this.stop(t);
       const r = this.r, was = this.pos, sky = Rome.sky;
       const give = (seg, till, pose) => { this.due = till; this.last = { seg, at: till, pose }; return this.last; };
       if (sky && sky.raining && Math.hypot(was[0] - eye.x, was[2] - eye.z) > 25) return give([was[0], was[1], was[2], t, was[0], was[1], was[2] + 1, 0], t + 15, [0, 0, 0, 1]);
+      if (this.petted) {
+        const { x, z, till, half } = this.petted;
+        this.petted.half = 0;
+        if (t < till - 0.05) return give([was[0], was[1], was[2], t, x, was[1], z, 0], half || till, [half ? -0.3 : -0.25, 0, 0, half ? 0 : -1]);
+        this.petted = null;
+      }
       if (this.scared) {
         this.scared = false;
         const S = this.edge.samples, i = this.idx, d = (S[i + 1].x - S[i].x) * (was[0] - eye.x) + (S[i + 1].z - S[i].z) * (was[2] - eye.z) > 0 ? 1 : -1;
@@ -195,6 +217,9 @@
 
   const near = new Map(); // key -> the cats that are out
 
+  /** m within which a cat runs from somebody who comes along as `Rome.cats.manner` says. */
+  const wary = (cat) => (Rome.cats.manner !== 'run' && Rome.clock.t < cat.trusts ? 0 : settings.shy[Rome.cats.manner][cat.bold ? 1 : 0]);
+
   /** Twice a second, from world/animalgen.js: who is near, and who takes fright. */
   function scan(plan, terrain, animals, ground, cam, now, reach) {
     footing = ground || null;
@@ -211,12 +236,13 @@
     for (const [key, list] of near) {
       let fright = false;
       for (const cat of list) {
-        if (cat.bold || cat.pace > WALK && cat.queue.length || Math.hypot(cat.pos[0] - cam.x, cat.pos[2] - cam.z) > settings.shy) continue;
+        if (cat.pace > WALK && cat.queue.length || Math.hypot(cat.pos[0] - cam.x, cat.pos[2] - cam.z) >= wary(cat)) continue;
         cat.scared = fright = true;
       }
       if (fright) animals.rouse(key, now);
     }
   }
 
-  Rome.cats = { scan, settings, near };
+  /** `manner`: how the player comes along, a key of `shy`, kept by ecs/systems/cats.js. */
+  Rome.cats = { scan, settings, near, wary, manner: 'walk' };
 })(window.Rome);

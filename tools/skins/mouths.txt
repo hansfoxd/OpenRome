@@ -1,0 +1,8 @@
+Fill in the first attached image, an empty sheet, with the image tool, once, same size (1536 x 1024). It is a sheet of 16 mouths for the faces of a low-poly game, 4 across and 4 down, each box 384 x 256. The second image shows the faces they go on: paint the mouths in exactly that style, as simple as the mouths there.
+A closed mouth is ONE thick curved brush stroke of red-brown and nothing else: no lips. An open mouth is a plain dark red-brown shape with a thin red-brown edge and no full lips; teeth are one plain cream band.
+Keep each box filled to its edges with the same flat skin colour. Each mouth lies in the middle of its box, about 200 px wide at most. No nose, chin, beard, text, lines or box borders.
+Row 1, closed: gentle smile; calm, straight; sad, corners down; pressed tight, short and thick.
+Row 2, talking: a little open, flat; wide open as in "ah"; small and round as in "oh"; open a little with the cream band as in "ee".
+Row 3, big: shouting, very large, teeth above; laughing, open smile, teeth above; wailing, open with corners down; straining, clenched teeth, wide and flat.
+Row 4: tiny round pucker, blowing; chewing, a closed wavy stroke pushed to the right side; asleep, slack, a tiny opening; singing, tall open oval.
+Reply only: done.

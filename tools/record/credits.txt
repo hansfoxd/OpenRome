@@ -1,0 +1,7 @@
+CREDITS
+OpenRome, a walk through ancient Rome: https://hansfoxd.github.io/OpenRome/
+Contains information from OpenStreetMap, © OpenStreetMap contributors, partly by way of Overture Maps, under the Open Database License: https://www.openstreetmap.org/copyright
+Heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Changed here towards the ancient ground.
+Music: "Sunlight on the Forum", generated with Google Gemini.
+Sounds: recordings from Freesound, Kenney and the SFX Kit, all CC0. Everyone is named here: https://github.com/hansfoxd/OpenRome/blob/main/data/sounds/CREDITS.md
+Fonts: Cinzel and EB Garamond (SIL Open Font License). Made with three.js (MIT).

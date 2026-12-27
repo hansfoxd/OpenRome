@@ -103,9 +103,19 @@
     crop_violet: ['moss', 2],
     foliage_vine: ['moss', 2],
     foliage_osier: ['moss', 2],
+    foliage_birch: ['moss', 2],
+    foliage_alder: ['moss', 2],
+    foliage_willow: ['moss', 2],
+    foliage_beech: ['moss', 2],
+    foliage_blossom: ['moss', 2],
+    thatch: ['timber', 2],
+    thatch_fresh: ['timber', 2],
+    wood_fresh: ['timber', 3],
+    charred: ['timber', 3],
     vine_rows: ['moss', 3],
     bark: ['wood', 2],
     bark_plane: ['wood', 2],
+    bark_birch: ['wood', 2],
     stucco_white: ['stucco', 4],
     stucco_ochre: ['stucco', 4],
     painted_red: ['painted', 4],
@@ -237,8 +247,8 @@
   const wind = { value: new THREE.Vector2() };
   /**
    * Washing, awnings and trees near the camera move in the wind. `aSway` (MeshBuilder, world/massing.js) says how far a
-   * corner goes: above 0 cloth, which hangs downwind and flaps, 1 for the foot of a cloth a metre long; below 0 plants,
-   * which rock slowly, -1 for the top of a tree of 9 m. A mesh without the attribute reads 0 and stands still.
+   * corner goes: above 0 cloth, which hangs downwind and flaps, a third for the foot of a cloth a metre long, with a third more for
+   * light cloth, which flutters, and two for what is heavy or wet and only swings a little; below 0 plants, which rock slowly, -1 for the top of a tree of 9 m. A mesh without the attribute reads 0 and stands still.
    */
   const SWAY = `attribute float aSway; uniform vec2 uWind;
     vec3 swaying(vec3 p, float t) {
@@ -252,7 +262,11 @@
       vec2 side = vec2(-wind.y, wind.x);
       if (aSway > 0.0) {
         float ph = dot(at, vec2(0.71, 0.53));
-        p.xz += aSway * (wind * (0.07 + 0.09 * sin(t * 1.9 + ph)) + side * 0.04 * sin(t * 3.3 + ph * 1.7));
+        float far = aSway * 3.0, kind = max(0.0, ceil(far - 0.002) - 1.0);
+        far -= kind;
+        if (kind < 0.5) p.xz += far * (wind * (0.07 + 0.09 * sin(t * 1.9 + ph)) + side * 0.04 * sin(t * 3.3 + ph * 1.7));
+        else if (kind < 1.5) p.xz += far * (wind * (0.12 + 0.1 * sin(t * 2.6 + ph) + 0.035 * sin(t * 6.3 + ph * 2.9)) + side * 0.06 * sin(t * 4.4 + ph * 1.7));
+        else p.xz += far * (wind * (0.03 + 0.04 * sin(t * 1.3 + ph)) + side * 0.015 * sin(t * 2.1 + ph * 1.7));
       } else {
         float ph = dot(at, vec2(0.061, 0.047));
         p.xz -= aSway * (wind * (0.06 + 0.2 * sin(t * 0.9 + ph) + 0.07 * sin(t * 2.3 + ph * 5.0)) + side * 0.09 * sin(t * 1.3 + ph * 3.0));
@@ -678,6 +692,115 @@
           }`;
 
   /**
+   * The weather on the outside of what is built. The layers `worn` and `worn2` hold a grey picture in each channel; what they are is told in
+   * tools/textures/wear.py. `romeAged` lays them on a wall by the place on it alone, so no wall repeats
+   * and no mesh knows of it. Every mark has a reason to be where it is: rain runs down from the roof, damp rises from the ground, and there plaster and paint come off. The eaves and the foot of the wall are found in the height map (render/openness.js), and so are rooms, which stay as they are.
+   * Bare brick only has its light and dark, its stains and its damp. Walls of
+   * tufa are laid in blocks of two Roman feet by four, and finer stone has only the stains of the rain. `romeScreed` is the floor of a terrace.
+   * `q`: the place on the wall in metres, along it and up, and `dx`, `dy` its derivatives; `own`: the colour of the surface, which is multiplied in later.
+   */
+  const AGED = { plaster: 0, brick: 1, paint: 2, tufa: 3, stone: 4 };
+  const AGED_OF = { stucco: 'plaster', brick: 'brick', painted: 'paint', cliff: 'tufa', travertine: 'stone', travertine_slab: 'stone', ashlar: 'stone', marble_white: 'stone', reticulatum: 'stone' };
+  const agedTable = new Float32Array(32).fill(-1);
+  names.forEach((n, i) => { if (AGED_OF[n]) agedTable[i] = AGED[AGED_OF[n]]; });
+  /** Whether the walls of palette key `key` take the weather, and so want the mark of the state of repair (world/blocks.js). */
+  const agesOf = new Map(), ages = (key) => { let a = agesOf.get(key); if (a === undefined) { const at = of(key); agesOf.set(key, (a = !!at && at.layer >= 0 && !!AGED_OF[names[at.layer]])); } return a; };
+  const aged = { value: /[?&]unworn/.test(window.location.search) ? 0 : 1 }; // 0: everything as new (?unworn), to compare
+  const AGED_GLSL = () => {
+    const rgb = (key) => Rome.atmosphere.vec3(Rome.palette[key], 1), W1 = layerOf('worn').toFixed(1), W2 = layerOf('worn2').toFixed(1), B = Rome.Openness.BASE.toFixed(1), F = (v) => v.toFixed(5);
+    return `
+          uniform float uAged; uniform float uAgedAs[32];
+          float romeTop(vec2 p) { vec2 q = (p - uOpenBox.xy) * uOpenBox.z; return texture2D(uOpenMap, vec2(0.5 + q.x, 0.5 - q.y)).b + ${B}; }
+          /** Channel \`ch\` of a picture \`m\` metres wide, -1 to 1: two places of it melted together, others every few metres. */
+          float romeWash(vec2 q, vec2 dx, vec2 dy, float m, float layer, int ch) {
+            float k = romeNoise(q * 0.075 + 3.0) * 7.0, i = floor(k), f = smoothstep(0.3, 0.7, k - i);
+            q /= m; dx /= m; dy /= m;
+            return mix(textureGrad(uTexArray, vec3(q + vec2(romeHash(vec2(i, 1.0)), romeHash(vec2(i, 2.0))), layer), dx, dy)[ch],
+              textureGrad(uTexArray, vec3(q + vec2(romeHash(vec2(i + 1.0, 1.0)), romeHash(vec2(i + 1.0, 2.0))), layer), dx, dy)[ch], f) * 2.0 - 1.0;
+          }
+          vec3 romeAged(int as, float repair, vec3 c, vec3 own, vec2 q, vec2 dx, vec2 dy, vec3 p, vec3 n, float near) {
+            // out of doors: open to the sky before the wall, or a step further, past an awning, a stall or a balcony; a room is covered all through
+            if (uOpenBox.w < 0.5) return c; // a hall by itself, without a city round it
+            float open = romeRained(p, n), street = min(min(romeTop(p.xz + n.xz * 1.2), romeTop(p.xz + n.xz * 2.2)), romeTop(p.xz + n.xz * 3.2));
+            if (open < 1.0) open = max(open, 1.0 - smoothstep(0.5, 2.5, street - p.y));
+            if (open <= 0.0 && as != ${AGED.tufa}) return c;
+            // how worn: by the state of repair of the house (1 well kept, 2 ordinary, 3 shabby; 0 a monument, which is looked after), and a little by the place
+            float worn = clamp((repair < 0.5 ? 0.16 : repair < 1.5 ? 0.04 : repair < 2.5 ? 0.42 : 0.9) + 0.24 * (romeNoise(p.xz * 0.023 + 9.0) - 0.5), 0.0, 1.0), wash = 0.0;
+            vec3 w = c;
+            if (as < ${AGED.tufa}) {
+              // brick has the broad light and dark of the brushwork alone: its strokes and cracks are those of plaster
+              wash = as == ${AGED.brick} ? romeWash(q, vec2(0.4, 0.0), vec2(0.0, 0.4), 13.0, ${W1}, 3) : romeWash(q, dx, dy, 13.0, ${W1}, 3);
+              w *= 1.0 + wash * (0.3 + 0.7 * worn) * (as == ${AGED.plaster} ? 1.0 : 1.25);
+              w *= mix(vec3(1.0), vec3(1.03, 0.99, 0.93), smoothstep(0.35, 0.75, romeNoise(q * 0.13 + 21.0)));
+            }
+            if (as == ${AGED.tufa}) { // every block of the wall is one of the picture's, from a course that lies the same way
+              vec2 g = q / vec2(${F(9.44 / 8)}, ${F(9.44 / 16)});
+              float row = floor(g.y), half_ = 0.5 * mod(row, 2.0), col = floor(g.x - half_);
+              vec2 pick = floor(vec2(romeHash(vec2(col, row)), romeHash(vec2(col + 31.7, row))) * 8.0);
+              vec2 u = vec2((pick.x + g.x - col) / 8.0, (2.0 * pick.y + 2.0 * half_ + 1.0 - (g.y - row)) / 16.0);
+              float b = textureGrad(uTexArray, vec3(u, ${W2}), dx * vec2(${F(1 / 9.44)}, ${F(-1 / 9.44)}), dy * vec2(${F(1 / 9.44)}, ${F(-1 / 9.44)})).a * 2.0 - 1.0;
+              w *= (1.0 + b * 0.8) * (0.93 + 0.14 * romeHash(vec2(col + 7.1, row)));
+            }
+            float down = 99.0, up = p.y - street;
+            if (open > 0.0) {
+              // under the eaves: what the rain brings down from the roof
+              down = max(romeTop(p.xz - n.xz * 0.35), romeTop(p.xz - n.xz * 1.3)) - p.y;
+              float n1 = romeNoise(vec2(q.x * 0.19 + 5.0, 1.5)), n2 = romeNoise(vec2(q.x * 0.43, 7.5));
+              float dirt = open * (as == ${AGED.stone} ? 0.5 : as == ${AGED.brick} ? 0.8 : 1.0);
+              if (down < 7.0) {
+                float len = 1.8 + 4.5 * n2, v = clamp(down / len, 0.02, 0.97);
+                float st = textureGrad(uTexArray, vec3(q.x * 0.17, v, ${W1}), dx * vec2(0.17, 1.0 / len), dy * vec2(0.17, 1.0 / len)).b;
+                w *= 1.0 - st * smoothstep(0.25, 0.5, n1) * (0.08 + 0.55 * worn) * dirt * vec3(0.9, 1.0, 1.12);
+              }
+              // at the foot: damp and what splashes up
+              float damp = 1.0 - smoothstep(0.15, 0.7 + 1.5 * n2, up + wash * 1.6);
+              w *= mix(vec3(1.0), vec3(0.74, 0.7, 0.62), damp * smoothstep(-1.5, -0.3, up) * (0.12 + 0.75 * worn) * dirt);
+            }
+            if (as == ${AGED.tufa}) return mix(c, w, uAged);
+            if (as == ${AGED.brick}) return mix(c, w, open * uAged);
+            if (as == ${AGED.paint}) {
+              // paint comes off where the wall is damp: at its foot, and a little under the eaves
+              float thin = textureGrad(uTexArray, vec3(q * 0.2, ${W2}), dx * 0.2, dy * 0.2).b;
+              float lim = 1.02 - 0.95 * max(0.0, worn - 0.2) * max(1.0 - smoothstep(0.2, 1.7, up), 0.6 - 0.6 * smoothstep(0.3, 1.6, down)) * smoothstep(0.25, 0.6, romeNoise(q * 0.21 + 13.0));
+              w = mix(w, ${rgb('plaster_cream')} * (0.82 + 0.2 * thin) / max(own, vec3(0.002)), smoothstep(lim, lim + 0.06, thin));
+            }
+            // plaster falls off to the brick in the same two places: at the foot, where the damp rises in it, and right under the eaves, where water
+            // gets behind it. A patch hangs from the height of the ground or the roof at its own middle, so it goes with them
+            bool foot = up < 2.6;
+            if (up > -1.0 && (foot || down < 2.2)) {
+              const float wide = 5.3;
+              float x = q.x / wide + (foot ? 0.0 : 0.37), i = floor(x);
+              vec2 id = vec2(i, foot ? 3.0 : 8.0);
+              if (romeHash(id + 11.3) < (foot ? 0.9 * (worn - 0.25) : 0.7 * (worn - 0.45))) {
+                float size = (foot ? 1.5 : 1.1) + 1.4 * romeHash(id + 47.1), mid = (wide - size) * (romeHash(id + 5.3) - 0.5);
+                vec2 at = p.xz + normalize(vec2(n.z, -n.x)) * (mid - (x - i - 0.5) * wide);
+                float base = foot ? min(min(romeTop(at + n.xz * 1.2), romeTop(at + n.xz * 2.2)), romeTop(at + n.xz * 3.2)) - 0.3 * size : max(romeTop(at - n.xz * 0.35), romeTop(at - n.xz * 1.3)) - 0.8 * size;
+                vec2 l = vec2(((x - i - 0.5) * wide - mid) / size + 0.5, (p.y - base) / size);
+                if (min(l.x, l.y) > 0.0 && max(l.x, l.y) < 1.0) {
+                  if (romeHash(id + 31.7) < 0.5) l.x = 1.0 - l.x;
+                  vec2 s = textureGrad(uTexArray, vec3((l.x + step(foot ? 0.6 : 0.3, romeHash(id + 71.9))) * 0.5, 1.0 - l.y, ${W1}), dx * vec2(0.5, 1.0) / size, dy * vec2(0.5, 1.0) / size).rg;
+                  w *= 1.0 + (s.r * 2.0 - 1.0) * 1.15;
+                  if (s.g > 0.01) {
+                    vec3 b = mix(vec3(0.5), romeBricks(q * ${F(1 / USES.brick[1])}, ${layerOf('brick').toFixed(1)}, dx * ${F(1 / USES.brick[1])}, dy * ${F(1 / USES.brick[1])}), near);
+                    w = mix(w, ${rgb('brick_old')} * b * 4.0 * s.r / max(own, vec3(0.002)), s.g);
+                  }
+                }
+              }
+            }
+            return mix(c, w, open * uAged);
+          }
+          /** The floor of a terrace: the sweeps of the trowel, mended places and dried puddles, darker round its edge where the rain stands. */
+          vec3 romeScreed(vec3 c, vec3 p, vec2 dx, vec2 dy) {
+            if (uOpenBox.w < 0.5) return c;
+            float wash = romeWash(p.xz, dx, dy, 9.0, ${W2}, 0), open = romeRained(p, vec3(0.0));
+            float edge = smoothstep(0.02, 0.5, texture2D(uOpenMap, vec2(0.5) + (p.xz - uOpenBox.xy) * uOpenBox.z * vec2(1.0, -1.0)).r + ${B} - p.y);
+            vec3 w = c * (1.0 + wash * 0.8) * mix(vec3(1.0), vec3(0.78, 0.76, 0.7), edge * 0.7);
+            w = mix(w, w * vec3(0.9, 0.97, 0.95), smoothstep(0.45, 0.75, romeNoise(p.xz * 0.21 + 4.0)));
+            return mix(c, w, open * uAged);
+          }`;
+  };
+
+  /**
    * Roofs of tiles. The picture (tools/textures/rooftiles.py) has PANS flat pans to a course and COURSES_UP courses, with a half-round
    * cover over every joint between two pans. `u` runs along the eaves and `v` down the slope, in repeats (world/massing.js `_push`).
    * A roof that knows more about itself says so with `roofUv`: it is laid from its own eaves up, so that no tile is cut
@@ -784,14 +907,24 @@
    * and are grown over for a stretch; their edges are frayed. Nothing is left of them 1.4 m from the middle, so the track has no edge.
    */
   const TRACK_GLSL = `
-          vec4 romeTrack(vec2 p, float mid, float wear, vec2 dx, vec2 dz) {
+          /** The stones pressed into the earth at p, one to some cells of \`cell\` m: how much of the point is stone, and its light side. */
+          vec2 romePebbles(vec2 p, float cell, float some) {
+            vec2 g = p / cell, i = floor(g), f = g - i, h = fract(sin(vec2(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)))) * 43758.5453);
+            float big = 0.16 + 0.2 * fract(h.x * 7.3 + h.y * 3.1);
+            vec2 d = (f - (big + h * (1.0 - 2.0 * big))) / big;
+            d = vec2(d.x * (0.8 + 0.5 * h.y) + d.y * (h.x - 0.5), d.y);
+            return vec2((1.0 - smoothstep(0.75, 1.0, length(d))) * step(fract(h.x * 13.7 + h.y * 5.9), some), clamp(0.5 - 0.35 * (d.x + d.y), 0.0, 1.0));
+          }
+          vec4 romeTrack(vec2 p, float mid, float wear, vec2 dx, vec2 dz, out float puddle) {
+            puddle = 0.0;
             float n1 = romeNoise(p * 0.21 + 41.0), n2 = romeNoise(p * 0.9 + 6.0), n3 = romeNoise(p * 3.7 + 2.0), n4 = romeNoise(p * 12.0 + 5.0);
             float near = 1.0 - smoothstep(uFade.x, uFade.y, vTexDist);
             float fray = ((n3 - 0.5) * 0.24 + (n4 - 0.5) * 0.14) * near;
             float m = abs(abs(mid) + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.12), r = abs(m - 0.72) + fray, w = 0.1 + 0.14 * n2;
             float rut = (1.0 - smoothstep(w, w + 0.24, r)) * (0.62 + 0.38 * smoothstep(0.25, 0.6, n1 * 0.5 + n2 * 0.5));
             float trod = (1.0 - smoothstep(0.5, 1.3, m + fray * 2.0)) * (0.1 + 0.3 * n2 * n3); // the grass between them is thin
-            float all = clamp(wear - 1.0, 0.0, 1.0) * (1.0 - smoothstep(0.85, 1.35, m + fray * 1.5));
+            float busy = clamp(wear - 1.0, 0.0, 1.0), keeps = 0.62 * n2 + 0.38 * n3 + 0.2 * (1.0 - smoothstep(0.1, 0.45, m)); // the grass holds out longest in the middle
+            float all = smoothstep(keeps, keeps + 0.3, busy * 1.5) * (1.0 - smoothstep(0.85, 1.35, m + fray * 1.5));
             float bare = max(max(rut, trod), all) * min(wear, 1.0) * (1.0 - smoothstep(1.2, 1.45, abs(mid)));
             vec3 soil = textureGrad(uTexArray, vec3(p * SOIL_SCALE, SOIL_LAYER), dx * SOIL_SCALE, dz * SOIL_SCALE).rgb * 2.0;
             soil = mix(vec3(1.0), soil, 1.0 - smoothstep(uFade.y, uFade.z, vTexDist));
@@ -948,8 +1081,12 @@
                 c *= 1.0 - 0.2 * smoothstep(0.5, 0.85, n.x) * vert * broad;
                 c *= 0.93 + 0.14 * n.y * fine;
               }
+              WEATHER
               diffuseColor.rgb = c;
             }`;
+
+  /** In aTex of a prop, layers from here on are those of the people's skins (PROPS in render/skins.js); without those they are plain. */
+  const PEOPLE = 64;
 
   function install(material, renderer, options) {
     const opt = options || {};
@@ -961,6 +1098,8 @@
     const uniforms = {
       uTexArray: { value: tex },
       uTime: time,
+      uAged: aged,
+      uAgedAs: { value: agedTable },
       uWind: wind,
       uScroll: { value: new THREE.Vector2().fromArray(opt.scroll || [0, 0]) },
       uSteepLayer: { value: opt.steep ? layerOf(STEEP[0]) : -1 },
@@ -985,19 +1124,21 @@
     if (opt.far) Object.assign(uniforms, { uFarMap: opt.far.map, uFarMatrix: opt.far.matrix, uFarFade: opt.far.fade, uFarNear: opt.far.near });
     if (opt.open) Object.assign(uniforms, { uOpenMap: opt.open.map, uOpenBox: opt.open.box });
     if (opt.open) Object.assign(uniforms, { uSkyNear: opt.sky.near, uSkyFar: opt.sky.far, uSkyNearM: opt.sky.nearMatrix, uSkyFarM: opt.sky.farMatrix, uSkyFrom: opt.sky.from, uSkyTexel: opt.sky.texel });
+    const skins = () => (opt.plain && Rome.skins && Rome.skins.on ? Rome.skins : null);
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
+      const skin = skins();
+      Object.assign(shader.uniforms, uniforms, skin ? skin.uniforms : null);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
-          attribute vec3 aTex;
+          attribute vec3 aTex;${skin ? ' flat varying float vSkin;' : ''}
           ${opt.occlusion ? 'attribute float aAo; varying float vAo;' : ''}
           ${opt.windows ? 'uniform float uShopShut; uniform float uShopLamp; flat varying float vMark;' : ''}
-          ${plan ? 'flat varying float vPaint; flat varying float vLane; flat varying float vOrnament;' : ''}
+          ${plan ? 'flat varying float vPaint; flat varying float vLane; flat varying float vOrnament; flat varying float vRepair;' : ''}
           ${opt.sway ? 'uniform float uTime; ' + SWAY : ''}
           varying vec2 vTexUv; flat varying float vTexLayer; varying float vSteep; varying float vTexDist; varying vec3 vWorld; varying vec3 vWN;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           ${opt.sway ? 'transformed = swaying(transformed, uTime);' : ''}
-          vTexUv = aTex.xy; vTexLayer = aTex.z; vSteep = 1.0 - normalize(objectNormal).y;
+          vTexUv = aTex.xy; vTexLayer = aTex.z; ${opt.plain ? `if (aTex.z > ${PEOPLE - 0.5}) vTexLayer = -1.0;${skin ? ` vSkin = aTex.z - ${PEOPLE}.0;` : ''}` : ''} vSteep = 1.0 - normalize(objectNormal).y;
           #ifdef USE_INSTANCING
           vWN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
           #else
@@ -1015,13 +1156,15 @@
           ${opt.windows ? `// Shops (the marks of Rome.shoplife.MARK, in sixteenths of the layer): shutters that are down and lamps that
           // are out are folded away to a point outside the view, so neither costs a fragment.
           vMark = floor(fract(aTex.z) * 16.0 + 0.5);
-          ${plan ? `vPaint = abs(fract(aTex.z) * 16.0 - ${Rome.schema.PAINTABLE.toFixed(2)}) < 0.1 ? 1.0 : 0.0; // a floor that paint may replace
+          ${plan ? `float repair = aTex.z > -0.5 ? fract(aTex.z) * 16.0 : 0.0;
+          vRepair = repair < 0.15 ? floor(repair * 25.0 + 0.5) : 0.0; // REPAIR in plan/schema.js
+          vPaint = abs(fract(aTex.z) * 16.0 - ${Rome.schema.PAINTABLE.toFixed(2)}) < 0.1 ? 1.0 : 0.0; // a floor that paint may replace
           vOrnament = abs(fract(fract(aTex.z) * 16.0) - ${Rome.ornament.MARK.toFixed(2)}) < 0.03 && aTex.z > -0.5 ? 1.0 : 0.0; // painted marble (render/ornament.js)
           vLane = abs(fract(aTex.z) * 16.0 - ${Rome.schema.LANE_GROUND.toFixed(2)}) < 0.03 ? 1.0 : 0.0; // the ground of a lane` : ''}
           if ((vMark > 3.5 && vMark < 6.5 && uShopShut < (vMark - 3.0) * 0.25) || (vMark > 2.5 && vMark < 3.5 && uShopLamp < 0.05)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);` : ''}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>
-          uniform sampler2DArray uTexArray; uniform float uTime; uniform vec2 uScroll;
+          uniform sampler2DArray uTexArray; uniform float uTime; uniform vec2 uScroll;${skin ? ' flat varying float vSkin;' + skin.GLSL.paint : ''}
           uniform float uSteepLayer; uniform float uSteepScale; uniform vec4 uFade; uniform vec2 uFine;
           uniform float uKind[32]; varying vec3 vWN;
           float wetHere = 0.0, seenHere = 1.0; // how wet this point is (uWet, but dry under a roof), and how much of the sky it sees
@@ -1036,10 +1179,11 @@
           ${painted ? PAINT_GLSL + LOOK_GLSL() : ''}
           ${opt.track ? TRACK_GLSL.replace(/SOIL_LAYER/g, layerOf(USES.ground[0]).toFixed(1)).replace(/SOIL_SCALE/g, (1 / USES.ground[1]).toFixed(4)) : ''}
           ${plan ? LANE_GLSL().replace(/SMALL_LAYER/g, layerOf(USES.lane_basalt[0]).toFixed(1)).replace(/SMALL_SCALE/g, (1 / USES.lane_basalt[1]).toFixed(4)) : ''}
-          ${plan ? 'flat varying float vPaint; flat varying float vLane; flat varying float vOrnament;' : ''}
+          ${plan ? 'flat varying float vPaint; flat varying float vLane; flat varying float vOrnament; flat varying float vRepair;' : ''}
           ${opt.windows ? `flat varying float vMark;
           const vec3 R_LAMP = ${A.vec3(P.lampGlow, 1)};` : ''}
           ${opt.open ? Rome.Openness.GLSL + Rome.Still.GLSL : ''}
+          ${plan ? AGED_GLSL() : ''}
           const vec3 R_WINDOW = ${A.vec3(P.windowGlow, 1)};
           const vec3 R_WINDOW_KEY = ${A.vec3(P.shadow, 1)};
           ${opt.far ? `uniform highp sampler2DShadow uFarMap; uniform mat4 uFarMatrix; uniform vec3 uFarFade; uniform float uFarNear;
@@ -1107,7 +1251,11 @@
             vec2 mp = vWorld.xz + vWorld.y * vec2(0.37, 0.61);
             float mv = romeNoise(mp * 0.041) * 0.6 + romeNoise(mp * 0.19 + 7.3) * 0.4;
             diffuseColor.rgb *= wk > 9.5 ? 1.0 : 0.87 + 0.26 * mv;
-            ${PROCEDURAL.replace('TILES', opt.windows ? 'diffuseColor.rgb *= mix(romeTiles(vTexUv, rdx, rdy, normalize(vWN), max(vColor.rgb, vec3(0.002))), vec3(1.0), 0.6 * uCalm);' : '').replace('GRAVEL', !painted && !opt.windows ? '' : opt.windows // the colour of the vertices is multiplied in later (color_fragment), and the earth has its own
+            ${PROCEDURAL.replace('WEATHER', plan ? `if (broad > 0.0 && uAged > 0.0 && vMark < 0.5 && !painted) {
+                float as = uAgedAs[int(layer + 0.02)];
+                if (vert > 0.8 && as > -0.5) c = mix(c, romeAged(int(as + 0.5), vRepair, c, vColor.rgb, bq * ${USES.brick[1].toFixed(4)}, bdx * ${USES.brick[1].toFixed(4)}, bdy * ${USES.brick[1].toFixed(4)}, vWorld, wn, fine), broad);
+                else if (vert < 0.05 && wn.y > 0.0 && distance(vColor.rgb, ${A.vec3(P.cocciopesto, 1)}) < 0.02) c = mix(c, romeScreed(c, vWorld, wdx, wdz), broad);
+              }` : '').replace('TILES', opt.windows ? 'diffuseColor.rgb *= mix(romeTiles(vTexUv, rdx, rdy, normalize(vWN), max(vColor.rgb, vec3(0.002))), vec3(1.0), 0.6 * uCalm);' : '').replace('GRAVEL', !painted && !opt.windows ? '' : opt.windows // the colour of the vertices is multiplied in later (color_fragment), and the earth has its own
               ? `vec3 own = painted ? vec3(1.0) : vColor.rgb;
               diffuseColor.rgb = romeGravel(diffuseColor.rgb * own, t, vWorld.xz, painted ? 0.0 : 1.0 - vAo, 0.87 + 0.26 * mv, texNear, wdx, wdz) / max(own, vec3(0.002));`
               : 'if (painted) diffuseColor.rgb = romeGravel(diffuseColor.rgb, t, vWorld.xz, 0.0, 0.87 + 0.26 * mv, texNear, wdx, wdz);')}`}
@@ -1118,9 +1266,10 @@
             laid = diffuseColor.rgb;
           }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+          ${skin ? 'if (vSkin > -0.5) diffuseColor.rgb = npcPainted(diffuseColor.rgb, vec3(vTexUv, vSkin), 0.9);' : ''}
           ${painted ? 'if (painted) diffuseColor.rgb = laid; // the colour of the corners is that of what it covers' : ''}
           ${opt.steep && !opt.track ? 'diffuseColor.rgb = romeCarpet(diffuseColor.rgb, vWorld.xz, max(length(wdx), length(wdz)) / uFine.x);' : ''}
-          ${opt.track ? 'diffuseColor = romeTrack(vWorld.xz, vTexUv.x, vTexUv.y, wdx, wdz);' : ''}
+          ${opt.track ? 'diffuseColor = romeTrack(vWorld.xz, vTexUv.x, vTexUv.y, wdx, wdz, laneWater);' : ''}
           ${rooms ? Rome.openings.color() : ''}
           ${plan ? Rome.ornament.color : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -1199,7 +1348,7 @@
               float wk = vTexLayer > -0.5 ? uKind[int(vTexLayer + 0.5)] : 0.0;
               if (wk < 9.5) outgoingLight = romeWet(outgoingLight, vWorld, normalize(vWN), wk, vTexDist, laneWater);
             }`}
-            ${painted ? `// Water lying in a lane, or in the mud: a piece of the sky, as much as the walls leave of it.
+            ${painted || opt.track ? `// Water lying in a lane, in a rut, or in the mud: a piece of the sky, as much as the walls leave of it.
             if (laneWater > 0.01) {
               vec3 pv = normalize(cameraPosition - vWorld), pr = reflect(-pv, vec3(0.0, 1.0, 0.0));
               float pf = 0.04 + 0.96 * pow(1.0 - max(pv.y, 0.0), 5.0);
@@ -1243,7 +1392,7 @@
             }
           }`);
     };
-    material.customProgramCacheKey = () => 'rome-textured-' + ['steep', 'track', 'occlusion', 'far', 'open', 'water', 'river', 'windows', 'plain'].map((k) => (opt[k] ? 1 : 0)).join('');
+    material.customProgramCacheKey = () => 'rome-textured-' + ['steep', 'track', 'occlusion', 'far', 'open', 'water', 'river', 'windows', 'plain'].map((k) => (opt[k] ? 1 : 0)).join('') + (skins() ? '-skins' : '');
     material.needsUpdate = true;
     return material;
   }
@@ -1268,5 +1417,5 @@
   /** The array itself for a material of one's own (render/previews.js), and whether the pictures are in it yet. */
   const atlas = build, ready = () => decoded || !data;
 
-  Rome.textures = { of, roofUv, install, atlas, ready, time, wind, sharp, plantSway, SWAY, swayDepth, layerOf, setWear, setPaint, setCover, COVER_OWN, COVER_ALONE, PAINT_LOOKS };
+  Rome.textures = { aged, ages, of, roofUv, install, atlas, ready, time, wind, sharp, plantSway, SWAY, swayDepth, layerOf, setWear, setPaint, setCover, COVER_OWN, COVER_ALONE, PAINT_LOOKS };
 })(window.Rome);

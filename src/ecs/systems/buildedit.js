@@ -165,7 +165,7 @@
         { label: 'East', number: r1(c[0]), unit: 'm', set: (v) => this._set(0, v) },
         { label: 'South', number: r1(c[1]), unit: 'm', set: (v) => this._set(1, v) },
       ];
-      if (this.kind === 'landmarks') list.push({ label: 'Heading', keys: ', .', number: r1(r.headingDeg || 0), unit: '°', set: (v) => this._set(2, v) });
+      if (this.kind === 'landmarks') list.push({ label: 'Heading', keys: '{edit.left} {edit.right}', number: r1(r.headingDeg || 0), unit: '°', set: (v) => this._set(2, v) });
       if (this.kind === 'footprints') {
         const field = (key) => Rome.schema.KINDS.footprints.fields.find((f) => f.key === key), title = (v) => v.charAt(0).toUpperCase() + v.slice(1);
         if (r.type === 'plaza') list.push({ label: 'Paving', options: field('paving').options.map((v) => [v, title(v)]), picture: (v) => ({ surface: Rome.PAVED[v] }), value: r.paving || 'travertine', set: (v) => this.change((rec) => { rec.paving = v; }) });

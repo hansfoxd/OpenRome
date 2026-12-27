@@ -10,7 +10,7 @@ only source of colour and the texture only adds detail. Layer order is the
 layer index of the game's texture array. Needs Pillow and numpy.
 Earth, sand, rock, leaves, timber, mortar and dressed stone are made in tools/textures/natural.py, the pavings of the
 streets and the lanes in paving.py, the mortar footways before the houses in footways.py, the roof tiles in rooftiles.py, and water, the opus reticulatum, plain basalt,
-gravel and travertine slabs here. The brick is a picture of its own, and the rest are CC0 maps from ambientCG.
+gravel and travertine slabs here; the weather on walls and terraces is laid out by wear.py. The brick is a picture of its own, and the rest are CC0 maps from ambientCG.
 A layer may carry a `mask`: a grey picture that goes in the fourth channel of the array.
 """
 import base64
@@ -25,6 +25,7 @@ import footways
 import natural
 import paving
 import rooftiles
+import wear
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 AMBIENT = os.path.join(ROOT, 'tools', 'textures', 'ambientcg')
@@ -285,7 +286,9 @@ def main():
     layers.append({'name': 'travertine_slab', 'uri': uri(normalise(travertine_slab()))})
     layers += [street_paving('great'), street_paving('small')]
     layers += [{'name': 'footway_' + n, 'uri': uri(footways.layer(n)[0], 66)} for n in footways.DESIGNS]  # ratios in linear light, too
-    out = os.path.join(ROOT, 'data', 'textures.js')
+    # last, so that the numbers of the others stay; the page for phones leaves out what is marked `wear`
+    layers += [{'name': n, 'uri': uri(rgb, 82, subsampling=0), 'mask': uri(a, 74), 'wear': True} for n, rgb, a in wear.layers()]
+    out = os.environ.get('OUT') or os.path.join(ROOT, 'data', 'textures.js')
     with open(out, 'w', encoding='utf-8') as f:
         f.write('// Written by tools/textures/build.py. Do not edit.\n')
         f.write('Rome.data.define("textures", %s);\n' % json.dumps({'size': SIZE, 'layers': layers}, separators=(',', ':')))

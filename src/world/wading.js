@@ -140,6 +140,7 @@
         }
       }
       const river = middle && this.net ? this.net.surface : -Infinity;
+      if (solid > bare && solid < river && c.afloat && c.boats.length && c.deckAt(x, z, reach) >= solid) return solid; // the floor of a boat may lie under the river: it is dry
       if (reach > river - 5 && bare < river && solid < river) {
         const off = this._off(x, z);
         if (off !== null) {

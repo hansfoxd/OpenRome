@@ -96,9 +96,10 @@
     const e = entry(id);
     if (!e) return null;
     const root = el('div', 'history'), photos = e.photos || [];
+    if (e.like) root.append(el('p', 'history-like', e.like));
     if (photos.length) root.append(figure(photos[0]));
     for (const t of e.facts) root.append(el('p', null, t));
-    root.append(el('h3', null, 'What is left today'), el('p', null, e.today));
+    root.append(el('h3', null, e.like ? 'Where one still stands' : 'What is left today'), el('p', null, e.today));
     if (photos.length > 1) {
       const more = el('div', 'history-photos');
       for (const p of photos.slice(1)) more.append(figure(p));

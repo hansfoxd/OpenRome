@@ -289,6 +289,40 @@
     Rome.shoplife.TRADES.forica = { base: 'shop', w: 0, open: true, flue: 0, sign: 'marble', word: 'latrine', walls: 'stucco_white', floor: 'cocciopesto', dim: 0.72, furnish: FURNISH.forica };
   }
 
-  Rome.publicRooms = { phase: 'late', index, draw() {}, take, settings, chosen: () => chosen };
+  /**
+   * The latrines inside great buildings, by model: the doorway of each in the model's frame (x east, y north, z its floor). The
+   * models have the seats; the street ones above are rooms of ordinary houses.
+   */
+  const INSIDE = {
+    MT_thermae_titi: [[38, 24.5, 0], [-38, 24.5, 0]],
+    'lm-0073_thermae_agrippae': [[32, 18, 0]],
+    'lm-0075_thermae_neronis': [[36, 31, 0]],
+    M31_baths_of_trajan: [[-45, -66.25, 0]], // the same block, turned round and a quarter larger
+    'lm-0032_theatrum_pompei': [[-68, 157.8, 0.1]],
+  };
+
+  /**
+   * Every public latrine: { rec, x, z, y }, its doorway and its floor. In a house that is the middle of the front until its block
+   * is drawn near, as only then its bay is known. `rec` names it: { id, name }.
+   */
+  function latrines(plan, ground) {
+    const src = plan.derivedSources && plan.derivedSources.publicrooms, out = [];
+    for (const l of (src && src.latrines) || []) {
+      const near = Rome.errands && Rome.errands.nearest('latrine', l.x, l.z, 25), [x, z] = near ? near.s.door[0] : [l.x, l.z];
+      out.push({ rec: { id: 'latrine ' + l.id, name: WORDS.forica[0] }, x, z, y: l.y });
+    }
+    for (const r of plan.records('landmarks')) {
+      const list = Object.hasOwn(INSIDE, r.modelId || '') && plan.builtRecord(r) ? INSIDE[r.modelId] : [];
+      if (!list.length) continue;
+      const place = Rome.interiors.frame(r, ground.heightAt(r.position[0], r.position[1]));
+      list.forEach((at, i) => {
+        const [x, y, z] = place(...at);
+        out.push({ rec: { id: 'latrine ' + r.id + ' ' + i, name: WORDS.forica[0] }, x, z, y });
+      });
+    }
+    return out;
+  }
+
+  Rome.publicRooms = { phase: 'late', index, draw() {}, take, settings, latrines, chosen: () => chosen };
   if (Rome.derived) { Rome.derived.neighbourhood.add('publicrooms'); Rome.derived.register('publicrooms', Rome.publicRooms, 'farms'); }
 })(window.Rome);

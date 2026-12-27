@@ -1,6 +1,8 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #bfd3e0; font: 14px/1.4 system-ui, sans-serif; color: #1f1d19; }
 #view { display: block; width: 100vw; height: 100vh; }
 #hud[hidden] { display: none; }
+body { user-select: none; } /* a drag with the mouse free marks no text of the game */
+input, textarea, [contenteditable], #docs, #report { user-select: text; }
 #hud { position: fixed; left: 14px; top: 12px; z-index: 5; margin: 0; padding: 6px 9px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: rgba(250, 246, 236, 0.78); border-radius: 4px; pointer-events: none; white-space: pre; }
 /* The middle of the view: a faint dot, and a ring round it while something that can be used is aimed at (`.usable`). In the builder
    it is the cursor, and a cross (`.cross`), which is more exact. */
@@ -48,23 +50,22 @@ a { color: inherit; }
 :fullscreen #hint em { display: inline; font-style: normal; }
 #overlaymap { position: fixed; inset: 0; z-index: 31; background: #1b1813; color: var(--ink); font: 14px/100vh Georgia, 'Times New Roman', serif; text-align: center; } /* the rest is src/map/map.css, loaded with the map */
 #overlaymap[hidden] { display: none; }
-/* The start and loading screen: the name, the ring with the map (ui/ringmap.js), and what to press or how far it is. */
-#loading { --ring: min(93vh, 100vw - 800px); --accent: #c4402f; --line: rgba(236, 234, 228, 0.16); position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; background: #16181b; color: #eceae4; font: 14px/1.4 system-ui, sans-serif; transition: opacity 0.7s ease; }
+/* The start and loading screen: the name, the ring with the map (ui/ringmap.js), and what to press. */
+#loading { --ring: min(93vh, 100vw - 800px); --accent: #c4402f; --line: rgba(236, 234, 228, 0.16); position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; color: #eceae4; font: 14px/1.4 system-ui, sans-serif; transition: opacity 0.7s ease; }
 #loading.loading-out { opacity: 0; pointer-events: none; }
 .loading-name { display: flex; align-items: center; gap: 16px; }
 .loading-name > img { width: 72px; }
 .loading-name > div { position: relative; }
 .loading-name h1 { margin: 0; line-height: 0; }
 .loading-name h1 img { width: 252px; }
-.loading-sub { position: absolute; left: 1px; top: 100%; margin: 18px 0 0; font-size: 16px; line-height: 1.2; white-space: nowrap; color: #a9a9a6; }
-#ring { position: relative; width: var(--ring); height: var(--ring); }
+.loading-sub { position: absolute; left: 1px; top: 100%; margin: 18px 0 0; font-size: 16px; line-height: 1.2; white-space: nowrap; text-shadow: 0 1px 4px rgba(15, 12, 8, 0.8); }
+#ring { position: relative; width: var(--ring); height: var(--ring); background: rgba(22, 24, 27, 0.95); border-radius: 50%; }
 #ring canvas { position: absolute; left: 10.96%; top: 10.96%; width: 78.08%; height: 78.08%; border-radius: 50%; touch-action: none; }
 #ring.choosing canvas { cursor: pointer; }
 #ring.choosing.own canvas { cursor: crosshair; }
 #ring svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #ring .line { fill: none; stroke: var(--accent); stroke-width: 14; }
-#ring-columns circle { fill: var(--accent); transition: opacity 0.4s ease; }
-#ring-columns.counting circle:not(.lit) { opacity: 0.22; }
+#ring g circle { fill: var(--accent); }
 .ring-areas { display: none; }
 .choosing:not(.own) .ring-areas { display: block; }
 .ring-areas .ui-button { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: 5px 12px; font-size: 14px; line-height: 1.2; white-space: nowrap; color: #c9c7c1; background: #16181b; border: 0; border-radius: 13px; }
@@ -74,6 +75,7 @@ a { color: inherit; }
 .loading-bar { display: none; height: 6px; background: rgba(236, 234, 228, 0.14); border-radius: 3px; overflow: hidden; }
 .loading-bar i { display: block; width: 3%; height: 100%; background: var(--accent); transition: width 0.25s ease; }
 #start { position: relative; display: flex; gap: 12px; }
+#start { flex-wrap: wrap; }
 #start .start-go { flex: 1; height: 64px; font-size: 20px; font-weight: 600; color: #16181b; background: #eceae4; border: 0; border-radius: 32px; }
 #start .start-go:hover { background: #fff; }
 #start .start-go:disabled { opacity: 0.4; cursor: default; }
@@ -99,15 +101,27 @@ a { color: inherit; }
   #start { flex-wrap: wrap; }
   .start-options { position: static; flex: 1 0 100%; max-height: none; }
 }
-/* After a reload: the view as it was, with the logo in the middle and the bar at its foot (ui/stay.js). */
-#loading.staying { display: flex; align-items: flex-end; justify-content: center; background-size: cover; background-position: center; }
-.staying :is(.loading-sub, #ring, #loading-log) { display: none; }
-.staying .loading-name { --mark: clamp(64px, 7vw, 128px); position: absolute; inset: 0; justify-content: center; gap: calc(var(--mark) * 0.22); padding: 0; background: rgba(15, 12, 8, 0.32); } /* the picture darker, for a pale sky */
-.staying .loading-name img { width: var(--mark); filter: drop-shadow(0 2px 10px rgba(15, 12, 8, 0.55)); }
-.staying .loading-name h1 img { width: calc(var(--mark) * 3.5); }
-.staying .loading-bar { display: block; }
-.staying .loading-side { width: min(420px, 80vw); margin-bottom: 48px; padding: 14px 18px; text-align: center; background: rgba(22, 24, 27, 0.85); border-radius: 10px; }
-.staying #loading-stage { margin-top: 12px; font-size: 14px; }
+/* Behind it all a film of a street at first light (loading.js), or its still picture where it does not play, with a shade over it that lies darkest under
+   the words. While the city loads the name stands above and at the foot how far it is. In a tall window the lit shops and the street stay in sight. The cover of a journey has the film too. */
+#loading, #travelling { background: #16181b url(ui/loading-still.webp) 64% 50% / cover; }
+.film { position: fixed; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% 50%; pointer-events: none; }
+.film[hidden] { display: none; }
+#loading::before, #loading::after, #travelling::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; transition: opacity 0.7s ease; }
+#loading::before { background: linear-gradient(90deg, rgba(15, 12, 8, 0.52), rgba(15, 12, 8, 0.3) 50%, rgba(15, 12, 8, 0.52)); }
+#loading::after { opacity: 0; background: linear-gradient(rgba(15, 12, 8, 0.62), transparent 32%, transparent 66%, rgba(15, 12, 8, 0.6)); }
+#loading.picture::before { opacity: 0; }
+#loading.picture::after { opacity: 1; }
+#travelling::after { background: radial-gradient(ellipse at center, rgba(15, 12, 8, 0.72), rgba(15, 12, 8, 0.3) 70%); }
+#loading.picture { box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding: 0 20px 44px; overflow: hidden; }
+.picture #ring { display: none; }
+.picture .loading-name { position: absolute; top: clamp(24px, 6vh, 64px); left: 50%; padding: 0; transform: translateX(-50%); }
+.picture .loading-sub { margin-top: 10px; }
+.picture .loading-side { box-sizing: border-box; width: min(460px, 100%); padding: 16px 20px; background: rgba(22, 24, 27, 0.9); border-radius: 12px; }
+.picture .loading-bar { display: block; }
+.picture #loading-stage { margin-top: 12px; font-size: 16px; }
+.picture #loading-log { height: 70px; margin-top: 8px; }
+.picture #signature { right: 20px; bottom: 14px; color: #eceae4; }
+#loading-place { margin: 0 0 10px; color: #c9c7c1; }
 .citymap canvas { display: block; width: 100%; border-radius: 6px; cursor: crosshair; touch-action: none; }
 .citymap-here { margin: 6px 0 0; font-size: 12px; line-height: 1.35; height: 2.7em; overflow: hidden; color: var(--ink-dim); }
 .ui-choice.citymap-sizes { flex-wrap: wrap; align-self: flex-start; margin: 0 0 8px; }
@@ -117,7 +131,7 @@ a { color: inherit; }
 #loading-wait { margin: 6px 0 0; font-size: 14px; color: #c9c7c1; animation: breathe 2.4s ease-in-out infinite alternate; }
 #loading-wait:empty { display: none; }
 @keyframes breathe { to { opacity: 0.55; } }
-#signature { position: absolute; right: 48px; bottom: 32px; margin: 0; font-size: 14px; line-height: 1; color: #a9a9a6; pointer-events: none; }
+#signature { position: absolute; right: 48px; bottom: 32px; margin: 0; font-size: 14px; line-height: 1; color: #c9c7c1; text-shadow: 0 1px 3px rgba(15, 12, 8, 0.9); pointer-events: none; }
 
 /* ---- exploring interface ---- */
 :root { --glass: rgba(24, 22, 18, 0.62); --glass-line: rgba(250, 246, 236, 0.16); --ink: #f4efe2; --ink-dim: #bdb4a0; --accent: #d9a45b; }
@@ -179,79 +193,87 @@ a { color: inherit; }
 .ui-panel details { margin-top: 4px; }
 .ui-panel summary { cursor: pointer; color: var(--ink-dim); font-size: 12px; }
 #hud { background: var(--glass); color: var(--ink); border: 1px solid var(--glass-line); border-radius: 8px; backdrop-filter: blur(6px); }
-/* The strip along the foot of the view (ui/keybar.js): where one is and the clock, the buttons with the compass between them, what is aimed at. One sees the city through it.
-   Over it stands a long text on what is aimed at. */
-#keybar { --compass: 250px; --between: 10px; position: fixed; left: 0; right: 0; bottom: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; height: 64px; padding: 0 14px; background: rgba(24, 22, 18, 0.58); border-top: 1px solid var(--glass-line); backdrop-filter: blur(7px); }
-#keybar [hidden], #keybar[hidden] { display: none; }
+/* The strip along the foot of the view (ui/keybar.js): where one is and the clock, the buttons with the compass between them, what is aimed at, and a red cord along its top edge
+   (ui/barcord.js). Over it stands a long text on what is aimed at. The compass is in the middle of the window, whatever stands beside it. */
+:root { --plum: rgba(43, 26, 41, 0.95); --plum-line: rgba(222, 170, 120, 0.42); --book: 'EB Garamond', Georgia, 'Times New Roman', serif; }
+#keybar { --compass: 270px; --between: 4px; --ink: #f6e8cf; --bar-dim: #e6d3b6; --gold: #eeb23f; position: fixed; left: 0; right: 0; bottom: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; height: 56px; padding: 8px 20px 0; color: var(--ink); font: 500 15px/17px var(--book); font-variant-numeric: lining-nums; text-shadow: none; background: linear-gradient(rgba(52, 32, 48, 0.95), var(--plum) 45%); }
+#keybar [hidden], #keybar[hidden], #bar-back[hidden] { display: none; }
+.bar-cord { position: absolute; left: 0; top: -11px; width: 100%; height: 26px; pointer-events: none; }
+/* In its place while it is hidden: the key that brings it back. */
+#bar-back { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); height: 26px; padding: 0 12px 0 8px; font: 500 15px/24px var(--book); white-space: nowrap; color: #f6e8cf; text-shadow: none; background: var(--plum); border: 1px solid var(--plum-line); border-bottom: 0; border-radius: 9px 9px 0 0; cursor: pointer; pointer-events: auto; }
+#bar-back:hover { background: #4a2f45; }
+#keybar kbd, #bar-back kbd { box-sizing: border-box; display: inline-block; min-width: 16px; height: 14px; padding: 0 4px; font: 700 10px/14px system-ui, sans-serif; text-align: center; color: #2b1a29; background: #d9ab6c; border-radius: 3px; }
+#bar-back kbd { margin-right: 3px; }
 .bar-side, .bar-middle { display: flex; align-items: center; min-width: 0; }
-.bar-side { gap: 12px; }
+.bar-side { gap: 18px; }
 .bar-side:last-child { justify-content: flex-end; }
-.bar-side > * + * { position: relative; flex-shrink: 0; }
-.bar-side > * + *::before { content: ''; position: absolute; left: -6px; top: 50%; height: 36px; margin-top: -18px; border-left: 1px solid var(--glass-line); }
-#place { flex: 0 1 auto; min-width: 60px; max-width: 200px; }
+.bar-middle { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; }
+.bar-middle .key-group:first-child { justify-content: flex-end; }
+/* thin upright lines between the groups */
+#place:not([hidden]) + #chip::before, #compass::before, #compass::after { content: ''; position: absolute; top: 50%; height: 30px; margin-top: -15px; border-left: 1px solid var(--plum-line); }
+#chip::before { left: -10px; }
+#compass::before { left: -9px; }
+#compass::after { right: -9px; }
+#place { flex: 0 1 auto; min-width: 60px; max-width: 230px; }
 #place b, #place span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#place b, #chip b { font-size: 16px; line-height: 20px; font-weight: 600; }
-#place span, #chip-sub { font-size: 12px; line-height: 16px; color: var(--bar-dim); }
-#keybar { --bar-dim: #e0d8c6; }
-#chip { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 22px 0 9px; font: inherit; text-align: left; white-space: nowrap; color: inherit; text-shadow: inherit; background: none; border: 0; border-radius: 9px; cursor: pointer; pointer-events: auto; }
-#chip::before { left: -6px; }
-#chip:hover { background: rgba(255, 255, 255, 0.12); }
-#chip.on { background: rgba(217, 164, 91, 0.3); }
-#chip.paused { color: #231d12; text-shadow: none; background: var(--accent); }
-#chip b, #chip-sub { display: block; }
-#chip b { font-variant-numeric: tabular-nums; }
-#chip-sub { text-transform: capitalize; }
-#chip.paused #chip-sub { color: inherit; font-weight: 600; }
-#chip svg, .key-slot i svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-#compass { position: relative; flex: none; width: var(--compass); height: 52px; margin: 0 8px; text-align: center; }
-.compass-window { position: relative; height: 36px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
-#compass-tape { position: absolute; left: 0; top: 0; display: flex; height: 36px; will-change: transform; }
-#compass-tape span { flex: none; width: 56px; line-height: 24px; font-size: 13px; color: var(--bar-dim); background: linear-gradient(var(--bar-dim), var(--bar-dim)) 50% 25px / 1px 5px no-repeat; }
-#compass-tape span.cardinal { color: var(--ink); font-weight: 700; background-size: 2px 7px; }
-.compass-window i { position: absolute; left: 50%; bottom: 0; width: 2px; height: 11px; margin-left: -1px; background: var(--accent); }
-#compass-read, #mark-read { display: block; overflow: hidden; font-size: 12px; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; color: var(--bar-dim); }
-#compass-mark { position: absolute; left: 50%; top: 20px; width: 18px; height: 18px; margin-left: -9px; will-change: transform; }
-#compass-mark i { box-sizing: border-box; display: block; width: 18px; height: 18px; border: 1.5px solid #fffdf7; border-radius: 50%; background: center / 11px 11px no-repeat; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+#place b, #target-title { font-size: 20px; line-height: 22px; font-weight: 500; }
+#place span { font-style: italic; color: var(--bar-dim); }
+#chip { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 9px 0 6px; font: inherit; text-align: left; white-space: nowrap; color: inherit; background: none; border: 0; border-radius: 8px; cursor: pointer; pointer-events: auto; }
+#chip:hover, button.key-slot:hover { background: rgba(255, 226, 180, 0.13); }
+#chip.on, .key-slot.on { background: rgba(238, 178, 63, 0.26); }
+#chip.paused { color: #2b1a29; background: var(--gold); }
+#chip b { font-size: 19px; line-height: 21px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+#chip kbd { margin-left: 7px; vertical-align: 2px; }
+#chip-sub { display: block; text-transform: capitalize; color: var(--bar-dim); }
+#chip.paused #chip-sub { color: inherit; }
+#chip i { color: var(--gold); }
+#chip.paused i { color: inherit; }
+#chip i svg, .key-slot i svg { display: block; width: 26px; height: 26px; }
+#compass { position: relative; flex: none; width: var(--compass); height: 44px; text-align: center; }
+.compass-window { position: relative; height: 28px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.compass-window::after { content: ''; position: absolute; left: 0; right: 0; top: 23px; border-top: 1px solid var(--bar-dim); opacity: 0.75; }
+#compass-tape { position: absolute; left: 0; top: 0; display: flex; height: 28px; will-change: transform; }
+#compass-tape span { flex: none; width: 56px; font-size: 15px; line-height: 19px; color: var(--bar-dim); background: linear-gradient(var(--bar-dim), var(--bar-dim)) 50% 19px / 1px 9px no-repeat; }
+#compass-tape span.cardinal { color: var(--ink); }
+#compass-tape span.here { font-size: 19px; color: var(--gold); }
+.compass-window i { position: absolute; z-index: 1; left: 50%; top: 18px; width: 2px; height: 10px; margin-left: -1px; background: var(--gold); }
+#compass-read, #mark-read { display: block; overflow: hidden; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+#compass-mark { position: absolute; z-index: 1; left: 50%; top: 12px; width: 16px; height: 16px; margin-left: -8px; will-change: transform; }
+#compass-mark i { box-sizing: border-box; display: block; width: 16px; height: 16px; margin: 0 auto; border: 1.5px solid #fffdf7; border-radius: 50%; background: center / 10px 10px no-repeat; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
 #compass-mark::before { position: absolute; top: 0; font: 700 16px/16px system-ui, sans-serif; color: #fffdf7; }
-#compass-mark.left::before { content: '‹'; left: 21px; }
-#compass-mark.right::before { content: '›'; right: 21px; }
+#compass-mark.left::before { content: '‹'; left: 19px; }
+#compass-mark.right::before { content: '›'; right: 19px; }
 .key-group { display: flex; gap: var(--between); }
-.key-slot { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 54px; height: 52px; padding: 2px 0 0; font: 12px/15px system-ui, sans-serif; white-space: nowrap; color: var(--ink); text-shadow: inherit; background: none; border: 0; border-radius: 9px; pointer-events: auto; }
-button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
-.key-top { display: flex; align-items: flex-start; }
-.key-slot i { margin-top: 5px; }
-/* The key, a badge on the top right corner of the picture. One letter hangs out of the slot's middle, so that the picture stays over its name. */
-.key-slot kbd, #chip kbd { box-sizing: border-box; min-width: 15px; height: 14px; padding: 0 3px; font: 700 10px/14px system-ui, sans-serif; text-align: center; text-shadow: none; color: #231d12; background: var(--accent); border-radius: 4px; box-shadow: 0 0 0 1.5px rgba(24, 22, 18, 0.6); }
-.key-slot kbd { position: relative; margin: 0 -10px 0 -5px; }
-.key-slot kbd.long { margin-right: -16px; }
-#chip kbd { position: absolute; right: 3px; top: 3px; }
-.key-slot em { position: absolute; left: 3px; top: 3px; min-width: 16px; box-sizing: border-box; padding: 0 4px; font: 700 10px/16px system-ui, sans-serif; text-shadow: none; color: #fff; background: #a8323a; border-radius: 8px; }
+/* A button: the picture over its key. */
+.key-slot { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; width: 40px; height: 44px; padding: 0; color: var(--ink); background: none; border: 0; border-radius: 8px; pointer-events: auto; }
+.key-slot[hidden] { display: none; }
+.key-slot em { position: absolute; left: 1px; top: 1px; min-width: 16px; box-sizing: border-box; padding: 0 4px; font: 700 10px/16px system-ui, sans-serif; color: #fff; background: #a8323a; border-radius: 8px; }
 .key-slot em:empty { display: none; }
-.key-slot.on { color: #ffdca6; background: rgba(217, 164, 91, 0.3); }
-.key-slot.flips.on, button.key-slot.flips.on:hover { color: #231d12; text-shadow: none; background: var(--accent); }
-.key-slot.flips.on span { font-weight: 600; }
-.key-slot.flips.on kbd, #chip.paused kbd { color: var(--accent); background: #231d12; }
-.key-slot.faint i, .key-slot.faint span { opacity: 0.6; }
-.key-slot.faint kbd { opacity: 0.7; }
-/* What the crosshair is on. `.more`: too long for two lines. */
-#keybar #target { flex: 0 1 470px; min-width: 0; text-align: right; }
-.target-head { display: flex; align-items: center; justify-content: flex-end; gap: 7px; white-space: nowrap; }
-#target-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 600; text-overflow: ellipsis; }
-#target-category { flex: none; padding: 0 7px; font-size: 10.5px; line-height: 15px; letter-spacing: 0.05em; text-transform: uppercase; text-shadow: none; color: #faf6ec; background: #6b6250; border-radius: 8px; }
+.key-slot.on { color: #ffdca6; }
+.key-slot.flips.on, button.key-slot.flips.on:hover { color: #2b1a29; background: var(--gold); }
+#keybar :is(.key-slot.flips.on, #chip.paused) kbd { color: var(--gold); background: #2b1a29; }
+.key-slot.faint { opacity: 0.6; }
+/* What the crosshair is on. `.more`: too long for one line. */
+#keybar #target { flex: 0 1 560px; min-width: 0; text-align: right; }
+.target-head, .target-foot { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+#target-title { overflow: hidden; text-overflow: ellipsis; }
+#target-category { flex: none; align-self: center; padding: 0 7px; font: 600 10px/15px system-ui, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: #faf6ec; background: #6b6250; border-radius: 8px; }
 #target-category.with-icon { padding-left: 21px; background-image: var(--glyph); background-repeat: no-repeat; background-size: 12px 12px; background-position: 5px center; }
-#target-tag { flex: none; padding: 0 6px; font-size: 10.5px; line-height: 14px; letter-spacing: 0.05em; text-transform: uppercase; border: 1px solid currentColor; border-radius: 8px; opacity: 0.8; }
-#target-tag.invented { color: #fff; text-shadow: none; background: #b8322c; border-color: #b8322c; opacity: 1; }
-#target-research { flex: none; font: 12px/16px system-ui, sans-serif; color: var(--bar-dim); }
-#target-research b { display: inline-block; min-width: 15px; box-sizing: border-box; padding: 0 3px; font: 700 10px/14px system-ui, sans-serif; text-align: center; text-shadow: none; color: #231d12; background: var(--accent); border-radius: 4px; }
-#target-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-size: 12px; line-height: 15px; color: var(--bar-dim); text-wrap: balance; }
-#target-distance { min-width: 64px; overflow: hidden; font-size: 12px; line-height: 16px; text-overflow: ellipsis; color: var(--bar-dim); }
-#target.more #target-description { position: fixed; right: 12px; bottom: calc(var(--foot, 0px) + 10px); display: block; box-sizing: border-box; max-width: min(40vw, 400px); padding: 7px 11px; font-size: 13px; line-height: 1.4; text-align: left; text-wrap: pretty; color: var(--ink); background: rgba(24, 22, 18, 0.72); border: 1px solid var(--glass-line); border-radius: 10px; }
-@media (max-width: 1500px) { #keybar { --compass: 200px; --between: 6px; gap: 10px; } .key-slot { width: 50px; } }
-@media (max-width: 1250px) { #keybar { --compass: 150px; --between: 4px; padding: 0 8px; } .key-slot { width: 46px; font-size: 11px; } #chip svg, #chip-sub, #place span { display: none; } #chip.paused #chip-sub { display: block; } #place { max-width: 130px; } #target-category, #target-tag { display: none; } }
-@media (max-width: 860px) { #compass, #place, #target-research, #chip::before { display: none; } .key-slot { width: 42px; } }
+#target-tag { flex: none; align-self: center; padding: 0 6px; font: 500 10px/14px system-ui, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: var(--bar-dim); border: 1px solid currentColor; border-radius: 8px; }
+#target-tag.invented { color: #fff; background: #b8322c; border-color: #b8322c; }
+#keybar #target-research { flex: none; align-self: center; height: auto; padding: 0; font: 500 15px/17px var(--book); color: var(--bar-dim); background: none; }
+#target-research b { display: inline-block; box-sizing: border-box; min-width: 16px; padding: 0 4px; font: 700 10px/14px system-ui, sans-serif; text-align: center; vertical-align: 1px; color: #2b1a29; background: #d9ab6c; border-radius: 3px; }
+#target-description { overflow: hidden; min-width: 0; margin: 0; font-style: italic; text-overflow: ellipsis; color: var(--bar-dim); }
+#target-distance { flex: none; font-size: inherit; }
+#target.more #target-description { position: fixed; right: 12px; bottom: calc(var(--foot, 0px) + 10px); box-sizing: border-box; max-width: min(40vw, 400px); padding: 7px 12px 8px; font-size: 17px; line-height: 1.3; font-style: normal; text-align: left; white-space: normal; text-wrap: pretty; color: var(--ink); background: rgba(43, 26, 41, 0.86); border: 1px solid var(--plum-line); border-radius: 8px; }
+@media (max-width: 1500px) { #keybar { --compass: 220px; gap: 12px; padding: 8px 14px 0; } #keybar .key-slot { width: 36px; } }
+@media (max-width: 1250px) { #keybar { --compass: 160px; --between: 0px; padding: 8px 10px 0; } #place { max-width: 172px; } #keybar :is(#target-category, #target-tag) { display: none; } }
+@media (max-width: 1080px) { #keybar #place, #keybar #place + #chip::before { display: none; } }
+@media (max-width: 860px) { #keybar { gap: 6px; } #keybar :is(#compass, #place, #chip i, #target-research), #keybar #place + #chip::before { display: none; } .bar-middle { display: flex; gap: 0; } #keybar #target-title { font-size: 17px; } }
+@media (max-width: 620px) { #keybar #target { display: none; } #keybar { grid-template-columns: auto 1fr; } .bar-middle { justify-content: flex-end; } .bar-side:last-child { display: none; } }
 .with-keybar :is(#gear, #tours-open:not(.failed), #paused, #slow, #pending) { display: none; }
 /* The small panels over the key bar (ui/barpanel.js): the hour and the weather, the sound. */
-.bar-panel { position: fixed; left: 50%; bottom: calc(10px + var(--foot, 0px)); transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: 264px; max-width: calc(100vw - 16px); padding: 9px 12px 8px; color: var(--ink); background: rgba(26, 23, 18, 0.92); border: 1px solid var(--glass-line); border-radius: 14px; backdrop-filter: blur(10px); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); font: 13px/1.4 system-ui, sans-serif; }
+.bar-panel { position: fixed; left: 50%; bottom: calc(10px + var(--foot, 0px)); transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: 264px; max-width: calc(100vw - 16px); padding: 9px 12px 8px; color: var(--ink); background: var(--plum); border: 1px solid var(--plum-line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); font: 13px/1.4 system-ui, sans-serif; }
 .bar-panel[hidden] { display: none; }
 .bar-panel header { display: flex; align-items: baseline; gap: 10px; }
 .bar-panel header b { font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -292,6 +314,11 @@ button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
 .explore-way .explore-info { flex: none; box-sizing: border-box; width: 20px; margin: 0 9px; font: italic 600 13px/18px Georgia, serif; text-align: center; border: 1px solid currentColor; border-radius: 50%; }
 .explore-about { margin: 6px 10px 8px; font-size: 12px; line-height: 1.45; color: var(--ink-dim); }
 #explorepanel .bar-foot { margin-top: 7px; }
+#pausemenu { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.pause-way { display: flex; align-items: center; width: 100%; margin: 5px 0 0; padding: 9px 11px; font: inherit; font-size: 15px; text-align: left; color: var(--ink); background: rgba(255, 255, 255, 0.06); border: 0; border-radius: 9px; cursor: pointer; }
+.pause-way.on { background: rgba(217, 164, 91, 0.28); }
+.pause-way span { flex: 1; }
+.keys-title { margin: 12px 0 4px; font-size: 13px; }
 #soundpanel { z-index: 75; } /* over the screens of the games */
 #soundpanel .ui-row { margin: 4px -6px 0; padding: 2px 6px; border-radius: 6px; }
 #soundpanel .chosen { background: rgba(217, 164, 91, 0.16); }
@@ -419,7 +446,7 @@ button.key-slot:hover { background: rgba(255, 255, 255, 0.12); }
 /* ---- the travel menu and the cover of the journey (ui/travel.js) ---- */
 #travel, #travelling { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 #travel { z-index: 32; background: rgba(10, 8, 5, 0.55); backdrop-filter: blur(3px); }
-#travelling { --accent: #c4402f; z-index: 80; background: #16181b; transition: opacity 0.35s ease; }
+#travelling { --accent: #c4402f; z-index: 80; transition: opacity 0.35s ease; }
 #travelling.gone { opacity: 0; pointer-events: none; }
 #travel[hidden], #travelling[hidden] { display: none; }
 #travelling > div { animation: travel-shown 0.3s ease 0.3s backwards; } /* a journey of an instant is over before the logo comes */

@@ -128,6 +128,8 @@
     iconMane: 0x6b3a1e,
     iconInk: 0x24120d, // and the dark edges
     iconMarker: 0xe0128a, // the person's own markers (ui/usermarks.js)
+    iconLatrine: 0x7b2d52, // the public latrines (world/publicrooms.js)
+    iconLupanar: 0x1f2a4d, // the brothels (K70)
     iconPainting: 0x2c7a6b, // where a painter stood (ecs/systems/paintings.js)
     iconTravel: 0xd9841c, // the travel marker (ui/travelmark.js)
     iconSpecial: 0xb5562a, // places with more to do, in the travel menu
@@ -292,6 +294,19 @@
     ink_carved: 0x9c5a4a, // cut in stone, with what is left of the red
     brick_old: 0x9c7863, // weathered brick, substrate under fallen plaster
     brick_pale: 0xdab594, // yellow-red brick
+    thatch: 0x8d7f62, // a roof of straw or reed, greyed by the weather 
+    thatch_fresh: 0xb59d62, // and one just laid
+    wood_fresh: 0xae8d60, // oak just split
+    charred: 0x2b2623, // what a fire leaves of posts and thatch
+    fire_warm: 0xff7a22, // the body of an open fire; its heart is lampGlow,
+    fire_low: 0xb5300c, // and its edges
+    foliage_birch: 0x8c9e4c, // trees of the north: birch and poplar in young leaf,
+    foliage_alder: 0x5f7339, // alder and hazel,
+    foliage_willow: 0x95a267, // willow,
+    foliage_beech: 0x64793a, // oak and beech in summer
+    foliage_blossom: 0xe4d9cb, // apple and hawthorn in flower
+    blossom_almond: 0xf2cfd2, // almond in flower, before its leaves
+    bark_birch: 0xcfcabd,
     daub: 0xb49a72, // infill of craticium
     cocciopesto: 0xb98a72, // terraces, court floors
     footway_grid: 0x8f8b84, // footways the owners of houses laid (tools/textures/footways.py; the layers are made for these colours, not their means): white stones in a dark ground

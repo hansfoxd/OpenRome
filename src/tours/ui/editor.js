@@ -39,6 +39,7 @@
       this.view = ui.el('div', 'tour-view'); // over the picture, lets the mouse through
       el.append(this.view);
       this.show = new C.Show(this.game, this.view);
+      this.show.edited = true; // every stretch can be worked on, whether there are flats now or not
       this._bar();
       this.overlay = new C.Overlay(this);
       this.inspector = new C.Inspector(this);
@@ -355,12 +356,28 @@
       const at = t === undefined ? this.t : t;
       if (track === 'camera') { if (t !== undefined) { this.seek(t); this.show.drive(0); } this.addPoint(); return; }
       if (track === 'props') { this.sel.clear(); this.refresh(); this.inspector.catalogue(at); return; }
+      if (track === 'mouths') { this.addMouth(at); return; }
       const hit = track === 'names' || track === 'glow' ? this.middle() : null, on = hit && hit.kind === 'landmarks' ? hit.id : this._nearest();
       if (track === 'names') this.add(track, on ? { t: at, on } : hit ? { t: at, at: [hit.x, hit.y + 2, hit.z], text: 'Name' } : null);
       else if (track === 'glow') this.add(track, { t: at, on: on || '' });
       else if (track === 'light') { const l = M.lightAt(this.show.light, at) || { hour: round(this.game.sky.hour, 100), weather: this.game.sky.weather }; this.add(track, Object.assign({ t: at }, l)); }
       else this.add(track, { t: at });
       if (track === 'text') this.inspector.write();
+    }
+
+    /** The people among the props, those that are there at `t` first: [item, title]. */
+    people(t) {
+      const there = (i) => (t >= i.t - 0.01 && t < M.end(i) ? 0 : 1);
+      return M.onTrack(this.tour, 'props').map((i) => [i, Rome.propKinds.get(i.type)]).filter(([, k]) => k && k.person).map(([i, k]) => [i, k.title]).sort((a, b) => there(a[0]) - there(b[0]));
+    }
+
+    /** Somebody opens the mouth at `at`: whoever is picked, or the first who is there and has nothing to do with it yet. */
+    addMouth(at) {
+      const all = this.people(at), i = this.item, busy = (p) => this.tour.items.some((q) => q.track === 'mouths' && q.who === p.n && at >= q.t && at < M.end(q));
+      const who = (all.find(([p]) => i && p.n === i.n) || all.find(([p]) => at >= p.t - 0.01 && at < M.end(p) && !busy(p)) || all[0] || [])[0];
+      if (!who) { this.say('Set down a person first: + beside Props.'); return; }
+      const t = round(Math.max(who.t, Math.min(at, M.end(who) - 0.5)), 100);
+      this.add('mouths', { t, who: who.n, d: Math.min(4, M.end(who) - t) });
     }
 
     /** The monument that is most in the middle of the picture and not far, if the picture's middle itself is on none. */
@@ -388,7 +405,7 @@
     remove() {
       if (!this.sel.size) return;
       const n = this.sel.size;
-      this.change((tour) => { tour.items = tour.items.filter((i) => !this.sel.has(i.n)); });
+      this.change((tour) => { tour.items = tour.items.filter((i) => !this.sel.has(i.n) && !(i.track === 'mouths' && this.sel.has(i.who))); }); // and the mouths of whoever goes
       this.say(n === 1 ? 'Deleted. Ctrl+Z brings it back.' : 'Deleted ' + n + ' things. Ctrl+Z brings them back.');
     }
 
@@ -401,7 +418,8 @@
       const first = Math.min(...list.map((i) => i.t)), t = at === undefined ? this.t : at;
       this.change((tour) => {
         let n = M.nextNumber(tour);
-        for (const i of list) { i.n = n++; i.t = round(i.t - first + t, 100); }
+        const now = new Map(list.map((i) => [i.n, n++]));
+        for (const i of list) { i.n = now.get(i.n); i.t = round(i.t - first + t, 100); if (now.has(i.who)) i.who = now.get(i.who); }
         this.sel = new Set(list.map((i) => i.n));
         tour.items.push(...list);
       });
@@ -481,7 +499,7 @@
         return !!act;
       }
       const step = e.shiftKey ? 1 : 0.1;
-      if (k === 'Space') { if (!e.repeat) this.toggle(); }
+      if (k === 'Space' || Rome.keys.is(e, 'pause')) { if (!e.repeat) this.toggle(); }
       else if (k === 'ArrowLeft') this.seek(round(s.t - step, 10));
       else if (k === 'ArrowRight') this.seek(round(s.t + step, 10));
       else if (k === 'ArrowUp' || k === 'ArrowDown') { const K = this.cameras.map((c) => c.t0), to = k === 'ArrowUp' ? K.filter((v) => v < s.t - 0.01).pop() : K.find((v) => v > s.t + 0.01); if (to !== undefined) this.goTo(this.cameras.find((c) => c.t0 === to).item.n); }

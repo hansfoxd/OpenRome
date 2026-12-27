@@ -238,7 +238,8 @@
     // the ends: the widest places in the first and the last rows of the river (the Tiber runs from north to south)
     const end = (row) => { let a = -1; for (const k of wet) if (Math.floor(k / w) === row && (a < 0 || Math.abs((k % w) - mid(row)) < Math.abs((a % w) - mid(row)))) a = k; return a; };
     const mid = (row) => { let s = 0, n = 0; for (const k of wet) if (Math.floor(k / w) === row) { s += k % w; n++; } return s / n; };
-    const a = end(Math.floor(wet[0] / w)), b = end(Math.floor(wet[wet.length - 1] / w));
+    let a = end(Math.floor(wet[0] / w)), b = end(Math.floor(wet[wet.length - 1] / w));
+    if (plan.config.flow === 'north') [a, b] = [b, a]; // a river that runs the other way
     const first = way(R, a, b, () => 1);
     if (first.length < 20) return out;
     const isle = islandCells(R), ways = [first];
@@ -254,7 +255,7 @@
     }
     const ends = (cells) => { // out to the edge of the map
       const pts = cells.map(R.at), b0 = plan.bounds;
-      if (b0) { if (pts[0][1] - b0.minZ < 12) pts[0] = [pts[0][0], b0.minZ]; const l = pts.length - 1; if (b0.maxZ - pts[l][1] < 12) pts[l] = [pts[l][0], b0.maxZ]; }
+      if (b0) for (const k of [0, pts.length - 1]) { if (pts[k][1] - b0.minZ < 12) pts[k] = [pts[k][0], b0.minZ]; else if (b0.maxZ - pts[k][1] < 12) pts[k] = [pts[k][0], b0.maxZ]; }
       return pts;
     };
     out.axes = ways.map((c) => new Axis(ends(c), W));

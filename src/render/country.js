@@ -314,6 +314,8 @@
     g.setIndex(index);
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, land());
+    Rome.dryhull.keepOut(mesh.material); // the river is painted on this land, and boats go on it
+    mesh.renderOrder = Rome.dryhull.ORDER.water;
     mesh.userData.castShadow = false;
     mesh.raycast = () => {};
     const group = new THREE.Group(); // it is not one of the map's own meshes, which the tools read from the scene

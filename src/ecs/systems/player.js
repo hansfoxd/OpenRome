@@ -9,7 +9,7 @@
  * In water (world/wading.js) one wades, slower the deeper it is, and swims where one cannot stand; there the river carries one along.
  * Pushing on against the side of a pool or a low quay takes one up on it.
  * The boats of the river are solid to the player too, and take along who stands on them (world/boathulls.js).
- * C crouches. Ctrl does nothing here: held with W it is the browser's key
+ * C crouches, and where a body may lie (`mayLie`) whoever goes on holding it lies down, and can crawl in under a bench. Ctrl does nothing here: held with W it is the browser's key
  * for closing the tab, which a page cannot cancel (core/input.js).
  * The right button, held, zooms in, on foot and in flight. Not in the builder, where it has other work.
  */
@@ -26,7 +26,7 @@
   const JUMP_MEMORY = 0.12; // s: Space pressed this shortly before landing still jumps
   const WALL_MEMORY = 0.1; // s: after touching a wall the legs push along it, not into it
   const LAND_PAUSE = 0.15; // s on the ground before the next jump
-  const CROUCH_KEY = 'KeyC';
+  const LIE = { after: 0.7, crawl: 0.35 }; // s of crouching on the spot after which one lies down; share of the pace of a crouch that is left then
   const BURIED = 20; // m: a floor this far below the terrain still counts as the floor there
   const STEP_DOWN = 0.4; // m: walking down a drop this small keeps the feet on it
   const LIFT = 4; // m: a body inside a solid is lifted out through a top no higher than this
@@ -46,7 +46,7 @@
 
   /** Z switches slow flying on and off in flight, and slow walking on foot. Ctrl+Z is not Z. */
   function switchSlow(input, player) {
-    if (!input.wasPressed('KeyZ') || input.isDown('ControlLeft') || input.isDown('ControlRight')) return;
+    if (!Rome.keys.pressed(input, 'slow') || input.isDown('ControlLeft') || input.isDown('ControlRight')) return;
     if (player.flying) player.slowFlight = !player.slowFlight;
     else player.slowWalk = !player.slowWalk;
   }
@@ -67,7 +67,7 @@
     update(dt, world) {
       const input = this.input;
       world.each(['PlayerControlled', 'CameraTarget', 'Transform', 'Velocity'], (id, player, eye, t, v) => {
-        if (input.wasPressed('KeyF') && !input.editing) { // the builder stays in the air
+        if (Rome.keys.pressed(input, 'fly') && !input.editing) { // the builder stays in the air
           player.flying = !player.flying;
           // Keep the momentum: take-off carries on from the walk, and a landing
           // drops fast and straight down from where the flight left the player.
@@ -90,7 +90,7 @@
         const side = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
         const fast = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
         const body = world.get(id, 'Body');
-        const crouch = !!body && !player.flying && input.isDown(CROUCH_KEY);
+        const crouch = !!body && !player.flying && Rome.keys.held(input, 'down');
         switchSlow(input, player);
         // On foot: a brisk run by default, a stroll with slow walking on, and Shift sprints either way (forwards only).
         let speed = player.flying ? player.flySpeed : fast && fwd > 0 ? player.sprintSpeed : player.slowWalk ? player.walkSpeed : player.runSpeed;
@@ -115,7 +115,7 @@
           // Walking: the body system turns these wishes into motion.
           body.wishX = x * speed;
           body.wishZ = z * speed;
-          body.wishJump = input.isDown('Space') || input.wasPressed('Space');
+          body.wishJump = Rome.keys.held(input, 'up') || Rome.keys.pressed(input, 'up');
           body.wishCrouch = crouch;
           return;
         }
@@ -123,7 +123,7 @@
         const k = 1 - Math.exp(-dt * FLY_EASE);
         v.x += (x * speed - v.x) * k;
         v.z += (z * speed - v.z) * k;
-        v.y += ((player.flying ? input.axis(['KeyQ'], ['KeyE', 'Space']) * speed : 0) - v.y) * k;
+        v.y += ((player.flying ? input.axis(Rome.keys.codes('sink'), Rome.keys.codes('rise')) * speed : 0) - v.y) * k;
       });
     }
   }
@@ -421,8 +421,11 @@
         wishZ *= left;
         const pushX = wishX, pushZ = wishZ;
 
-        // Height: crouch at once, as far as the water allows, stand up only where there is room.
-        let want = wishCrouch && !body.swims ? Math.min(body.height, Math.max(body.crouchHeight, body.depth + body.eyeDrop + 0.25)) : body.height;
+        // Height: crouch at once, as far as the water allows, lie down after a while, stand up only where there is room.
+        body.low = wishCrouch && body.mayLie && body.grounded && !body.depth && (body.low > LIE.after || Math.hypot(wishX, wishZ) < 0.1) ? body.low + dt : 0;
+        const lies = body.low > LIE.after;
+        if (lies) { wishX *= LIE.crawl; wishZ *= LIE.crawl; }
+        let want = wishCrouch && !body.swims ? Math.min(body.height, Math.max(lies ? body.lieHeight : body.crouchHeight, body.depth + body.eyeDrop + 0.25)) : body.height;
         if (want > body.curHeight) {
           const room = this._ceiling(t, r, t.y + body.stepHeight) - t.y;
           want = Math.max(body.curHeight, Math.min(want, room));

@@ -1,0 +1,7 @@
+Use the image generation tool to make one picture, 1536 x 1024: the edge of a bar in a game about ancient Rome, a twisted red wool cord with simple knots.
+Draw a sheet of three separate pieces on a completely flat, pure green background (#00FF00), with no shadow, no glow and nothing else on it:
+1. Top third: one perfectly straight horizontal length of twisted red cord, running from the left edge of the picture to the right edge, at an even thickness of about 60 pixels, with clearly drawn even diagonal strands (terracotta red, lighter coral on the raised strands, dark wine-red in the grooves and as a thin outline).
+2. Middle third, centred: the same cord at the same thickness, running straight from the left edge of the picture to the right edge, with one simple loose overhand knot exactly in the middle, about 200 pixels wide and 170 high. The cord goes in on the left and comes out on the right at the same height.
+3. Bottom third, centred: exactly the same as piece 2, but the knot itself is wound in golden yellow thread (warm gold, ochre shadows), while the cord to its left and right is red.
+Style: clean hand-painted game icon, crisp edges, readable when shown very small. No text, no letters, no frame.
+When the picture is made, answer only: done

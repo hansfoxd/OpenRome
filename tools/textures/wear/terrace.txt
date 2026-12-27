@@ -1,0 +1,4 @@
+Fill in the attached template with the image tool, once, same size (1024 x 1024). Grey only; the game dyes it. For a low-poly game with hand-painted toy buildings: broad visible brush strokes, soft chunky shapes, no ink outlines, no fine grain, no text, no border.
+One material texture: the floor of a flat roof in old Rome, smooth pounded mortar, about 9 metres wide, seen straight from above. Wide sweeping trowel strokes in arcs, a few darker dried puddles with a paler rim, two or three mended patches, three thin cracks. No tiles, no joints, no objects.
+Flat even light, equally busy everywhere, repeatable on all sides.
+Reply only: done.

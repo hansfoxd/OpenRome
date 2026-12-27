@@ -473,9 +473,28 @@
     return false;
   }
 
+  /**
+   * The columns with somebody within `reach` m of (x, z), for the sound of them: { of, kind, men: how many, moves: whether they march, v: m/s,
+   * at: the place of the nearest part of the column }. Those of a procession and of a camp are among them.
+   */
+  function heard(x, z, reach, now) {
+    const out = [];
+    for (const T of all) {
+      const u = now + T.offset, S = T.S(u), h = T.place(S, 0);
+      if (Math.hypot(h[0] - x, h[2] - z) > T.length + reach) continue;
+      let at = null, best = reach;
+      for (let back = 0; back <= T.length; back += 1) {
+        const p = T.place(S - back, 0), d = Math.hypot(p[0] - x, p[2] - z);
+        if (d < best) { best = d; at = p; }
+      }
+      if (at) out.push({ of: T, kind: T.kind, men: T.members.length, moves: T.haltEnd(u) === null, v: T.v, at: at.slice(0, 3) });
+    }
+    return out;
+  }
+
   /** Takes a column out of the way of the people: one that a procession made (world/processions.js), when it is over. */
   function forget(T) { const i = all.indexOf(T); if (i >= 0) all.splice(i, 1); }
 
-  Rome.troops = { build, scan, forget, settings, Troop, Marcher, blocked, route, nearestNode, goRound, built: () => clearFn };
+  Rome.troops = { build, scan, heard, forget, settings, Troop, Marcher, blocked, route, nearestNode, goRound, built: () => clearFn };
 
 })(window.Rome);

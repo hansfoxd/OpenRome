@@ -13,7 +13,7 @@
  *
  * Rows (4 floats each): seg1 ax ay az t0, seg2 bx by bz dur (0: standing, facing B), look tunic animal load scale,
  * misc driven-at-t0 speed phase gait (0 the walk of a draught animal, 1 a trot, 2 a gallop). Per vertex: aCls colour class, aAnim (type, pivot y, pivot z, radius), aLoadK
- * (the load it belongs to; -1 always drawn; -2, -3, -4 a driver's hat, one of them or none by tunic and animal; -5, -6 the
+ * (the load it belongs to; -1 always drawn; -2 to -5 a driver's head, bare or with one of three hats, by tunic and animal; -7, -8 the
  * courier's hat and brown cloak, or his red one).
  */
 (function (Rome) {
@@ -47,12 +47,23 @@
     [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]],
   ];
 
-  class Builder {
-    constructor() { this.pos = []; this.nrm = []; this.cls = []; this.anim = []; this.loadK = []; }
+  const N = Rome.person, SEAT = -0.62, PLAIN = {}; // m that somebody comes down who sits; what is no part of a person
+  /** Which class of a vehicle colours which class of render/garments.js. */
+  const WORN = {
+    man: { skin: CLS.skin, hair: CLS.dark, tunic: CLS.tunic, cloak: CLS.animal, trim: CLS.curtain, straw: CLS.canvas, undyed: CLS.weathered },
+    lady: { skin: CLS.skin, hair: CLS.dark, tunic: CLS.white, cloak: CLS.curtain, trim: CLS.curtain, white: CLS.white },
+  };
+  /** What a driver may have on his head, and the cape that comes with the hood. */
+  const HATS = ['straw hat', 'felt cap', 'hood', 'short hair'], CAPE = [{ colour: 'cloak', part: 'cloak', y0: 1.12, y1: 1.47, low: [0.6, 0.4], high: [0.22, 0.2] }];
 
-    _push(p, n, cls, an, lk) {
+  class Builder {
+    constructor() { this.pos = []; this.nrm = []; this.cls = []; this.anim = []; this.loadK = []; this.marks = { aQ: [], aK: [], aSkin: [] }; }
+
+    /** A corner; that of a person comes with its triangle `t`, of which it is number `i`. */
+    _push(p, n, cls, an, lk, t, i) {
       this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0], n[1], n[2]);
       this.cls.push(cls); this.anim.push(an[0], an[1], an[2], an[3]); this.loadK.push(lk);
+      N.Pen.marks(t || PLAIN, i, P.woolRed, this.marks);
     }
 
     /** A box centred (cx, cy, cz), size (sx, sy, sz), turned `rx` radians about its own x axis. o: { anim, py, pz, R, load }. */
@@ -112,40 +123,25 @@
     }
 
     /**
-     * A person, `seated` on a seat or walking (legs swing). The tunic class colours the body. A man wears one of four things
-     * on his head and shoulders, by the vehicle; `stola`: a lady in white with a red mantle over her head;
+     * A person of the city (render/person.js), `seated` on a seat or walking (legs swing). The tunic class colours the body. A man wears one of
+     * four things on his head and shoulders, by the vehicle; `stola`: a lady in white with a red mantle over her head;
      * `bare`: no hat, for a man under a roof.
      */
     person(x, y, z, seated, o) {
-      const stola = o && o.stola, wool = stola ? CLS.white : CLS.tunic, waist = seated ? y + 0.24 : y + 0.92, top = seated ? y + 0.78 : y + 1.4;
-      this.box(x, waist + (top - waist) / 2, z, 0.36, top - waist, 0.21, wool);
-      if (seated) {
-        this.box(x, y + 0.2, z + 0.17, 0.36, 0.15, 0.42, wool); // the lap, then the shins
-        for (const side of [-1, 1]) this.box(x + side * 0.1, y - 0.06, z + 0.33, 0.12, 0.4, 0.12, stola ? CLS.white : CLS.skin);
-      } else {
-        this.box(x, y + 0.77, z, 0.42, 0.36, 0.29, wool); // the skirt of the tunic
-        for (const [side, a] of [[-1, ANIM.legA], [1, ANIM.legB]]) {
-          this.box(x + side * 0.09, y + 0.42, z, 0.13, 0.68, 0.14, CLS.skin, { anim: a, py: y + 0.8, pz: z });
-          this.box(x + side * 0.09, y + 0.05, z + 0.03, 0.14, 0.1, 0.24, CLS.dark, { anim: a, py: y + 0.8, pz: z });
-        }
-      }
-      this.box(x, waist + 0.03, z, 0.385, 0.05, 0.235, stola ? CLS.curtain : CLS.dark); // belt
-      this.box(x, top + 0.16, z, 0.19, 0.24, 0.21, CLS.skin);
-      for (const side of [-1, 1]) {
-        this.box(x + side * 0.235, top - 0.13, z, 0.13, 0.26, 0.17, wool); // sleeve, then the bare arm
-        this.box(x + side * 0.235, top - 0.34, z + 0.09, 0.09, 0.09, 0.3, CLS.skin);
-      }
-      if (stola) {
-        this.box(x, top + 0.29, z - 0.03, 0.27, 0.08, 0.28, CLS.curtain); this.box(x, top - 0.02, z - 0.13, 0.32, 0.6, 0.06, CLS.curtain);
-        this.box(x - 0.1, top - 0.2, z + 0.12, 0.14, 0.45, 0.05, CLS.curtain);
-        return;
-      }
-      this.box(x, top + 0.29, z - 0.02, 0.22, 0.08, 0.24, CLS.dark); this.box(x, top + 0.18, z - 0.11, 0.21, 0.2, 0.05, CLS.dark);
-      if (o && o.bare) return;
-      const hat = (n) => ({ load: -2 - n });
-      this.box(x, top + 0.29, z, 0.5, 0.03, 0.5, CLS.canvas, hat(0)); this.box(x, top + 0.35, z, 0.24, 0.1, 0.24, CLS.canvas, hat(0)); // straw
-      this.box(x, top + 0.33, z, 0.24, 0.1, 0.26, CLS.weathered, hat(1)); this.box(x, top + 0.41, z, 0.14, 0.08, 0.15, CLS.weathered, hat(1)); // felt
-      this.box(x, top + 0.24, z - 0.04, 0.27, 0.24, 0.24, CLS.animal, hat(2)); this.box(x, top - 0.08, z, 0.47, 0.26, 0.29, CLS.animal, hat(2)); // hood and cape
+      const lady = !!(o && o.stola), bare = !!(o && o.bare), at = [x, y, z];
+      const pose = Object.assign({}, seated ? N.POSES.sit : N.POSES.stand, seated ? { up: SEAT } : { armL: [6, 2], armR: [6, 2], foreL: 72, foreR: 72 });
+      this.figure({ garment: lady ? 'stola and mantle' : 'tunic', head: lady ? 'veil' : 'short hair' }, at, pose, lady ? WORN.lady : WORN.man, { bare: !lady && !bare });
+      if (lady || bare) return;
+      HATS.forEach((head, i) => this.figure({ garment: 'tunic', head, more: head === 'hood' ? CAPE : null }, at, pose, WORN.man, { only: (part) => part === 'head' || part === 'cloak' }, -2 - i));
+    }
+
+    /** Somebody at `at` in `pose`; `worn`: the colour class of each class of render/garments.js; `load` as for a box. */
+    figure(who, at, pose, worn, o, load) {
+      const legs = { legL: ANIM.legA, shinL: ANIM.legA, legR: ANIM.legB, shinR: ANIM.legB }, hip = N.JOINTS.leg[1], swings = !pose.seat;
+      N.draw(who, (t) => {
+        const an = [(swings && legs[t.part]) || 0, at[1] + hip, at[2], 0], cls = worn[t.colour] === undefined ? CLS.dark : worn[t.colour];
+        t.p.forEach((p, i) => this._push([p[0] + at[0], p[1] + at[1], p[2] + at[2]], t.n, cls, an, load === undefined ? -1 : load, t, i));
+      }, pose, o);
     }
 
     /** A draught animal facing +z: body centred at (x, z). ox: horned, heavier. */
@@ -189,17 +185,11 @@
       this.box(0, 1.41, -0.05, 0.34, 0.08, 0.48, CLS.weathered);
       for (const s of [-1, 1]) for (const z of [-0.27, 0.17]) this.box(s * 0.14, 1.48, z, 0.06, 0.12, 0.06, CLS.weathered);
       // the rider, leaning a little forward
-      this.box(0, 1.76, 0.0, 0.36, 0.56, 0.22, CLS.tunic, { rx: 0.12 }); this.box(0, 1.52, 0.02, 0.38, 0.05, 0.26, D);
-      for (const s of [-1, 1]) {
-        this.box(s * 0.25, 1.36, 0.16, 0.16, 0.2, 0.46, CLS.tunic, { rx: 0.5 }); // thigh, shin, boot
-        this.box(s * 0.31, 1.02, 0.26, 0.11, 0.46, 0.13, CLS.skin, { rx: 0.15 }); this.box(s * 0.31, 0.79, 0.3, 0.12, 0.13, 0.26, D);
-        this.box(s * 0.24, 1.88, 0.05, 0.13, 0.28, 0.17, CLS.tunic, { rx: -0.35 }); this.box(s * 0.2, 1.7, 0.28, 0.09, 0.09, 0.36, CLS.skin, { rx: 0.1 });
-      }
-      this.box(0, 2.19, 0.06, 0.19, 0.24, 0.21, CLS.skin); this.box(0, 2.31, 0.04, 0.22, 0.07, 0.24, D); this.box(0, 2.21, -0.05, 0.21, 0.19, 0.05, D);
-      this.box(0, 2.02, 0.02, 0.42, 0.12, 0.28, CLS.animal, { load: -5 }); // a cloak, blown back
-      this.box(0, 1.76, -0.27, 0.46, 0.62, 0.05, CLS.animal, { rx: 0.42, load: -5 });
-      this.box(0, 2.02, 0.02, 0.42, 0.12, 0.28, CLS.curtain, { load: -6 }); this.box(0, 1.76, -0.27, 0.46, 0.62, 0.05, CLS.curtain, { rx: 0.42, load: -6 });
-      this.box(0, 2.34, 0.05, 0.46, 0.03, 0.46, CLS.canvas, { load: -5 }); this.box(0, 2.39, 0.05, 0.23, 0.1, 0.24, CLS.canvas, { load: -5 }); // a traveller's hat
+      this.figure({ garment: 'tunic', head: 'short hair' }, [0, 0, -0.04], Object.assign({}, N.POSES.ride, { up: 0.6 }), WORN.man);
+      this.box(0, 2.02, 0.02, 0.42, 0.12, 0.28, CLS.animal, { load: -7 }); // a cloak, blown back
+      this.box(0, 1.76, -0.27, 0.46, 0.62, 0.05, CLS.animal, { rx: 0.42, load: -7 });
+      this.box(0, 2.02, 0.02, 0.42, 0.12, 0.28, CLS.curtain, { load: -8 }); this.box(0, 1.76, -0.27, 0.46, 0.62, 0.05, CLS.curtain, { rx: 0.42, load: -8 });
+      this.box(0, 2.31, 0.05, 0.5, 0.03, 0.5, CLS.canvas, { load: -7 }); this.box(0, 2.36, 0.05, 0.25, 0.1, 0.25, CLS.canvas, { load: -7 }); // a traveller's hat
       this.box(0.3, 1.42, -0.2, 0.1, 0.26, 0.3, CLS.weathered); // the bag, its strap across the chest
       this.box(0, 1.8, 0.125, 0.05, 0.6, 0.02, CLS.weathered, { rx: 0.12 });
     }
@@ -216,7 +206,7 @@
     }
 
     finish() {
-      return { pos: new Float32Array(this.pos), nrm: new Float32Array(this.nrm), cls: new Float32Array(this.cls), anim: new Float32Array(this.anim), loadK: new Float32Array(this.loadK), count: this.cls.length };
+      return { pos: new Float32Array(this.pos), nrm: new Float32Array(this.nrm), cls: new Float32Array(this.cls), anim: new Float32Array(this.anim), loadK: new Float32Array(this.loadK), marks: this.marks, count: this.cls.length };
     }
   }
 
@@ -328,7 +318,7 @@
     }
     vec3 vehiclePose(vec3 p, VState s) {
       if (aLoadK > -0.5 && abs(aLoadK - aLook.z) > 0.5) return vec3(0.0);
-      if (aLoadK < -4.5) { if (abs(-5.0 - aLoadK - aLook.z) > 0.5) return vec3(0.0); }
+      if (aLoadK < -6.5) { if (abs(-7.0 - aLoadK - aLook.z) > 0.5) return vec3(0.0); }
       else if (aLoadK < -1.5 && abs(-2.0 - aLoadK - mod(aLook.x + aLook.y, 4.0)) > 0.5) return vec3(0.0);
       float ang = 0.0;
       float t = aAnim.x;
@@ -440,9 +430,8 @@
       g.instanceCount = 0;
       const common = `#include <common>\n${GLSL}`;
       const place = 'VState vs = vState();\n vec3 transformed = vehicleWorld(vehiclePose(position, vs), vs);';
-      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-      material.customProgramCacheKey = () => 'rome-vehicle';
-      material.onBeforeCompile = (shader) => {
+      for (const [name, list] of Object.entries(f.marks)) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), list.length / f.count));
+      const material = N.painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 'rome-vehicle', (shader) => {
         Object.assign(shader.uniforms, u);
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', common)
@@ -451,7 +440,7 @@
             objectNormal = vec3(objectNormal.x * vsn.fwd.y + objectNormal.z * vsn.fwd.x, objectNormal.y, -objectNormal.x * vsn.fwd.x + objectNormal.z * vsn.fwd.y);`)
           .replace('#include <begin_vertex>', place)
           .replace('#include <color_vertex>', '#include <color_vertex>\n vColor = vec4(vehicleColour(), 1.0);');
-      };
+      });
       const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       depth.customProgramCacheKey = () => 'rome-vehicle-depth';
       depth.onBeforeCompile = (shader) => {

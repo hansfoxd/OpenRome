@@ -7,17 +7,40 @@
 
   const phone = Rome.phone, STORE = 'rome-phone';
   const $ = (id) => document.getElementById(id);
+  const KIND = /^kind-/; // the records of data/history.js about a sort of building
 
-  /** What was chosen in the options. The city stands at the hour it was packed at until somebody lets the time pass. */
-  const kept = (phone.kept = { people: true, music: false, passing: false, hour: 11, weather: 'clear' });
-  try { Object.assign(kept, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { /* storage blocked */ }
-  const keep = (what) => { Object.assign(kept, what); try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch (e) { /* storage blocked */ } };
+  /** What was chosen in the options, and `thumbs`: they have moved and looked at the same time once (city.js); so has whoever chose something here before. The city stands at the hour it was packed at until somebody lets the time pass. */
+  const kept = (phone.kept = { thumbs: false, people: true, full: true, music: false, passing: false, hour: 11, weather: 'clear' });
+  try { const old = localStorage.getItem(STORE); if (old) Object.assign(kept, { thumbs: true }, JSON.parse(old)); } catch (e) { /* storage blocked */ }
+  const keep = (phone.keep = (what) => { Object.assign(kept, what); try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch (e) { /* storage blocked */ } });
 
   // It can be read while the city loads.
   $('enter').addEventListener('click', () => { $('welcome').hidden = true; });
+  for (const g of Object.values(Rome.schema.GRADES)) $('marks').append(Object.assign(document.createElement('i'), { textContent: g.label, style: 'background: ' + g.color }));
+  // A browser that cannot turn the screen by itself, as on an iPhone: whoever holds it upright is asked to do it.
+  $('turn').hidden = !!(document.fullscreenEnabled && screen.orientation && screen.orientation.lock);
+
+  // The page fills the screen, on its side, from the first tap on, as a browser allows it only then. Whoever drops out of it, by the back gesture or
+  // on the way to another page, is back in it at the next touch; whoever leaves it by its button stays out, the next time too.
+  if (document.fullscreenEnabled && window.ROME_TILES) {
+    const full = $('full'), inside = () => !!document.fullscreenElement;
+    // With it the screen turns on its side, however the device is held; a browser that cannot do that leaves it as it is. It turns back by itself.
+    const fill = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); });
+    full.hidden = false;
+    full.addEventListener('click', () => {
+      keep({ full: !inside() });
+      (inside() ? document.exitFullscreen() : fill()).catch(() => { full.hidden = true; });
+    });
+    document.addEventListener('fullscreenchange', () => full.setAttribute('aria-label', inside() ? 'Leave full screen' : 'Full screen'));
+    $('enter').addEventListener('click', () => { if (kept.full && !inside()) fill().catch(() => {}); });
+    addEventListener('pointerup', (e) => {
+      if (!kept.full || inside() || !$('welcome').hidden || e.target.closest('#full, a, input, textarea')) return;
+      fill().catch(() => {}); // not every touch is enough for a browser: then the next one
+    });
+  }
 
   phone.Panels = class {
-    constructor({ head, life, sky, walls }) {
+    constructor({ head, life, sky, walls, sure }) {
       Object.assign(this, { head, life, sky, shown: 0, told: 0 });
       const show = (id, on) => { for (const k of ['card', 'options']) $(k).hidden = !(on && k === id); };
       for (const b of document.querySelectorAll('.panel .shut')) b.addEventListener('click', () => show());
@@ -35,6 +58,8 @@
       flip('sound', () => !audio.muted, (on) => audio.setMuted(!on));
       flip('music', () => !music.hushed, (on) => { music.hushed = !on; keep({ music: on }); });
       flip('passing', () => sky.clock > 0, (on) => { sky.clock = on ? 1 : 0; keep({ passing: on, hour: sky.hour }); });
+      flip('sure', () => sure.value, (on) => { sure.value = on ? 1 : 0; $('grades').hidden = !on; });
+      this._legend();
       const about = $('writing-note'), usual = about.textContent;
       $('more').addEventListener('click', () => { about.textContent = usual; });
       $('writing').addEventListener('click', () => { if (walls.write()) show(); else about.textContent = 'No wall is near enough. Go up to one, point the dot at it and try again'; });
@@ -56,11 +81,29 @@
       mark();
 
       // A browser lets sound begin only once the page was touched.
-      const wake = () => { audio.unlock(); music.unlock(); };
+      const wake = () => audio.unlock();
       for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, { passive: true });
     }
 
-    /** The name of landmark `n` at the top, or none. */
+    /** What the colours of the grades mean; a tap says more of each. */
+    _legend() {
+      const box = $('grades'), list = box.querySelector('div');
+      for (const g of Object.values(Rome.schema.GRADES)) list.append(this._grade(g));
+      box.addEventListener('click', () => box.setAttribute('aria-expanded', box.classList.toggle('more')));
+    }
+
+    _grade(g) {
+      const row = document.createElement('p'), chip = document.createElement('i'), text = document.createElement('span'), name = document.createElement('b'), about = document.createElement('span');
+      chip.textContent = g.label;
+      chip.style.background = g.color;
+      name.textContent = g.name;
+      about.textContent = g.about;
+      text.append(name, about);
+      row.append(chip, text);
+      return row;
+    }
+
+    /** The name of building `n` at the top, or none. */
     name(n) {
       if (n === this.shown) return;
       const el = $('name');
@@ -68,13 +111,13 @@
         const row = this.head.names[n];
         el.querySelector('b').textContent = row[0];
         el.querySelector('span').textContent = phone.english(row);
-        el.classList.toggle('more', !!row[2]);
+        el.classList.toggle('more', !!row[2] || KIND.test(row[4]));
       }
       this.shown = n;
       el.classList.toggle('on', !!n);
     }
 
-    /** Writes the card about landmark `n`. */
+    /** Writes the card about building `n`. */
     _tell(n) {
       const row = this.head.names[n], card = $('card');
       if (!row) return;
@@ -83,6 +126,8 @@
       card.querySelector('p').textContent = [phone.english(row), row[3] && 'Built ' + (row[3] < 0 ? -row[3] + ' BC' : 'AD ' + row[3])].filter(Boolean).join('. ');
       const text = card.querySelector('.text');
       text.textContent = row[2];
+      const grade = card.querySelector('.grade'), g = Rome.schema.GRADES[row[5]];
+      grade.replaceChildren(...(g ? [this._grade(g)] : []));
       card.scrollTop = 0;
       // Below it, its history with photographs of what is left, brought in when the first card is opened.
       Rome.placeHistory.load().then(() => {

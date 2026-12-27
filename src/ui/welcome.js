@@ -50,7 +50,7 @@
       }
       const go = button('', () => this.close(), 'main'), more = button('', () => this._explore());
       go.append('Start walking ', el('kbd', null, 'Enter'));
-      more.append('Explore ', el('kbd', null, 'R'));
+      more.append('Explore ', el('kbd', null, Rome.keys.label('explore')));
       foot.append(more, go);
       box.append(
         title,
@@ -59,11 +59,11 @@
         el('p', null, 'The plan follows the Forma Urbis, the map of Rome carved in marble in these very years, along with ruins, ancient texts and modern research. '
           + 'Gaps are filled with what was usual in Rome and in towns like Pompeii and Ostia.'),
         el('h3', null, 'How sure it is'),
-        words('p', null, 'Every building has a grade for how well its place and ground plan are known. Press [G] to see it in colour:'),
+        words('p', null, Rome.keys.fill('Every building has a grade for how well its place and ground plan are known. Press [{evidence}] to see it in colour:')),
         grades,
         el('p', 'welcome-note', 'Heights and decoration are often estimates. What is made up for the game is marked when you aim at it.'),
         el('h3', null, 'Where to begin'),
-        words('p', null, 'Press [R] for Explore: travel, guided tours, old paintings and lost coins. Aim at a monument and press [I] for its history.'),
+        words('p', null, Rome.keys.fill('Press [{explore}] for Explore: travel, guided tours, old paintings and lost coins. Aim at a monument and press [{history}] for its history. [{use}] opens doors and does what a button before you says, and [{menu}] is the menu.')),
         foot);
       this.root.replaceChildren(box);
       this.root.hidden = false;
@@ -97,9 +97,9 @@
       if ((e.code === 'Enter' || e.code === 'NumpadEnter') && other) return; // that button's
       e.preventDefault();
       if (e.repeat) return;
-      if (e.code === 'Enter' || e.code === 'NumpadEnter') this.close();
+      if (Rome.keys.is(e, 'use')) this.close();
       else if (e.code === 'Escape') this.close(false); // the browser gives the mouse for a click or a key, but not for this one
-      else if (e.code === 'KeyR') this._explore();
+      else if (Rome.keys.is(e, 'explore')) this._explore();
     }
   }
 

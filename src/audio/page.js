@@ -10,6 +10,7 @@
   audio.setMuted = () => {};
   audio.muted = false; // the game's mute and volume do not count here
   audio.volume = 1;
+  audio.voices.volume = 0.7; // as the slider stands at first
   const game = { audio };
   const modes = {};
   const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -19,6 +20,8 @@
 
   const STAY = 7; // s a background is played for
   const steps = (ground, wet) => async () => { audio.weather(wet || 0, false); for (let i = 0; i < 6; i++) { audio.step(1.5, false, false, ground); await wait(0.52); } audio.weather(0, false); };
+  /** Somebody goes by from left to right, 1.5 m in front. */
+  const passes = (runs, soft) => async () => { const v = runs ? 3 : 1.3, pace = runs ? 3.3 : 1.9; for (let x = -6; x < 6; x += v / pace) { audio.tread(0, x, -1.6, -1.5, runs, soft, 1, false); await wait(1 / pace); } };
   const work = (kind) => async () => audio.work(kind, 1.5, 0, -3);
   const call = (kind) => async () => audio.call(kind, 2, 1, -4);
   /** Something that runs on, at its loudest: all round, or `placed` a few metres ahead. */
@@ -39,13 +42,18 @@
   /** A role that is only a part of a sound, alone. */
   const alone = (role, n) => async () => { for (let i = 0; i < (n || 1); i++) { Rome.sounds.play(audio.ctx, role, audio.master, {}); await wait(0.5); } };
 
+  /** One who speaks, as in a talk and then as from some way down the street. */
+  const speaks = (who) => async () => { audio.voice('voice.' + who, [0.5, 0, -1.5], { ref: 2, reach: 11, level: 0.65 }); await wait(2.2); audio.voice('voice.' + who, [2, 0, -6], { level: 0.75, dull: 2.5 }); };
+
   // [role or null when there is nothing to choose, title, when it is heard, how to hear it]
   const GROUPS = [
     ['All round', [
-      ['city.bed.street', 'Talk of the street', 'the more people are near, the louder, and from their side; its two recordings change over every few streets', bed('street')],
+      ['city.bed.street', 'Talk of the street', 'the more people are near, the louder, and from their side; a great crowd has the first, and the two others change over every few streets', bed('street')],
       ['city.bed.group', 'A few people talking', 'by day, where only some are about', bed('group')],
       ['city.bed.market', 'Market', 'in its place in the market streets and halls', bed('market')],
       ['city.bed.tavern', 'Talk in a popina', 'with its guests, loudest in the evening; each house has one of the two', bed('tavern')],
+      ['city.bed.bath', 'In the baths', 'in the halls of a bath with people in it, faint outside', bed('bath')],
+      ['city.bed.hall', 'In a basilica', 'the talk under the high roof of a court or a market hall', bed('hall')],
       ['city.bed.dawn', 'Quiet lane, morning and evening', 'where few people are, more in gardens and fields', bed('dawn')],
       ['city.bed.noon', 'Quiet lane, midday', 'the same between about ten and five', bed('noon')],
       ['city.bed.night', 'Night, dogs far off', 'after dark, where few people are', bed('night')],
@@ -64,6 +72,12 @@
       ['city.land', 'Landing from a jump', 'with two steps of the ground', async () => audio.step(3, false, true, 'stone')],
       [null, 'Splash of a step on wet ground', 'after rain', steps('stone', 1)],
     ]],
+    ['The feet of others', [
+      ['city.walk.stone', 'Somebody walks by on paving', 'the nearest four, within 7 m, from where their feet are', passes(false, false)],
+      ['city.walk.earth', 'Somebody walks by on earth', 'the same on bare or planted ground', passes(false, true)],
+      ['city.run.stone', 'Somebody runs by on paving', 'the same within 12 m', passes(true, false)],
+      ['city.run.earth', 'Somebody runs by on earth', '', passes(true, true)],
+    ]],
     ['Water, animals and carts', [
       ['city.bed.fountain', 'Fountain', 'within 15 m, the nearest two', bed('fountain', true)],
       ['city.drip', 'Drip', 'in the gutter of a latrine', async () => { for (let i = 0; i < 4; i++) { audio.drip(0.5, 0, -2); await wait(0.8); } }],
@@ -75,10 +89,31 @@
       ['city.donkey', 'Donkey', 'seldom, from a mule cart or a beast in a yard', call('donkey')],
       ['city.fly', 'Flies', 'in a latrine and at a butcher\u2019s', call('fly')],
       ['city.cricket', 'Crickets', 'at night, in quiet places', async () => { for (let i = 0; i < 3; i++) { audio.call('cricket', 2, 0, -5); await wait(1); } }],
+      ['city.meow', 'Cat', 'when one is petted', alone('city.meow', 2)],
+      ['city.bed.flock', 'Sheep and goats', 'near a flock at grass', bed('flock', true)],
       ['city.bed.oxcart', 'Ox cart', 'a cart or a wagon that rolls by', bed('oxcart', true)],
       ['city.bed.cart', 'Mule cart', 'a light one', bed('cart', true)],
       ['city.hoof', 'Horse at a trot', 'a courier close by', async () => { for (let i = 0; i < 4; i++) { audio.hoof(1, 0, -3, 0.8, false); await wait(0.8); } }],
       ['city.bed.gallop', 'Horse at a gallop', 'a courier close by', bed('gallop', true)],
+    ]],
+    ['Soldiers, processions and people at something', [
+      ['city.bed.march', 'Soldiers marching', 'a column that comes by, as fast as it goes', bed('march', true)],
+      ['city.bed.drill', 'Drill ground', 'by day, while the soldiers train there', bed('drill', true)],
+      ['city.bed.funeral', 'Funeral', 'a funeral procession close by', bed('funeral', true)],
+      ['city.bed.sacrifice', 'Procession to a sacrifice', 'in the morning', bed('sacrifice', true)],
+      ['city.bed.murmur', 'People who stand together', 'four or more, within 30 m, from where they are; the more, the louder', bed('murmur', true)],
+      ['city.speak', 'Two people talk', 'a man and a woman who meet in the street and say one of the talks that were recorded, within 12 m', async () => { for (const n of ['salve1', 'salve2', 'salve3', 'salve4']) { audio.speak(n, /[13]/.test(n) ? -0.7 : 0.7, 0, -2.5); await wait(2.9); } }],
+      ['city.bed.children', 'Children at play', 'near a group of them in a street', bed('children', true)],
+      ['city.bed.quay', 'Unloading at a quay', 'where a boat is loaded or unloaded', bed('quay', true)],
+    ]],
+    ['Voices in a made-up tongue', [
+      ['voice.latinMan', 'A man of the city', 'at the start of what he says in a talk, and now and then in the street within 10 m; angry, calm and sad ones go with the words', speaks('latinMan')],
+      ['voice.latinWoman', 'A woman of the city', 'the same; a little lower for an old one', speaks('latinWoman')],
+      ['voice.latinOld', 'An old man of the city', 'with grey hair', speaks('latinOld')],
+      ['voice.latinGirl', 'A child of the city', 'higher the smaller it is', speaks('latinGirl')],
+      ['voice.rhineMan', 'A man from the north', 'by the Rhine and in Rome', speaks('rhineMan')],
+      ['voice.rhineRough', 'A rougher one', 'the tall ones, and some others', speaks('rhineRough')],
+      ['voice.rhineWoman', 'A woman from the north', 'much higher for a child', speaks('rhineWoman')],
     ]],
     ['Shops and workshops', [
       ['city.hammer', 'Smith\u2019s hammer', 'an open smithy', work('hammer')],
@@ -276,7 +311,7 @@
   };
 
   window.addEventListener('beforeunload', (e) => { if (dirty()) e.preventDefault(); });
-  Rome.sounds.load(['pack', 'street', 'beds', 'games']).then(() => {
+  Rome.sounds.load(['pack', 'street', 'beds', 'games']).then(() => Rome.sounds.load(Rome.sounds.extra())).then(() => {
     names = Object.keys(Rome.soundPack).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
     for (const n of names) { const b = el('button', null, n); b.onclick = () => hearFile(n); $('all').append(b); }
     draw();

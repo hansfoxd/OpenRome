@@ -1,0 +1,4 @@
+Fill in the attached template with the image tool, once, same size (1024 x 1024). Grey only; the game dyes it. For a low-poly game with hand-painted toy buildings: broad visible brush strokes, soft chunky shapes, no ink outlines, no fine grain, no text, no border.
+One material texture: an old Roman wall of large squared stone blocks, seen straight on, laid in the level courses of the template, without mortar. Thin soft joints, blocks slightly lighter or darker than each other, a few chipped corners, some faint dark rain runs straight down over several courses. Low contrast.
+Flat even light, equally busy everywhere, repeatable on all sides.
+Reply only: done.

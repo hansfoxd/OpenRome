@@ -35,9 +35,8 @@
     /** m from the camera within which residents are in the crowd; those who sit are drawn near only. */
     radius: 260, sitting: 50,
   };
-  /** m behind the shop front at which its keeper stands, clear of the counter; and what sort they are. */
-  const KEEPER = { thermopolium: 0.65, bakery: 0.6, bar: 1.5, tavern: 1.5, cloth: 1.05 };
-  const CRAFT = new Set(['craft', 'smith', 'potter', 'dyer', 'fullery']);
+  /** Kinds of shop with a craftsman in them. */
+  const CRAFT = new Set(['craft', 'smith', 'potter', 'dyer', 'fullery', 'cobbler', 'leather', 'carpenter', 'mason']);
 
   const chunks = new Map(); // chunk key -> { spots, places, key }
   let byEdge = new Map(), roads = null, samples = null, plan = null, land = null;
@@ -93,6 +92,7 @@
     if (s.t === 'shop') {
       const ex = -s.dz, ez = s.dx, v = s.kind === 'thermopolium' ? 1.1 : 0.8, k = much(s.x, s.z, 'counter');
       for (const u of s.hw > 2.2 ? [-0.55, 0.55] : [0]) put(s.late ? 'lateShop' : 'shop', s.x + ex * u + s.dx * v, s.z + ez * u + s.dz * v, s.g, [s.x + ex * u - s.dx, s.z + ez * u - s.dz], k);
+      for (const p of out) p.trade = s.kind;
     } else if (s.t === 'fountain') {
       const k = much(s.x, s.z, 'fountain'), n = s.wall ? 1 : -1; // where the water lies along `ay`
       for (const [u, v] of s.wall ? [[0.45, 1.25], [-0.45, 1.25], [1.25, 0.5], [-1.25, 0.5]] : [[0.5, 1.3], [-0.5, 1.3], [1.4, 0.3], [-1.4, 0.3], [1.5, -0.6], [-1.5, -0.6]]) {
@@ -303,12 +303,16 @@
     if (s.t === 'latrine') sit.push(...sittersOf(s, now));
     else if (s.t === 'shop') {
       if (r() < settings.keeper) {
-        const v = Math.min(KEEPER[s.kind] || 1.15, s.deep - 0.4), u = (r() - 0.5) * Math.max(0, s.hw - 1.6), x = s.x - s.dx * v - s.dz * u, z = s.z - s.dz * v + s.dx * u;
-        const look = person(r, CRAFT.has(s.kind) ? 'craftsman' : r() < 0.3 ? 'workwoman' : r() < 0.4 ? 'merchant' : 'townsman');
-        look.misc[2] = -1; // under a roof
-        look.rank = s.late ? 0.2 : 0.75 + r() * 0.2;
-        foreign(look);
-        add(stand, look, [x, s.y, z], [[x + s.dx, z + s.dz]]);
+        for (const w of Rome.trades.peopleOf(s, r)) {
+          const look = person(r, w.sort || (CRAFT.has(s.kind) ? 'craftsman' : r() < 0.3 ? 'workwoman' : r() < 0.4 ? 'merchant' : 'townsman'), w.holds, w.sits ? 8 : undefined);
+          look.misc[2] = -1; // under a roof
+          look.rank = s.late ? 0.2 : 0.75 + r() * 0.2;
+          foreign(look);
+          look.misc[0] += Rome.mouths.turns(w.does, w.mouth);
+          const to = w.sits ? sit : stand;
+          add(to, look, [w.x, w.y, w.z], [w.to]);
+          if (w.sits) to[to.length - 1].seat = { at: [w.x, w.z], to: [w.to[0] - w.x, w.to[1] - w.z] };
+        }
       }
     } else if (s.t === 'fountain') {
       const P = s.places, k = Math.min(1.3, much(s.x, s.z, 'fountain')), take = (p, look, turns) => { p.until = 1e12; p.who = look; add(stand, look, [p.x, p.y, p.z], turns); };

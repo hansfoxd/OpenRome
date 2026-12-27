@@ -1,18 +1,17 @@
 /**
  * RomeStay: reloading the page without losing one's place. When the page goes, where the player is, how they look and what
- * the hour and the weather are is put in sessionStorage (this tab only) with a small picture of the view. The page that
- * comes after a reload takes it out again: it shows the picture while it loads, passes the start screen over (ui/start.js),
- * and puts the player back before the first of the city is built, so that what is built first is what is round them.
+ * the hour and the weather are is put in sessionStorage (this tab only). The page that comes after a reload takes it out
+ * again: it passes the start screen over (ui/start.js), and puts the player back before the first of
+ * the city is built, so that what is built first is what is round them.
  *
  * Any reload counts: F5 and the button in the settings (`Rome.reloadWithEdits`, main.js), Save and reload, and the browser's
  * own. A page that is opened anew has no place, and neither has one whose last load failed: both show the start screen.
- * A classic script like loading.js, before all the others, so that the picture is there from the start.
+ * A classic script like loading.js, before all the others, as they ask it whether the page was loaded again.
  */
 (function (global) {
   'use strict';
 
   const PLACE = 'rome.place', ONCE = 'rome.start.skip';
-  const WIDE = 1600; // px: the most the picture is wide
   const MOVED = ['tours', 'paintings', 'ides', 'photo']; // modes that move the player about; `was` in them is how the walk was left
 
   let kept = null; // the place this page was loaded with
@@ -26,29 +25,11 @@
     const nav = global.performance.getEntriesByType('navigation')[0];
     if (text && (once || (nav && nav.type === 'reload')) && !/[?&](bench|flytest|go)\b/.test(global.location.search)) kept = JSON.parse(text);
     again = once || !!kept;
-    const page = kept && kept.picture && document.getElementById('loading');
-    if (!page) return;
-    page.classList.add('staying');
-    page.style.backgroundImage = 'linear-gradient(rgba(15, 12, 8, 0.3), rgba(15, 12, 8, 0.3)), url(' + kept.picture + ')';
+    if (again) global.RomeLoading.picture(); // no start screen, so the picture at once
   }
 
   function write(place) {
-    const store = global.sessionStorage;
-    try { store.setItem(PLACE, JSON.stringify(place)); } catch (e) {
-      try { store.setItem(PLACE, JSON.stringify(Object.assign({}, place, { picture: '' }))); } catch (err) { /* storage blocked */ }
-    }
-  }
-
-  /** The view as it is now, without icons and handles; '' if it cannot be had. */
-  function picture() {
-    try {
-      const from = game.render.renderer.domElement, k = Math.min(1, WIDE / from.width), to = document.createElement('canvas');
-      to.width = Math.round(from.width * k);
-      to.height = Math.round(from.height * k);
-      game.render.unsigned(() => game.render.render()); // a canvas can only be read right after it was drawn
-      to.getContext('2d').drawImage(from, 0, 0, to.width, to.height);
-      return to.toDataURL('image/jpeg', 0.8);
-    } catch (e) { return ''; }
+    try { global.sessionStorage.setItem(PLACE, JSON.stringify(place)); } catch (e) { /* storage blocked */ }
   }
 
   /** Where the player is and how the city is seen, as plain data. */
@@ -63,7 +44,6 @@
       x: at.x, y: at.y, z: at.z, yaw: at.yaw, pitch: at.pitch, flying, slowWalk: !!p.slowWalk, slowFlight: !!(was && was.slow !== undefined ? was.slow : p.slowFlight),
       hour: light.hour, day: light.day, clock: light.clock, hold: !!light.hold, weather: (was && was.weather) || sky.weather, paused: was && was.paused !== undefined ? was.paused : Rome.clock.paused,
       icons: game.markers.enabled, grades: game.overlay.active, tab: edits.active ? edits.active.name : '', stood: edits.active ? edits.stood : null,
-      picture: Rome.gamesDoors.some((d) => d.active()) || mode ? '' : picture(), // a game or a painting is not what one comes back to
     };
   }
 

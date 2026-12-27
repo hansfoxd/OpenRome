@@ -26,6 +26,7 @@
      * `stepOffset` is how far the eye is from where the feet put it, `eyeSpeed` its
      * own upward speed; `grade` and `climb` the slope underfoot over a short and a longer way.
      * `wall` is how long the wall last touched, facing (`wallX`, `wallZ`), still counts.
+     * Where `mayLie` is set, a crouch that is held lies down in the end, `lieHeight` tall; `low` is how long it has been held.
      * In water (world/wading.js) `depth` is how far the feet are under its surface at height `water`, 0 on dry ground; `swims` is true where
      * it is too deep to stand; `plunge` is the speed of a fall into it, in the frame when it happens. `flowX`, `flowZ` is the current that carries
      * the body, `press` how long it has pushed against a side it could climb, and `climbs` the way it is then taken up: { from, to, t, time }, or null.
@@ -35,6 +36,7 @@
       jumpSpeed: 3.05, gravity: 11.4, accel: 22, sprintAccel: 8, brake: 30, airAccel: 4,
       bobBase: 0.008, bobGain: 0.002, bobAmp: 0, bobPhase: 0, stepOffset: 0, eyeSpeed: 0, grade: 0, climb: 0,
       jumpHeld: false, jumpWant: 0, stood: 0, wall: 0, wallX: 0, wallZ: 0,
+      lieHeight: 0.42, mayLie: false, low: 0,
       water: 0, depth: 0, swims: false, plunge: 0, flowX: 0, flowZ: 0, press: 0, climbs: null,
       grounded: false, fastFall: false, adrift: false, wishX: 0, wishZ: 0, wishJump: false, wishCrouch: false,
     }),

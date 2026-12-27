@@ -70,11 +70,11 @@
       draw();
     }
     help(role, back) {
-      this._card('<h1>Controls</h1><table>' + R.controls[role].map((r) => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</table><p class="dim">If the browser does not catch the mouse, hold the left button and drag to look. P turns the sound off and on.</p><div class="row"><button class="big sel">Back</button></div>').querySelector('button').onclick = back;
+      this._card('<h1>Controls</h1><table>' + R.controls[role].map((r) => '<tr><td>' + Rome.keys.fill(r[0]) + '</td><td>' + r[1] + '</td></tr>').join('') + '</table><p class="dim">If the browser does not catch the mouse, hold the left button and drag to look.</p><div class="row"><button class="big sel">Back</button></div>').querySelector('button').onclick = back;
     }
     pause(role, h) {
-      const el = this._card('<h1>Paused</h1><div class="row"><button class="big sel" data-r>Go on</button><button class="big" data-c>Controls</button><button class="big" data-s>Start again</button><button class="big" data-m>Another show</button><button class="big" data-l>Back to the city</button></div>');
-      for (const [k, f] of [['r', h.resume], ['s', h.restart], ['m', h.menu], ['l', h.leave], ['c', () => this.help(role, () => this.pause(role, h))]]) el.querySelector('[data-' + k + ']').onclick = f;
+      const el = this._card('<h1>Paused</h1><div class="row"><button class="big sel" data-r>Go on</button><button class="big" data-c>Controls</button><button class="big" data-q>Sound</button><button class="big" data-s>Start again</button><button class="big" data-m>Another show</button><button class="big" data-l>Back to the city</button></div>');
+      for (const [k, f] of [['r', h.resume], ['q', () => Rome.ui.openSound()], ['s', h.restart], ['m', h.menu], ['l', h.leave], ['c', () => this.help(role, () => this.pause(role, h))]]) el.querySelector('[data-' + k + ']').onclick = f;
     }
     results(title, html, h) {
       const el = this._card('<h1>' + title + '</h1>' + html + '<div class="row" style="margin-top:12px"><button class="big sel" data-n>Again</button><button class="big" data-m>Another show</button><button class="big" data-l>Back to the city</button></div>');

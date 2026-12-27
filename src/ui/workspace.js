@@ -76,7 +76,7 @@
 
   const KEYS = [
     ['Click', 'pick anything'], ['Drag a handle', 'move, turn or bend it'], ['Right button', 'look round'], ['Middle button', 'slide the view'], ['Wheel', 'nearer, or turn a prop that is held'],
-    ['W A S D, Q E', 'fly'], ['Right click', 'cancel, or end a road or a fence that is being drawn'], ['Right click on a picked line', 'add a point, or delete the one there'], ['Delete', 'remove'], ['Arrows', 'nudge'], [', / .', 'turn'], ['R', 'snapping'], ['Ctrl+Z / Y', 'undo / redo'], ['Ctrl+S', 'save'], ['Tab', 'back to the walk'],
+    ['W A S D, Q E', 'fly'], ['Right click', 'cancel, or end a road or a fence that is being drawn'], ['Right click on a picked line', 'add a point, or delete the one there'], ['Delete', 'remove'], ['Arrows', 'nudge'], ['{edit.left} / {edit.right}', 'turn'], ['{edit.snap}', 'snapping'], ['Ctrl+Z / Y', 'undo / redo'], ['Ctrl+S', 'save'], ['{builder}', 'back to the walk'],
   ];
 
   /** The fields that the modes have a choice of their own for, by its label: not shown a second time among the details. */
@@ -339,7 +339,7 @@
           null,
           { title: 'Settings', key: 'O', do: () => this.calls.openSettings() },
           { title: 'Simple builder', do: () => this.set(false) },
-          { title: 'Close the editor', key: 'Tab', do: () => s.close() },
+          { title: 'Close the editor', key: '{builder}', do: () => s.close() },
         ],
         Edit: () => [
           { title: 'Undo', key: 'Ctrl+Z', off: !s.canUndo, do: () => s.undo() },
@@ -389,7 +389,7 @@
       for (const it of items) {
         if (!it) { list.append(ui.el('hr')); continue; }
         const b = ui.button('', () => { this._closeMenu(); it.do(); this.render(); });
-        b.append(ui.el('i', 'ws-tick', it.on && it.on() ? '✓' : ''), ui.el('span', null, it.title), ui.el('kbd', null, it.key || ''));
+        b.append(ui.el('i', 'ws-tick', it.on && it.on() ? '✓' : ''), ui.el('span', null, it.title), ui.el('kbd', null, Rome.keys.fill(it.key || '')));
         b.disabled = !!it.off;
         list.append(b);
       }
@@ -470,7 +470,7 @@
       tool('clear', 'Clear', 'Clear away trees, loose things or houses');
       tool('terrain', 'Terrain', 'Raise and lower the ground');
       gap();
-      add('snap', 'Snapping (R)', () => { s.snap = !s.snap; s.tell(); }, { on: () => s.snap });
+      add('snap', Rome.keys.fill('Snapping ({edit.snap})'), () => { s.snap = !s.snap; s.tell(); }, { on: () => s.snap });
       add('zones', 'Show or hide the ground that is kept clear: green round monuments, blue and red where you cleared it. It stays clear either way.', () => s.setZones(!s.zones), { label: 'View clear zones', on: () => s.zones });
       add('roads', 'Show every road in colour, through the houses too: red great roads, blue streets, white alleys and stairs, violet unpaved ways, orange routes through squares', () => s.setRoads(!s.roads), { label: 'View all roads', on: () => s.roads });
       add('frame', 'Go to what is picked', () => this._find(s.active.kind, rec()), { off: () => !rec() });
@@ -481,7 +481,7 @@
       this.loose = ui.button('Not connected: changes are not saved to the project', () => (this._help ? this._closeMenu() : this._showLoose()), 'ws-loose');
       this.loose.title = 'What to do about it';
       this.toolBar.append(this.loose);
-      add('play', 'Close the editor and walk on (Tab)', () => s.close(), { label: 'Play' }).classList.add('ws-play');
+      add('play', Rome.keys.fill('Close the editor and walk on ({builder})'), () => s.close(), { label: 'Play' }).classList.add('ws-play');
     }
 
     /** The tool that is in use, by what is open and what is being drawn. */
@@ -628,10 +628,10 @@
       // Beside the pointer: what a right click does there.
       set(this.tip, mode.spotText);
       this.tip.hidden = !mode.spotText;
-      const help = (this.tool === 'paint' ? [['Next ground', '[ ]']] : []).concat(mode.help()), now = JSON.stringify(help);
+      const help = (this.tool === 'paint' ? [['Next ground', '{edit.before} {edit.after}']] : []).concat(mode.help()), now = JSON.stringify(help);
       if (this.keys.dataset.now !== now) {
         this.keys.dataset.now = now;
-        this.keys.replaceChildren(...help.map(([what, k]) => { const e = ui.el('span', null, what); e.append(ui.el('kbd', null, k)); return e; }));
+        this.keys.replaceChildren(...help.map(([what, k]) => { const e = ui.el('span', null, what); e.append(ui.el('kbd', null, Rome.keys.fill(k))); return e; }));
       }
       const view = this._viewer(), t = view && view[2], c = mode.cursor, deg = t ? (((t.yaw * 180) / Math.PI) % 360 + 360) % 360 : 0;
       set(this.where, (c ? 'x ' + c[0].toFixed(1) + '  z ' + c[1].toFixed(1) + '  height ' + this.game.terrain.heightAt(c[0], c[1]).toFixed(1) + ' m   ' : '')

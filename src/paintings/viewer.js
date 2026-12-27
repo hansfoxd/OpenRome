@@ -190,9 +190,9 @@
 
     key(e) {
       if (this.hand && this.hand.key(e)) return true;
-      if (e.repeat) return ['Escape', 'Backspace', 'KeyB', 'Space'].includes(e.code);
-      if (e.code === 'Escape' || e.code === 'Backspace') this.mode.leave();
-      else if (e.code === 'KeyB') this.mode.gallery();
+      if (e.repeat) return e.code === 'Space' || Rome.keys.is(e, 'menu', 'paintings');
+      if (Rome.keys.is(e, 'menu')) this.mode.leave();
+      else if (Rome.keys.is(e, 'paintings')) this.mode.gallery();
       else if (e.code === 'KeyN') this.name();
       else if (e.code === 'ArrowLeft') this.next(-1);
       else if (e.code === 'ArrowRight') this.next(1);

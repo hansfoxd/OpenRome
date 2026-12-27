@@ -379,7 +379,7 @@
     E.mark = 0;
     // no awnings on the avenue: the walk gives the shade (a life of next to nothing keeps them off)
     if (tr || kind === 'shop') SL.fit(E, F, kind, { h, xm, hw: hw * 2, x0, x1, fy, deep, roomOk, mark, R: SHOP.reveal, street: true, cls: o.cls || 'main', drop: 0, sunk: 0, yG: o.yG === undefined ? fy + 0.02 : o.yG, D, r: rng(h2(b.seed, o.id, 311)), lifeK: 1e-6, b, top });
-    if (roomOk) { const at = F.P(xm, fy, 0); E.spot({ t: 'shop', kind, x: at[0], y: fy, z: at[2], dx: F.o[0], dz: F.o[1], hw: hw * 2, deep: SHOP.reveal + deep, g: o.yG === undefined ? fy + 0.02 : o.yG, late: !dark.shutter }); }
+    if (roomOk) { const at = F.P(xm, fy, 0); E.spot({ t: 'shop', kind, x: at[0], y: fy, z: at[2], dx: F.o[0], dz: F.o[1], hw: hw * 2, deep: SHOP.reveal + deep, g: o.yG === undefined ? fy + 0.02 : o.yG, late: !dark.shutter, bar: tr && tr.base === 'bar' ? Math.min(h.x0 + 0.1, x1 - 0.25 - SL.COUNTER) - h.x0 : undefined }); }
     // the written sign beside the loft window, clear of the pilasters where the front has them
     const sr = rng(h2(b.seed, o.id, 778)), side = sr() < 0.5 ? -1 : 1, from = 0.62, to = bw / 2 - (F.arc ? 0.15 : 0.45);
     if (sr() < K.WRITTEN.avenue) SL.sign(E, F, kind, xm + (side * (from + to)) / 2, fy + 4, Math.min(top - 0.55, fy + 5), to - from);

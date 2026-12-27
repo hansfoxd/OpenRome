@@ -134,7 +134,7 @@
   /** A list of key and meaning pairs. */
   function keys(pairs) {
     const dl = el('dl', 'ui-keys');
-    for (const [k, what] of pairs) { dl.append(el('dt', null, k), el('dd', null, what)); }
+    for (const [k, what] of pairs) { dl.append(el('dt', null, Rome.keys ? Rome.keys.fill(k) : k), el('dd', null, what)); }
     return dl;
   }
 

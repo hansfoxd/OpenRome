@@ -41,17 +41,17 @@
     keys(input) {
       if (!this.record) return;
       const { FILL_KITS, FILL_FURNITURE } = Rome.schema;
-      if (input.wasPressed('BracketLeft')) this.cycle('kit', FILL_KITS, -1, 'auto');
-      if (input.wasPressed('BracketRight')) this.cycle('kit', FILL_KITS, 1, 'auto');
-      if (input.wasPressed('Semicolon')) this.cycle('furniture', FILL_FURNITURE, -1, 'auto');
-      if (input.wasPressed('Quote')) this.cycle('furniture', FILL_FURNITURE, 1, 'auto');
+      if (Rome.keys.pressed(input, 'edit.before')) this.cycle('kit', FILL_KITS, -1, 'auto');
+      if (Rome.keys.pressed(input, 'edit.after')) this.cycle('kit', FILL_KITS, 1, 'auto');
+      if (Rome.keys.pressed(input, 'edit.group-')) this.cycle('furniture', FILL_FURNITURE, -1, 'auto');
+      if (Rome.keys.pressed(input, 'edit.group+')) this.cycle('furniture', FILL_FURNITURE, 1, 'auto');
     }
 
     controls() {
       const r = this.record;
       if (!r) return [];
       const choice = (label, keys, key, options) => ({ label, keys, options: options.map((v) => [v, title(v)]), picture: (v) => PICTURES[v] || null, value: r[key] || 'auto', set: (v) => this.change((rec) => { rec[key] = v; }) });
-      return [choice('What fills the strip', '[ ]', 'kit', Rome.schema.FILL_KITS), choice('Furniture', '; \'', 'furniture', Rome.schema.FILL_FURNITURE)];
+      return [choice('What fills the strip', '{edit.before} {edit.after}', 'kit', Rome.schema.FILL_KITS), choice('Furniture', '{edit.group-} {edit.group+}', 'furniture', Rome.schema.FILL_FURNITURE)];
     }
   }
 

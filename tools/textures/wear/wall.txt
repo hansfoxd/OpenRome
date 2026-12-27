@@ -1,0 +1,4 @@
+Fill in the attached template with the image tool, once, same size (1024 x 1024). It is one material texture for a low-poly game: old Roman house plaster, a wall about 12 metres wide seen straight on. Grey only; the game dyes it.
+Style: hand-painted toy buildings. Broad visible brush strokes and big soft patches, lighter and darker, of many sizes; some long faint rain streaks straight down; three or four thin cracks. No fine grain, no ink outlines, no bricks, no windows, no text, no border.
+Flat even light, no shadow towards the edges, equally busy everywhere, repeatable on all sides.
+Reply only: done.

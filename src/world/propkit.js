@@ -11,12 +11,13 @@
   const FOOT = 0.62; // occlusion of a corner on the ground
   const CHAIN = 0.6; // m of chain a hanging lamp has if its record does not say
   const surfaces = {};
-  /** The colour of a palette key with its texture. */
-  function surf(key) {
-    if (surfaces[key]) return surfaces[key];
+  /** The colour of a palette key with its texture, or with layer `skin` of the pictures that people are painted with (render/skins.js). */
+  function surf(key, skin) {
+    const name = skin === undefined ? key : key + ' ' + skin;
+    if (surfaces[name]) return surfaces[name];
     const c = new THREE.Color(Rome.palette[key]);
-    const s = surfaces[key] = [c.r, c.g, c.b];
-    s.tex = Rome.textures.of(key);
+    const s = surfaces[name] = [c.r, c.g, c.b];
+    s.tex = skin === undefined ? Rome.textures.of(key) : { layer: Rome.skins.PROPS + skin, size: Rome.skins.sizeOf(skin) };
     s.key = key; // for a pen that writes into something else than a MeshBuilder (world/worksites.js)
     return s;
   }
@@ -31,14 +32,14 @@
       this.drop = (how && how.drop) || CHAIN;
     }
 
-    /** A flat face through `pts` (three or four, in order), seen from the side away from `from`. */
-    face(pts, from, key) {
+    /** A flat face through `pts` (three or four, in order), seen from the side away from `from`. `skin`: see `surf`. */
+    face(pts, from, key, skin) {
       const [a, b, c] = pts;
       const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
       const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
       if (n[0] * (a[0] - from[0]) + n[1] * (a[1] - from[1]) + n[2] * (a[2] - from[2]) < 0) for (let i = 0; i < 3; i++) n[i] = -n[i];
       const lit = (p) => (p[1] < this.floor ? [p[0], p[1], p[2], FOOT] : p);
-      for (let i = 1; i < pts.length - 1; i++) this.mb.tri(lit(a), lit(pts[i]), lit(pts[i + 1]), n[0], n[1], n[2], surf(key), GRADE);
+      for (let i = 1; i < pts.length - 1; i++) this.mb.tri(lit(a), lit(pts[i]), lit(pts[i + 1]), n[0], n[1], n[2], surf(key, skin), GRADE);
     }
 
     /** The eight corners `c` of a box: 0 to 3 round one end, 4 to 7 round the other. */
@@ -359,7 +360,10 @@
     },
     laundry(s) {
       for (const x of [-1.6, 1.6]) s.box(x, -0.4, 0, 0.09, 2.55, 0.09, 'timber');
-      const E = { quad(a, b, c, d, n, key) { for (const [p, q] of [[b, c], [c, d]]) s.mb.tri(a.slice(0, 3), p.slice(0, 3), q.slice(0, 3), n[0], n[1], n[2], surf(key), GRADE); } }; // a prop stands still
+      const E = {
+        tri(a, b, c, n, key) { s.mb.tri(a.slice(0, 3), b.slice(0, 3), c.slice(0, 3), n[0], n[1], n[2], surf(key), GRADE); }, // a prop stands still
+        quad(a, b, c, d, n, key) { E.tri(a, b, c, n, key); E.tri(a, c, d, n, key); },
+      };
       Rome.washing.line(E, Rome.shoplife.frameCtx([0, 0], [1, 0], [0, 1]), -1.6, 1.6, 0, 2.12, Rome.blocks.rng(5));
     },
   };

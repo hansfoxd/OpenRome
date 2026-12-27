@@ -29,8 +29,8 @@
   }
 
   /**
-   * The flats of house `b`, once it is drawn into `E`. `stairs`: its open street stairs, { wi, k, i, F, h, from, end }, where F is the face the bay is on, h the doorway,
-   * and `from`, `to` and `end` the triangles of the short stair and of what shuts it off. `windows`: those of the upper floors one could look through,
+   * The flats of house `b`, once it is drawn into `E`. `stairs`: its open street stairs, { wi, k, i, F, h, from, end, leaf }, where F is the face the bay is on, h the doorway,
+   * and `from`, `to`, `end` and `leaf` the triangles of the short stair, of what shuts it off, and the first of the door at its head. `windows`: those of the upper floors one could look through,
    * { wi, k, s, F, h, kind, at }, `at` the first triangle of their dark back. `levels`: the floors of each wing.
    */
   function house(E, b, grounds, stairs, windows, levels) {
@@ -100,7 +100,7 @@
       floors[high ? 2 : 1].push(own(front, front + deep, room, room + w));
       if (high) for (const q of windows) if (q.wi === wi && q.k === k && q.s === 2 && within(F, q, ...span(WIDE + WALL + MARGIN, 2 * WIDE + WALL - MARGIN))) seen.push(q);
       const flat = new Rome.flatkit.Flat({ id: b.lot.id + '.' + wi + '.' + k + '.' + t.i, owner: b.lot.id, rec, tier: b.tier, seed: kit.h2(b.seed, wi * 64 + k * 8 + t.i, 951), F, xs, s, floorY: b.floorY, high, go: best.go, back, front, wide: w, deep, H, n, eaves: b.wings[wi].eaves - b.floorY });
-      flat.hide = [[t.from, t.to]].concat(seen.filter((q) => !SHUT.test(q.kind)).map((q) => [q.at, q.at + 2]));
+      flat.hide = [[t.leaf, t.to], [t.from, t.leaf]].concat(seen.filter((q) => !SHUT.test(q.kind)).map((q) => [q.at, q.at + 2]));
       for (const q of seen) flat.look(q, SHUT.test(q.kind));
       for (let i = t.end[0]; i < t.end[1]; i++) E.t[i * 10 + 1] = false;
       (E.f = E.f || []).push(flat);
@@ -116,8 +116,13 @@
   /** The flats of the chunks that are loaded: chunk key -> { mesh, list }. */
   const store = new Map();
   Object.assign(Rome.flatkit, { house, LAYOUT, store,
-    /** Takes the flats of a chunk, or none, in place of those it had. */
-    set(key, mesh) { const list = mesh && mesh.userData.flats; if (list) store.set(key, { mesh, list }); else store.delete(key); },
+    /** Takes the flats of a chunk, or none, in place of those it had. The doors at the head of their short stairs go for good, or they would vanish as one comes near. */
+    set(key, mesh) {
+      const list = mesh && mesh.userData.flats;
+      if (!list) { store.delete(key); return; }
+      Rome.flatkit.fold(mesh, list.map((flat) => flat.hide[0]));
+      store.set(key, { mesh, list });
+    },
     /** The flats as places of the travel menu (plan/places.js): one is set down on the street before the door, at `arrive`. Only those with a record. */
     places(plan) {
       if (plan.monumentsOnly) return [];

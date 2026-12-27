@@ -1,7 +1,8 @@
 /**
  * TravelMarkSystem: the travel marker (ui/travelmark.js) in the world. A standard with a red cloth is planted there, in a ring
  * of light, under a shaft of light that is seen over the roofs. When the player comes near, the marker is reached and it fades. The
- * standard steps aside for the builder, the games and the tours, and does not depend on the icons (Y).
+ * standard steps aside for the builder, the games and the tours, and does not depend on the icons (Y). One that a mode shows the way with (`led`) is only on the map and
+ * the compass.
  */
 (function (Rome) {
   'use strict';
@@ -61,7 +62,7 @@
 
     update(dt, world) {
       this.time += dt;
-      const place = this.mark.place, trip = this.travel.trip;
+      const place = this.mark.place && !this.mark.place.led ? this.mark.place : null, trip = this.travel.trip;
       if (!place && this._gone >= 1) return;
       const away = this.edits.active || !!Rome.screen.holder;
       if (place) {

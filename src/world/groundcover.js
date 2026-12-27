@@ -469,6 +469,7 @@
 
     // ---------------------------------------------------------------- the reeds, by chunk
     const pieces = new Map(), standins = new Map();
+    if (plan.config.reeds === false) reeds.length = 0; // a plan that plants its own
     if (reeds.length) standins.set('reeds', { id: 'reeds', kind: 'groundcover', title: 'Reeds', category: 'vegetation', description: 'Reeds and rushes on the wet bank of the river.', grade: 'D', sourceIds: [] });
     for (let k = 0; k < reeds.length; k += 3) {
       const x = reeds[k], z = reeds[k + 1];

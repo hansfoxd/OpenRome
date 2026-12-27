@@ -1,18 +1,19 @@
 /**
  * The part of tools/mobile/pack.js that runs inside the game: takes what the generators built and lays it out as bytes.
- * `makePacker(side)` returns { tiles, tile(key, level), shared(), seen(), photo(rgb) }. Bytes travel as base64, one text for each array, parted by '|'.
+ * `makePacker(side)` returns { tiles, tile(key, level), rooms, room(id), props(), tours(), shared(), seen(), photo(rgb) }. Bytes travel as base64, one text for each array, parted by '|'.
  */
 window.makePacker = function (SIDE) {
   'use strict';
   const game = Rome.game, streaming = game.streaming, plan = game.plan;
   Rome.leaves.on = false; // the crowns of the trees are to be in the chunks, not drawn apart (render/leaves.js)
-  const SHADES = { near: 16, mid: 8, far: 4 }; // steps of occlusion: fewer steps, fewer corners that differ
-  const GRAIN = { near: [0.01, 0.005], mid: [0.02, 0.01], far: [0.05, 0.02] }; // m: how finely corners are kept, across and up
+  const SHADES = { near: 16, mid: 8, far: 4, shape: 16 }; // steps of occlusion: fewer steps, fewer corners that differ
+  const GRAIN = { near: [0.01, 0.005], mid: [0.02, 0.01], far: [0.05, 0.02], shape: [0.002, 0.002] }; // m: how finely corners are kept, across and up
   const BACK = 24; // corners back that a triangle may share: a short look back packs better than the fewest corners
   const PAINTED = 15; // the mark of a floor on which the laid ground shows, in mobile/city.js too
   const PLAIN = 255; // the layer of what has no texture
   const OPENING = 14; // the mark of a window or a doorway with no room behind it (render/openings.js): its closing and a number of its own stand in place of the occlusion
   const WOOD = new THREE.Color(Rome.palette.wood_weathered).toArray(), CLOSED = [0, 1, 0.8, 0.45, 0, 0.7, 0.6]; // how much of an opening is wood, by its closing
+  const GRADES = Object.values(Rome.schema.GRADES).map((g) => g.color).concat(Rome.schema.UNGRADED_COLOR).map((c) => new THREE.Color(c).toArray()); // 1 to 4 for A to D and 5 for none given, as `sure` below
   const layers = Rome.data.get('textures').layers.map((l) => l.name);
   const GRAVEL = layers.indexOf('gravel'), SMALL = layers.indexOf('basalt_small'), DIRT = layers.indexOf('dirt');
   const PAVING = new THREE.Color(Rome.palette.lane_basalt).toArray(), MARK = Rome.shoplife.MARK, { PAINTABLE, LANE_GROUND } = Rome.schema;
@@ -30,9 +31,20 @@ window.makePacker = function (SIDE) {
 
   // ---- the highest surface over squares of `cell` m, and the landmark it belongs to ----
   const B = plan.config.bounds, MAP = { x0: B.minX, z0: B.minZ, cell: 2, step: 0.6, W: Math.ceil((B.maxX - B.minX) / 2), H: Math.ceil((B.maxZ - B.minZ) / 2) };
-  const high = new Float32Array(MAP.W * MAP.H).fill(-1e9), whose = new Uint8Array(MAP.W * MAP.H), paint = new Uint8Array(MAP.W * MAP.H * 3); // `paint`: its colour, as the root
+  const high = new Float32Array(MAP.W * MAP.H).fill(-1e9), whose = new Uint8Array(MAP.W * MAP.H), paint = new Uint8Array(MAP.W * MAP.H * 3), sure = new Uint8Array(MAP.W * MAP.H), sorts = new Uint8Array(MAP.W * MAP.H); // `paint`: its colour, as the root; `sure`: its grade; `sorts`: of a house, its number in `houses`
   const landmarks = plan.records('landmarks').filter((r) => r.name), numbers = new Map(landmarks.map((r, i) => [r.id, i + 1]));
   if (landmarks.length > 255) throw new Error('more landmarks than a byte can number');
+  const houses = [null]; // the kinds of ordinary buildings that something is written about: [title, record of data/history.js]
+  const sorted = new Map(); // id of a building -> its number there, 0 for none
+  function sortOf(id) {
+    if (!sorted.has(id)) {
+      const rec = plan.get('blocks', id), told = Rome.blockfill.historyOf(rec);
+      let n = told ? houses.findIndex((h) => h && h[0] === rec.title) : 0;
+      if (n < 0) n = houses.push([rec.title, told]) - 1;
+      sorted.set(id, n);
+    }
+    return sorted.get(id);
+  }
   /** Calls `put(k, y)` for the squares whose middle lies under or over the triangle at p[at]. */
   function raster(p, at, put) {
     const ax = p[at], ay = p[at + 1], az = p[at + 2], bx = p[at + 3], by = p[at + 4], bz = p[at + 5], cx = p[at + 6], cy = p[at + 7], cz = p[at + 8];
@@ -49,8 +61,15 @@ window.makePacker = function (SIDE) {
     }
   }
   const root = (v) => Math.round(Math.sqrt(v) * 255);
-  /** Keeps what is highest: of landmark `n` (0 for none), in the colour (r, g, b), 0 to 1. */
-  const top = (n, r, g, b) => (k, y) => { if (y > high[k]) { high[k] = y; whose[k] = n; paint[k * 3] = root(r); paint[k * 3 + 1] = root(g); paint[k * 3 + 2] = root(b); } };
+  /** Keeps what is highest: of landmark `n` (0 for none), in the colour (r, g, b), 0 to 1, of grade `q`, and of the sort `s` of ordinary buildings. */
+  const top = (n, r, g, b, q, s) => (k, y) => { if (y > high[k]) { high[k] = y; whose[k] = n; sorts[k] = s || 0; sure[k] = q || 0; paint[k * 3] = root(r); paint[k * 3 + 1] = root(g); paint[k * 3 + 2] = root(b); } };
+
+  /** The grade of each triangle of a mesh of the game, 0 for what has none: from the runs of colours that the evidence overlay (G) shows. */
+  function gradesOf(mesh, count) {
+    const out = new Uint8Array(count), colors = mesh.userData.colors, runs = (colors && colors._runs) || [];
+    for (let i = 0; i < runs.length; i += 2) out.fill(1 + GRADES.findIndex((g) => g.every((v, k) => Math.abs(v - runs[i + 1][k]) < 1e-3)), runs[i], i + 2 < runs.length ? runs[i + 2] : count);
+    return out;
+  }
 
   // ---- triangles as bytes ----
   const round = (v) => +v.toFixed(3);
@@ -104,12 +123,12 @@ window.makePacker = function (SIDE) {
     return (a >>> 0) * 2097152 + (b >>> 11);
   }
 
-  /** Meshes ({ pos, col, tex, nor, n, solid }) as one: corners of 12 bytes, and a normal and a bit (solid or not) for each triangle. */
+  /** Meshes ({ pos, col, tex, nor, n, solid, sure }) as one: corners of 12 bytes, and a normal, a grade and a bit (solid or not) for each triangle. */
   function pack(block, meshes, level) {
     const { min, max, s } = frame(meshes, GRAIN[level]), shades = SHADES[level];
-    const P = [], C = [], index = [], normals = [], hard = [], rest = [];
+    const P = [], C = [], index = [], normals = [], grade = [], hard = [], rest = [];
     let count = 0;
-    for (const { pos, col, tex, nor, n, solid } of meshes) {
+    for (const { pos, col, tex, nor, n, solid, sure: graded } of meshes) {
       // What is solid is nearly all of it drawn too, so it is told by bits, and the few others by themselves.
       const loose = new Map(), at = new Uint32Array(n), first = count;
       if (solid) for (let i = 0; i < solid.length; i += 9) loose.set(known(solid, i), i);
@@ -151,6 +170,7 @@ window.makePacker = function (SIDE) {
         index.push(a, b, c);
         if (solid) { const k = known(pos, i * 3); hard.push(loose.delete(k) ? 1 : 0); } else hard.push(0);
         for (let k = 0; k < 3; k++) normals.push(Math.round((nor[i * 4 + k] / 32767) * 127) & 255);
+        grade.push(graded ? graded[i / 3] : 0);
       }
       for (const i of loose.values()) for (let k = 0; k < 9; k++) rest.push(Math.max(0, Math.min(65535, Math.round((solid[i + k] - min[k % 3]) / s[k % 3]))));
     }
@@ -159,7 +179,7 @@ window.makePacker = function (SIDE) {
     for (let i = 0; i < index.length; i++) { const v = index[i]; if (now[v] < 0) { now[v] = kept.length; kept.push(v); } index[i] = now[v]; }
     const N = kept.length, m = index.length, t = m / 3, corner = (list, width, k) => Uint16Array.from(kept, (v) => list[v * width + k]);
     const flat = again(N, [corner(P, 3, 0), corner(P, 3, 2)]), up = again(N, [corner(P, 3, 1)]), hue = recent(N, [0, 1, 2, 4, 5].map((k) => corner(C, 6, k)));
-    const face = recent(t, [0, 1, 2].map((k) => Uint8Array.from({ length: t }, (_, i) => normals[i * 3 + k])));
+    const face = recent(t, [0, 1, 2].map((k) => Uint8Array.from({ length: t }, (_, i) => normals[i * 3 + k])).concat(Uint8Array.from(grade)));
     const all = (list) => { const at = block.size; for (const b of list) block.put(b); return at; };
     const head = {
       n: N, m, min: min.map(round), max: max.map(round), s: s.map((v) => +v.toFixed(6)), i: block.put(indexBytes(index)),
@@ -239,19 +259,22 @@ window.makePacker = function (SIDE) {
     return out;
   }
 
+  const KINDS = Object.keys(Rome.livedin.KINDS);
   /** `chunks` with their meshes, built in full and still loaded. */
   function living(chunks, meshes) {
     const block = new Block(), rows = [], places = [], here = plan.chunkCentre(chunks[0].col, chunks[0].row), o = [Math.round(here[0]), Math.round(game.terrain.heightAt(here[0], here[1])), Math.round(here[1])], parts = [];
     const near = (v) => Math.max(-32768, Math.min(32767, Math.round(v / FINE)));
     chunks.forEach((chunk, i) => {
       const data = meshes[i] ? meshes[i].userData : {}, c = plan.chunkCentre(chunk.col, chunk.row), region = Rome.regions.of(plan).at(c[0], c[1]), smokes = [];
-      const emit = (data.emitters || []).filter((e) => (e.t === 'smoke' ? smokes.push(e) && false : e.t === 'lamp' || (e.t !== 'drip' && fed(e.x, e.y, e.z))));
+      const inside = chunk.landmarks.map((l) => rooms.get(l.id)).filter(Boolean).map((m) => m.userData), of = (key) => (data[key] || []).concat(...inside.map((d) => d[key] || []));
+      const things = Rome.livedin.things(data.nooks || []).map((t) => [KINDS.indexOf(t.kind), ...[t.x, t.y, t.z, Math.atan2(t.ox, t.oz), t.sx, t.sy, ...t.roll].map((v) => Math.round(v * 100))]);
+      const emit = of('emitters').filter((e) => e.t !== 'air').filter((e) => (e.t === 'smoke' ? smokes.push(e) && false : e.t === 'lamp' || (e.t !== 'drip' && fed(e.x, e.y, e.z))));
       smokes.sort((a, b) => b.s - a.s);
       const all = emit.concat(smokes.slice(0, SMOKES)).map((e) => { const out = {}; for (const k in e) if (typeof e[k] !== 'object') out[k] = short(e[k]); return out; });
       const spots = (data.spots || []).filter((s) => HEARD.has(s.t)).map((s) => [s.t, s.kind || '', short(s.x), short(s.y), short(s.z), short(s.dx || 0), short(s.dz || 0), s.late ? 1 : 0]);
-      const texts = (data.texts || []).map((t) => { const e = Object.assign({}, t.entry), out = { entry: e }; if (t.u) out.u = +t.u.toFixed(5); delete e.rows; for (const k in t) if (k !== 'entry' && k !== 'u') out[k] = short(t[k]); return out; });
+      const texts = of('texts').map((t) => { const e = Object.assign({}, t.entry), out = { entry: e }; if (t.u) out.u = +t.u.toFixed(5); delete e.rows; for (const k in t) if (k !== 'entry' && k !== 'u') out[k] = short(t[k]); return out; });
       const shrines = (data.spots || []).filter((q) => q.t === 'shrine').map((q) => { const kind = ['statues', 'fills'].find((v) => Rome.compita.fieldOf(v, q.x, q.z)); return kind && read(Rome.compita.at(kind, q.x, q.z).translation, Rome.compita.fieldOf(kind, q.x, q.z)); }).filter(Boolean);
-      parts.push({ key: chunk.key, texts, shrines, at: c.map(Math.round), emit: all, spots, doors: (data.doors || []).map((d) => [short(d.x), short(d.y), short(d.z)]), quarter: Rome.quarters.at(plan, c[0], c[1]).id, density: (region && region.density) || 'medium' });
+      parts.push({ key: chunk.key, texts, shrines, at: c.map(Math.round), emit: all, spots, doors: (data.doors || []).map(slimDoor), things, quarter: Rome.quarters.at(plan, c[0], c[1]).id, density: (region && region.density) || 'medium' });
       for (const p of Rome.crowdgen.forChunk(plan, game.terrain, chunk)) {
         const way = wayOf(p), dress = Rome.wardrobe.dressOf(p.look, p.misc, p.dress), lit = p.lantern === 'torch' ? 2 : p.lantern ? 1 : 0;
         rows.push([p.look[0], p.look[1] + 1, p.look[2], p.look[3] * 200, p.misc[1], p.misc[2] + 2, p.misc[3], dress[0], dress[1], dress[2], dress[3] & 255, dress[3] >> 8, p.rank === undefined ? 255 : Math.min(254, p.rank * 254), lit, (p.speed || 1.2) * 100, way.length].map((v) => Math.max(0, Math.min(255, Math.round(v)))));
@@ -275,32 +298,127 @@ window.makePacker = function (SIDE) {
     return { head: { life: 1, o, n, m, who, way, parts }, text: block.text() };
   }
 
+  /** A mesh as the game's MeshBuilder makes them, as `pack` wants it. */
+  function built(mesh, solid) {
+    const G = mesh.geometry, at = G.getAttribute('position');
+    return { pos: at.array, n: at.count, col: G.getAttribute('color').data.array, tex: G.getAttribute('aTex').array, nor: G.getAttribute('normal').data.array, solid: solid || null, sure: gradesOf(mesh, at.count / 3) };
+  }
+
+  /** What the game draws in the place of a chunk, but not with it: the awning of the Colosseum, seen from both sides, and the fences. */
+  function apart(chunk, level) {
+    const out = [];
+    for (const rec of chunk.landmarks) {
+      if (!Rome.velarium.specOf(rec)) continue;
+      const cloth = plainly(new THREE.Mesh(Rome.velarium.geometry(rec, game.terrain, level === 'near' ? 'near' : 'far')), null, -1), n = cloth.n, both = { n: n * 2 };
+      for (const [key, per] of [['pos', 3], ['col', 4], ['tex', 3], ['nor', 4]]) {
+        const a = cloth[key], b = (both[key] = new a.constructor(a.length * 2));
+        b.set(a);
+        for (let i = 0; i < n; i++) for (let k = 0; k < per; k++) b[(n + i) * per + k] = a[(i - (i % 3) + 2 - (i % 3)) * per + k] * (key === 'nor' ? -1 : 1);
+      }
+      out.push(both);
+    }
+    const cell = level === 'near' && game.fences && game.fences.cells.get(chunk.key), parts = cell ? cell.parts.filter((p) => p.pieces.length) : [];
+    if (parts.length) {
+      const mb = new Rome.massing.MeshBuilder();
+      for (const p of parts) for (const q of p.pieces) q.draw(mb);
+      out.push(built(mb.build(null, true), Float32Array.from(cell.parts.flatMap((p) => p.solids).flatMap((q) => Array.from(q.tris)))));
+    }
+    return out;
+  }
+
+  // ---- the rooms that are furnished: a piece of its own for each building, brought in when one comes near (world/interiors.js) ----
+  const furnished = landmarks.filter((r) => Rome.interiors.has(r.modelId) && plan.builtRecord(r)), rooms = new Map();
+  /** The mesh of the furniture of landmark `rec`, made once. */
+  async function roomOf(rec) {
+    if (rooms.has(rec.id)) return rooms.get(rec.id);
+    while (!Rome.interiors.data(rec.modelId)) await new Promise((go) => setTimeout(go, 20));
+    const mesh = Rome.interiors.mesh(rec, game.terrain, null);
+    rooms.set(rec.id, mesh);
+    return mesh;
+  }
+  async function room(id) {
+    const mesh = await roomOf(plan.get('landmarks', id)), block = new Block(), head = pack(block, [built(mesh, mesh.userData.collision)], 'near');
+    return { head, text: block.text() };
+  }
+
+  // ---- things that stand in many places, or move: one shape for all of a kind, and where they are ----
+  /** Shapes ({ key, geometry, hard, box }) as meshes of one block. */
+  function shapes(block, list) {
+    return list.map(({ key, geometry, hard, box }) => {
+      const head = pack(block, [built({ geometry, userData: {} })], 'shape');
+      if (box) head.box = Object.values(box).map(round); // x0, x1, y0, y1, z0, z1
+      if (hard) head.hard = [block.put(new Uint8Array(Float32Array.from(hard).buffer)), hard.length];
+      return [key, head];
+    });
+  }
+  const kindOf = (rec) => { const k = game.props._kind(rec); return k && { key: k.key, geometry: k.shape.geometry, hard: k.shape.hard, box: k.shape.box }; };
+  const once = (list) => [...new Map(list.filter(Boolean).map((k) => [k.key, k])).values()];
+
+  /** The props set down by hand (render/props.js), the leaves of all doors (render/doors.js) and the things at the windows (render/livedin.js). `doors`: those of the houses. */
+  async function props(doors) {
+    const people = {}; // who is in the rooms (world/bathers.js), by model
+    for (const id of new Set(plan.records('landmarks').map((r) => r.modelId))) {
+      if (!Rome.interiors.has(id) && !Rome.interiors.peopled(id)) continue;
+      let raw;
+      while (!(raw = Rome.interiors.data(id))) await new Promise((go) => setTimeout(go, 20));
+      if (raw.people) people[id] = raw.people;
+    }
+    const block = new Block(), kept = ['type', 'position', 'headingDeg', 'scale', 'lift', 'look', 'burns', 'drop', 'within'], recs = [...game.props.entries.keys()];
+    const own = plan.records('landmarks').flatMap((r) => (Rome.doors.MODELS[r.modelId] && plan.builtRecord(r) ? Rome.doors.ofLandmark(r, game.terrain) : []));
+    const field = new Rome.DoorField(game.render, { world: { destroy() {} }, doorField: () => 1 });
+    field.show(own.concat(doors).map((d) => ({ d, open: 0 })));
+    const things = Object.entries(Rome.livedin.KINDS).map(([key, kind]) => { const mb = new Rome.massing.MeshBuilder(), s = new Rome.propkit.Shaper(mb); s.floor = -1e9; kind.draw(s); return { key, geometry: mb.build(null, true).geometry }; });
+    const head = {
+      shapes: 1, kinds: shapes(block, once(recs.map(kindOf))), leaves: shapes(block, [...field.shapes].map(([key, k]) => ({ key, geometry: k.geometry }))), things: shapes(block, things),
+      people, props: recs.map((r) => { const out = {}; for (const k of kept) if (r[k] !== undefined) out[k] = Array.isArray(r[k]) ? r[k].map(round) : r[k]; return out; }), doors: own.map(slimDoor),
+    };
+    return { head, text: block.text() };
+  }
+  const slimDoor = (d) => { const out = {}; for (const k in d) if (typeof d[k] !== 'object') out[k] = typeof d[k] === 'number' ? +d[k].toFixed(3) : d[k]; return out; };
+
+  /** What the guided tours show that the city has not (src/tours/): their props, and the monuments they light up. */
+  async function tours() {
+    for (const src of ['data/city/tours.js', 'src/tours/model.js']) await new Promise((res, rej) => document.head.append(Object.assign(document.createElement('script'), { src, onload: res, onerror: rej })));
+    const block = new Block(), all = Rome.data.get('tours').map(Rome.tours.model.clean), items = (track) => all.flatMap((t) => t.items.filter((i) => i.track === track));
+    const there = new Set([...game.props.entries.values()].map((e) => e.kind.key)), glow = [];
+    for (const id of new Set(items('glow').map((i) => i.on))) {
+      const rec = plan.get('landmarks', id), model = rec && Rome.models.get(rec.modelId);
+      if (!model || !model.L0 || rec.drape) continue;
+      const pos = Float32Array.from(model.L0.filter((p) => !p.room).flatMap((p) => Array.from(p.indices, (v) => [p.positions[v * 3], p.positions[v * 3 + 1], p.positions[v * 3 + 2]]).flat())), n = pos.length / 3;
+      glow.push([id, pack(block, [{ pos, n, col: new Uint16Array(n * 4).fill(65535), tex: new Float32Array(n * 3).fill(-1), nor: new Int16Array(n * 4) }], 'mid')]);
+    }
+    return { head: { shapes: 1, kinds: shapes(block, once(items('props').map(kindOf)).filter((k) => !there.has(k.key))), glow }, text: block.text() };
+  }
+
   /** One tile at one level as { head, text }, or null if nothing stands there; in full also `life`. */
-  function tile(key, level) {
-    const block = new Block(), meshes = [], chunks = tiles.get(key), built = [];
+  async function tile(key, level) {
+    const block = new Block(), meshes = [], chunks = tiles.get(key), drawnHere = [];
+    if (level === 'near') for (const chunk of chunks) for (const rec of chunk.landmarks) if (furnished.includes(rec)) await roomOf(rec); // their lamps and texts go with the tile
     for (const chunk of chunks) {
       streaming.build(chunk, level);
       const id = streaming.loaded.get(chunk.key), drawn = game.world.get(id, 'Renderable'), mesh = drawn && drawn.object, at = mesh && mesh.geometry && mesh.geometry.getAttribute('position');
-      built.push(mesh);
+      drawnHere.push(mesh);
       if (at && at.count) {
-        const G = mesh.geometry, pos = at.array, n = at.count, col = G.getAttribute('color').data.array;
+        const G = mesh.geometry, pos = at.array, n = at.count, col = G.getAttribute('color').data.array, graded = gradesOf(mesh, n / 3);
         if (level === 'near') {
           const owners = mesh.userData.owners || [];
           for (let t = 0, o = 0; t < n / 3; t++) {
             while (o + 1 < owners.length && owners[o + 1].from <= t) o++;
-            raster(pos, t * 9, top((owners[o] && owners[o].kind === 'landmarks' && numbers.get(owners[o].id)) || 0, col[t * 12] / 65535, col[t * 12 + 1] / 65535, col[t * 12 + 2] / 65535));
+            const { kind, id } = owners[o] || {};
+            raster(pos, t * 9, top((kind === 'landmarks' && numbers.get(id)) || 0, col[t * 12] / 65535, col[t * 12 + 1] / 65535, col[t * 12 + 2] / 65535, graded[t], kind === 'blocks' ? sortOf(id) : 0));
           }
         }
-        meshes.push({ pos, n, col, tex: G.getAttribute('aTex').array, nor: G.getAttribute('normal').data.array, solid: level === 'near' ? mesh.userData.collision : null });
+        meshes.push({ pos, n, col, tex: G.getAttribute('aTex').array, nor: G.getAttribute('normal').data.array, solid: level === 'near' ? mesh.userData.collision : null, sure: graded });
       }
+      for (const m of apart(chunk, level)) meshes.push(m);
     }
-    const head = meshes.length ? pack(block, meshes, level) : null, life = level === 'near' ? living(chunks, built) : null;
+    const head = meshes.length ? pack(block, meshes, level) : null, life = level === 'near' ? living(chunks, drawnHere) : null;
     for (const chunk of chunks) {
       streaming.factories.unloadChunk(streaming.loaded.get(chunk.key));
       streaming.loaded.delete(chunk.key);
       streaming.levels.delete(chunk.key);
     }
-    const some = life && (life.head.n || life.head.parts.some((p) => p.emit.length || p.spots.length || p.doors.length || p.texts.length)) ? life : null;
+    const some = life && (life.head.n || life.head.parts.some((p) => p.emit.length || p.spots.length || p.doors.length || p.texts.length || p.things.length)) ? life : null;
     return head && head.m ? { head, text: block.text(), life: some } : some ? { life: some } : null;
   }
 
@@ -340,6 +458,17 @@ window.makePacker = function (SIDE) {
     let heights = '';
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) heights += Math.max(0, Math.min(1295, Math.round(game.terrain.heightAt(x0 + i * cell, z0 + j * cell) * 10))).toString(36).padStart(2, '0');
     return { x0, z0, cell, cols, rows, heights };
+  }
+
+  /** The height field of the game itself (world/terrain.js), in centimetres: what the page asks for the height of the bare ground. */
+  function field(block) {
+    const F = game.terrain.field, n = F.cols * F.rows, bytes = new Uint8Array(n * 2);
+    for (let i = 0; i < n; i++) { // as steps along the rows, the low bytes and then the high ones
+      const v = Math.round(F.heights[i] * 100), d = (v - (i % F.cols ? Math.round(F.heights[i - 1] * 100) : 0)) & 65535;
+      bytes[i] = d & 255;
+      bytes[n + i] = d >> 8;
+    }
+    return { at: block.put(bytes), x: F.originX, z: F.originZ, cell: F.cellSize, cols: F.cols, rows: F.rows };
   }
 
   /** What the page needs before all else. The heights are added by pack.js, which has them from every browser. */
@@ -385,7 +514,9 @@ window.makePacker = function (SIDE) {
     const head = {
       light: { dir: uniforms.uLightDir, uni: uniforms, sun: strength(render.sun, render.sun.color), sky: strength(render.hemisphere, render.hemisphere.color), grd: strength(render.hemisphere, render.hemisphere.groundColor), dry: css('groundDry'), green: css('groundGreen') },
       layers, sizes: layers.map((n, i) => sizes[i] || 3), types, own: Rome.textures.COVER_OWN, spawn: Object.assign({ ground: round(game.terrain.heightAt(plan.config.spawn.x, plan.config.spawn.z)) }, plan.config.spawn),
-      names: [null].concat(landmarks.map((r) => [r.name, r.english || '', r.description || '', Number.isFinite(r.dateBuilt) ? r.dateBuilt : null, r.id])),
+      names: [null].concat(landmarks.map((r) => [r.name, r.english || '', r.description || '', Number.isFinite(r.dateBuilt) ? r.dateBuilt : null, r.id, r.grade || ''])),
+      // the landmarks as records, with the box of their model: in the order of `names`
+      records: landmarks.map((r) => { const b = Rome.modelBox(r.modelId); return [r.modelId || '', r.position.map(round), r.headingDeg || 0, b ? [b.x0, b.x1, b.z0, b.z1, b.top, b.r].map(round) : null]; }), chunk: plan.chunkSize,
       // for the sound and the birds: the banks of the rivers, the market halls, and where the flocks circle
       rivers: (plan.records('waters') || []).filter((r) => r.type === 'river' && Array.isArray(r.polygon)).map((r) => ({ type: 'river', polygon: r.polygon.map((p) => p.map(Math.round)) })),
       halls: landmarks.filter((r) => /^Macellum/.test(r.name)).map((r) => ({ name: r.name, position: r.position })),
@@ -393,13 +524,13 @@ window.makePacker = function (SIDE) {
       carved: carved(),
       marks: { lit: MARK.lit, room: MARK.room, ember: MARK.ember, fire: MARK.fire, opening: OPENING }, places: picture.places,
       water: water.map((m) => pack(block, [m], 'near')), beyond: beyond.map((m) => pack(block, [m], 'mid')),
-      ring, terrain: terrain(), bounds: { minX: B.minX, maxX: B.maxX, minZ: B.minZ, maxZ: B.maxZ },
+      ring, terrain: terrain(), field: field(block), bounds: { minX: B.minX, maxX: B.maxX, minZ: B.minZ, maxZ: B.maxZ },
       map: MAP, cover: block.put(cells), picture: [block.put(picture.bytes), picture.bytes.length],
     };
     return { head, text: block.text(), ground };
   }
 
-  const seen = () => ({ high: base64(new Uint8Array(high.buffer)), whose: base64(whose), paint: base64(paint) });
+  const seen = () => ({ high: base64(new Uint8Array(high.buffer)), whose: base64(whose), paint: base64(paint), sure: base64(sure), sorts: base64(sorts), houses });
   
   /** `rgb` (base64, three bytes a square of the map) as a JPEG, in base64 too. */
   function photo(rgb) {
@@ -409,5 +540,5 @@ window.makePacker = function (SIDE) {
     return canvas.toDataURL('image/jpeg', 0.82).split(',')[1];
   }
 
-  return { tiles: Array.from(tiles.keys()), tile, shared, seen, photo };
+  return { tiles: Array.from(tiles.keys()), tile, rooms: furnished.map((r) => r.id), room, props, tours, shared, seen, photo };
 };

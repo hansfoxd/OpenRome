@@ -15,6 +15,8 @@
  * What asks for what, and who wins where two of them want the same place (`RANK`):
  *   building   the points its middle is read from at `pad.level`, as it stands on them (4); the area of its pad (3)
  *   square     its `level`, inside its outline (3) and 10 m round it (2)
+ *   stair      of a terrace, where its `walk` gives the `widths` of its stairs: the ground at its foot at the level of the last step (3), as the
+ *              model ends there; along the flight the ground is only cut, until the steps lie free
  *   street     a smooth, gentle way along its middle, level across (1), eased out over `bank` m; see `profiles`. Where its record gives
  *              `levels` it has those, on a wall of its own
  *   bridge     streets come to its deck
@@ -73,6 +75,7 @@ const FOOT = 10;          // m round the footprint of a model that belong to it
 const EDGE = 4;           // m beyond that over which a street or another building's area gives way
 const PAD_LOW = 2;        // m under a model's own level: what lies lower (a stair down a slope) is not on its pad
 const SQUARE = { round: 10, blend: 20 };
+const FLIGHT = { landing: 8, round: 8, clear: 0.6, blend: 16 }; // m: level ground before the last step, and round it and the flight (nearly a cell of the grid); how far it stays under the steps; the slope beside them
 const ARCADE = { crown: 0.7, pier: 1.5, half: 8, blend: 40, most: 12, near: 45 }; // masonry over an arch, least pier, corridor, fade, deepest cut; near one a street never raises the ground
 const BANK = 12;          // m the ground beside a street eases out over, unless its record says otherwise (`bank`)
 const BESIDE = 13;        // m to either side of a street within which two buildings hold it between them
@@ -187,6 +190,28 @@ for (const rec of plan.records('footprints')) {
   });
   needs.push({ id: rec.id, rank: RANK.area, cells }, { id: rec.id, rank: RANK.round, cells: round });
 }
+
+// The stairs of a terrace are part of its model and end at a height of their own: the ground comes to them.
+for (const rec of plan.records('landmarks')) for (const deck of (rec.walk && rec.walk.decks) || []) (deck.widths || []).forEach((width, n) => {
+  const path = deck.stairs[n], end = path[path.length - 1], top = path[0], long = Math.hypot(end[0] - top[0], end[1] - top[1]);
+  const dir = [(end[0] - top[0]) / long, (end[1] - top[1]) / long], cells = new Map(), under = new Map();
+  const stepAt = (u) => { // the height of the flight u m from its top
+    for (let i = 1; i < path.length; i++) {
+      const a = Math.hypot(path[i - 1][0] - top[0], path[i - 1][1] - top[1]), b = Math.hypot(path[i][0] - top[0], path[i][1] - top[1]);
+      if (u <= b) return path[i - 1][2] + ((path[i][2] - path[i - 1][2]) * (u - a)) / Math.max(b - a, 0.01);
+    }
+    return end[2];
+  };
+  const far = long + FLIGHT.landing + FLIGHT.round + FLIGHT.blend + width;
+  over(top[0] - far, top[1] - far, top[0] + far, top[1] + far, (k, x, z) => {
+    const u = (x - top[0]) * dir[0] + (z - top[1]) * dir[1], side = Math.max(Math.abs((z - top[1]) * dir[0] - (x - top[0]) * dir[1]) - width / 2, 0);
+    const past = Math.hypot(side, Math.max(long - u, u - long - FLIGHT.landing, 0));
+    if (past < FLIGHT.round + FLIGHT.blend) cells.set(k, [past <= FLIGHT.round ? 1 : 1 - smooth((past - FLIGHT.round) / FLIGHT.blend), end[2]]);
+    if (u >= 0 && u < long && side < FLIGHT.round + FLIGHT.blend) under.set(k, [side <= FLIGHT.round ? 1 : 1 - smooth((side - FLIGHT.round) / FLIGHT.blend), stepAt(u) - FLIGHT.clear]);
+  });
+  needs.push({ id: rec.id + ' stair ' + (n + 1), rank: RANK.area, cells });
+  caps.push({ id: rec.id + ' stair ' + (n + 1), cells: under });
+});
 
 // ------------------------------------------------------------------ how they are brought together
 /**

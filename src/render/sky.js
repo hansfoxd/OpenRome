@@ -495,5 +495,7 @@
 
   Rome.Sky = Sky;
   Rome.skySettings = settings;
+  Rome.weathers = WEATHER;
+  Rome.weatherTitles = WEATHER_TITLE;
   Rome.weatherNames = WEATHER_NAMES;
 })(window.Rome);

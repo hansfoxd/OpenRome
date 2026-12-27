@@ -24,7 +24,7 @@
   const CLEAR = { gain: 1, curve: 1, contrast: 1, saturation: 1, vignette: 1, mute: 0, warm: 0, gold: 0, calm: 0, sun: 1, fill: 1, bounce: 1, edge: 1, shade: 1, air: 1, bloom: 1, knee: 1, blur: [0, 0], paint: 0 };
   const LOOKS = {
     clear: { title: 'Clear', note: 'crisp edges, deep shade and strong colours' },
-    gentle: { title: 'Gentle', note: 'lighter, warmer shade, soft shadow edges and calmer walls', gain: 1.06, curve: 0.8, contrast: 0.5, saturation: 0.97, vignette: 0.6, mute: 0.25, warm: 0.6, calm: 0.35, sun: 0.97, fill: 1.2, bounce: 1.3, edge: 3, shade: 0.8, air: 1.2, bloom: 1.5, knee: 0.85, blur: [0.25, 0.7] },
+    gentle: { title: 'Gentle', note: 'golden light, warm soft shade, calmer walls and a glow on bright stone', gain: 1.12, curve: 0.8, contrast: 0.5, vignette: 0.6, mute: 0.25, warm: 0.9, gold: 1, calm: 0.35, sun: 0.97, fill: 1.25, bounce: 1.45, edge: 3, shade: 0.8, air: 1.25, bloom: 2.4, knee: 0.72, blur: [0.25, 0.7] },
     painted: { title: 'Painted', note: 'flat strokes of colour, as in a landscape painting', gain: 1.06, curve: 0.8, contrast: 0.8, saturation: 1.04, vignette: 0.8, mute: 0.15, warm: 0.8, calm: 0.45, fill: 1.15, bounce: 1.4, edge: 3, shade: 0.9, air: 1.4, bloom: 1.2, paint: 3 },
     hazy: { title: 'Hazy', note: 'pale colours, golden dust in the air and a glow on bright stone', gain: 1.22, curve: 0.72, contrast: 0.2, saturation: 0.88, vignette: 0.3, mute: 0.35, warm: 1, gold: 1, calm: 0.5, sun: 0.95, fill: 1.25, bounce: 1.6, edge: 4, shade: 0.6, air: 1.8, bloom: 2.6, knee: 0.7, blur: [0.45, 1] },
   };

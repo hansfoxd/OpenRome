@@ -37,10 +37,10 @@
     },
 
     controls: {
-      spectator: [['Mouse', 'look round'], ['A, D', 'move along the row'], ['W, S', 'a row up or down'], ['Z or right mouse button', 'look closer'], ['C', 'follow the dancer, or look freely'],
-        ['E (hold)', 'cheer'], ['F (hold)', 'clap'], ['1', 'call \u201cEuge!\u201d'], ['2', 'whistle'], ['N', 'on to the next scene'], ['Esc', 'pause'], ['Backspace twice', 'leave']],
-      dancer: [['Arrows or W, A, S, D', 'the four poses, when the sign reaches the ring'], ['Space', 'the turn'], ['Hold the key', 'a long sign: stand like a statue until it ends'], ['C', 'see the stage from the house, or the house from the stage'],
-        ['Esc', 'pause'], ['Backspace twice', 'leave']],
+      spectator: [['Mouse', 'look round'], ['A, D', 'move along the row'], ['W, S', 'a row up or down'], ['{zoom} or right mouse button', 'look closer'], ['{view}', 'follow the dancer, or look freely'],
+        ['{cheer} (hold)', 'cheer'], ['{clap} (hold)', 'clap'], ['1', 'call \u201cEuge!\u201d'], ['2', 'whistle'], ['{skip}', 'on to the next scene'], ['{menu}', 'pause: go on, the sound, or leave']],
+      dancer: [['Arrows or W, A, S, D', 'the four poses, when the sign reaches the ring'], ['Space', 'the turn'], ['Hold the key', 'a long sign: stand like a statue until it ends'], ['{view}', 'see the stage from the house, or the house from the stage'],
+        ['{menu}', 'pause: go on, the sound, or leave']],
     },
 
     /**

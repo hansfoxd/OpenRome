@@ -128,11 +128,12 @@
     }
 
     _label(i) {
-      const name = (id) => { const r = this.ed.game.plan.get('landmarks', id); return (r && r.name) || 'nothing chosen'; };
+      const ed = this.ed, name = (id) => { const r = ed.game.plan.get('landmarks', id); return (r && r.name) || 'nothing chosen'; };
       if (i.track === 'text') return i.title || i.text || 'Empty text';
       if (i.track === 'names') return i.text || (i.on ? name(i.on) : 'Name');
       if (i.track === 'glow') return name(i.on);
       if (i.track === 'props') { const k = Rome.propKinds.get(i.type); return (i.way ? '→ ' : '') + (k ? k.title : i.type); }
+      if (i.track === 'mouths') { const p = ed.get(i.who), k = p && Rome.propKinds.get(p.type), w = Rome.mouths.WAYS.find((q) => q.key === i.mouth); return (k ? k.title : 'Nobody') + ': ' + (w ? w.title : i.mouth).toLowerCase(); }
       if (i.track === 'games') return C.games.KINDS[i.show].title;
       if (i.track === 'sound') return C.soundName(i.role);
       if (i.track === 'light') return M.clock(i.hour * 60) + ' ' + i.weather;

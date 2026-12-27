@@ -34,16 +34,16 @@
 
     keys(input) {
       if (!this.record) return;
-      if (input.wasPressed('BracketLeft') || input.wasPressed('BracketRight')) this.cycle('surface', ['paved', 'ground'], 1, 'paved');
-      if (input.wasPressed('Minus')) this._width((this.record.width || 1) - 0.5);
-      if (input.wasPressed('Equal')) this._width((this.record.width || 1) + 0.5);
+      if (Rome.keys.pressed(input, 'edit.before') || Rome.keys.pressed(input, 'edit.after')) this.cycle('surface', ['paved', 'ground'], 1, 'paved');
+      if (Rome.keys.pressed(input, 'edit.less')) this._width((this.record.width || 1) - 0.5);
+      if (Rome.keys.pressed(input, 'edit.more')) this._width((this.record.width || 1) + 0.5);
     }
 
     controls() {
       const r = this.record;
       return r ? [
-        { label: 'Surface', keys: '[ ]', options: [['paved', 'Paved'], ['ground', 'Ground']], picture: (v) => ({ surface: v === 'paved' ? 'basalt_wear' : 'ground' }), value: r.surface || 'paved', set: (v) => this.change((rec) => { rec.surface = v; }) },
-        { label: 'Clearance', keys: '- =', step: 0.5, unit: ' m', value: r.width || 1, set: (v) => this._width(v) },
+        { label: 'Surface', keys: '{edit.before} {edit.after}', options: [['paved', 'Paved'], ['ground', 'Ground']], picture: (v) => ({ surface: v === 'paved' ? 'basalt_wear' : 'ground' }), value: r.surface || 'paved', set: (v) => this.change((rec) => { rec.surface = v; }) },
+        { label: 'Clearance', keys: '{edit.less} {edit.more}', step: 0.5, unit: ' m', value: r.width || 1, set: (v) => this._width(v) },
       ] : [];
     }
   }

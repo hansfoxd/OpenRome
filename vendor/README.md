@@ -25,3 +25,7 @@ the npm package `@fontsource/cinzel` with fonttools' `pyftsubset`.
 write. It holds only the 24 Greek capitals, in the same way. Made from the npm
 package `@fontsource/eb-garamond` (`files/eb-garamond-greek-500-normal.woff2`)
 with `pyftsubset --unicodes=U+0391-03A9`.
+
+`eb-garamond.css` is EB Garamond Medium and Medium Italic, the Latin letters, for
+the bar at the foot of the view. The files are
+`eb-garamond-latin-500-normal.woff2` and `-italic` of the same package, whole.

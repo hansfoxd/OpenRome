@@ -150,7 +150,9 @@
       if (Rome.quality) for (const name in this.effects) this.effects[name] = Rome.quality.effect(name);
       this.settings = { exposure: 1.05, bloom: 0.3, knee: 1.1, contrast: 0.3, saturation: 1.2, vignette: 0.24 };
       const float = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-      this.sceneTarget = new THREE.WebGLRenderTarget(4, 4, Object.assign({}, float, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) }));
+      const depth = new THREE.DepthTexture(4, 4, THREE.UnsignedInt248Type); // as fine as one without the stencil, which render/dryhull.js needs, and no larger
+      depth.format = THREE.DepthStencilFormat;
+      this.sceneTarget = new THREE.WebGLRenderTarget(4, 4, Object.assign({}, float, { depthBuffer: true, stencilBuffer: true, samples: 4, depthTexture: depth }));
       this.down = [];
       this.up = [];
       for (let i = 0; i < LEVELS; i++) {

@@ -317,7 +317,7 @@
     if (e.k === 'p') return Rome.wallart.recordOf(id, e);
     if (e.k === 'y') return { id, title: 'Carved sign', category: 'roadside tomb', grade: 'D', tag: '', description: e.en };
     if (e.mine) return { id, title: 'Your graffito', category: 'street life', grade: 'D', tag: '', translation: e.en, description: e.la.join(' ') };
-    return { id, title: TITLES[e.k], category: e.k === 'e' ? 'roadside tomb' : e.k === 'b' ? 'river' : 'street life', grade: 'D', tag: e.real || e.own ? '' : e.like ? 'Unchecked' : 'Invented', translation: e.en,
+    return { id, title: TITLES[e.k], category: e.k === 'e' ? 'roadside tomb' : e.k === 'b' ? 'river' : 'street life', grade: 'D', tag: e.real || e.own ? '' : e.like ? 'Unchecked' : 'Invented', translation: e.en, text: e.la.join(' '),
       description: e.la.join(' ') + (e.real ? '. Found: ' + e.real + (e.cut ? ', shortened' : '') : e.like ? '. After a text from ' + e.like : '') };
   }
 

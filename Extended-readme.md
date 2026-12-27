@@ -39,13 +39,13 @@ The map is 4.8 by 3.8 km. Counted from the game's data on 25 December 2026:
 
 | What | Number |
 | --- | --- |
-| Monuments and other special buildings, modelled one by one | **219** |
-| Houses, shops, workshops and warehouses | **16,841** |
+| Monuments and other special buildings, modelled one by one | **222** |
+| Houses, shops, workshops and warehouses | **16,838** |
 | Farms in the country round the city | about 230 |
 | Tombs along the roads outside the gates | about 450 |
 | Streets, roads and paths | 551, together 129 km |
 
-**The 219 special buildings** are 79 temples and other holy places, 21 public buildings and squares, 19 markets, warehouses and other places
+**The 222 special buildings** are 79 temples and other holy places, 21 public buildings and squares, 22 markets, warehouses, brothels and other places
 of trade, 18 arches, columns and memorials, 17 places for games and shows, 16 baths, 12 bridges and other public works, 12 tombs,
 10 barracks and guard posts, 7 palaces, 5 great gardens and 3 houses.
 Many of them are furnished inside, among them the Curia, the temples, the great baths and the palace on the Palatine.
@@ -64,17 +64,17 @@ the grades. Heights and decoration are often estimates, whatever the grade.
 | A, well proven | Green | Enough survives in place to know where it stood and what its ground plan was | 99 |
 | B, partly proven | Blue | Only a piece of the marble plan shows it, or only some of its ruins were found | 57 |
 | C, known from texts | Orange | Ancient texts name it, but its place is the best estimate | 45 |
-| D, inferred | Grey | No direct evidence for it here. It is filled in from what was usual in Rome, such as small neighbourhood baths and eating houses | 18 |
+| D, inferred | Grey | No direct evidence for it here. It is filled in from what was usual in Rome, such as small neighbourhood baths and eating houses | 21 |
 
 ### The ordinary buildings
 
-**The 16,841 ordinary buildings** are inferred (grade D). They fill the ground between the monuments in 89 areas, each with its own
+**The 16,838 ordinary buildings** are inferred (grade D). They fill the ground between the monuments in 89 areas, each with its own
 character and state of repair:
 
 | Kind | Number |
 | --- | --- |
-| Tenement blocks (insulae) | 6,798 |
-| Houses with a shop below | 4,153 |
+| Tenement blocks (insulae) | 6,796 |
+| Houses with a shop below | 4,152 |
 | Workshops | 2,027 |
 | Small houses | 1,231 |
 | Town houses of the better off (domus) | 1,075 |
@@ -107,7 +107,7 @@ character and state of repair:
 **Things to do**
 - **Games:** chariot races, gladiator fights and hunts, shows at Pompey's theatre, and dice in the back room of an eating house.
 - **The Ides of March:** the killing of Caesar as a scene to walk through.
-- **Guided tours:** seven, with an editor for making your own.
+- **Guided tours:** ten, of five to seven minutes each, and an editor for making your own. *Rome in five minutes* is the one to begin with; the others follow a rumour through the Forum, a gladiator, a bet at the races, a visit to the baths, a street of the Subura, the emperor's family, his Guard and a sack of grain, and the last one shows how much of all this is known.
 - **Paintings:** 32 old paintings of Rome beside the same view in the game.
 - **Map and travel:** a city map, a list of every named place, and markers of your own.
 - **Lost coins:** twelve gold coins hidden in the city, one for each of the Twelve Caesars, with a riddle for each. They are off until you switch them on in the Explore menu (**R**).
@@ -122,17 +122,20 @@ character and state of repair:
 | Key | Does |
 | --- | --- |
 | Mouse, **W A S D**, **Shift** | look, walk, run |
+| **Space** / **C** | jump / crouch |
 | **F** | fly, and land again |
-| **Left click** or **Enter** | do what the button before you says: play a game, see a painting, open a door |
-| **V** | open or shut a door |
+| **E** / **Q** | up / down in the air, as **Space** and **C** do too |
+| **E** or a left click | do what the button before you says: talk, open a door, play a game, see a painting |
+| **Esc** | the menu: go on, map, settings, sound |
+| **P** | pause |
 | **M** | city map |
-| **R** | explore: a menu of travel, tours, paintings, coins, icons and evidence colours |
+| **R** | explore: a menu of travel, tours, paintings, writing on the walls, coins, icons and evidence colours |
 | **L** | travel to a place |
 | **U** / **B** | guided tours / paintings |
 | **N** | the lost coins you have found, and riddles for the others, once they are switched on in the Explore menu |
 | **T** | hour, weather and pause |
 | **I** / **G** | history of the building you aim at, with photos of what is left / evidence colours |
-| **Tab** | builder |
+| **F7** | builder |
 | **O** | settings, with every key |
 
 The way in to the games is a post with a medallion on it, at the Colosseum, the Circus Maximus, Pompey's theatre and the eating houses.
@@ -146,8 +149,8 @@ The sounds, music, paintings, map data and some textures have terms of their own
 
 - **Code library:** [three.js](https://threejs.org) (MIT, `vendor/three.LICENSE`).
 - **Font:** Cinzel (SIL Open Font License, `vendor/cinzel.LICENSE`).
-- **Sounds:** recordings from Freesound, Kenney's RPG Audio and the SFX Kit, all CC0. Everyone is named in `data/sounds/CREDITS.md`.
-- **Music:** "Sunlight on the Forum", generated with Gemini.
+- **Sounds:** recordings from Freesound, Kenney's RPG Audio and the SFX Kit, all CC0, with everyone named in `data/sounds/CREDITS.md`. 14 backgrounds, such as the market and the marching soldiers, and the music were made with AI (ChatGPT); [OpenAI's terms](https://openai.com/policies/terms-of-use/) apply to them.
+- **Music:** "Porticoes", made with AI (ChatGPT).
 - **Paintings:** public domain or CC0, from Wikimedia Commons. The source of each is in `data/city/paintings.js`.
 - **Photographs of the monuments:** from Wikimedia Commons, under licences that let them be passed on. The author and the licence stand under each
   picture and in `data/history.js`.
@@ -181,12 +184,12 @@ If something goes wrong, the game says so and, when it was opened with `./start.
 <summary>Show all of it</summary>
 
 Game controls. Every letter has one meaning: in the builder it keeps the one it has while walking, or does nothing. Only the numbers differ (weather, or the builder's tabs).
-Click captures the mouse, **mouse** looks, the **right button** zooms in (held), **WASD** moves, **Shift** sprints, **Z** switches slow walking on and off, **Space** jumps, **C** crouches (held). Walk into water to wade and swim, and push on against its side to climb out;
-**F** flies and lands (**E** and **Q** for up and down), a **left click** or **Enter** does what the button before you says, such as to play, to see a painting or to open a door (with the mouse free, click the button or its icon), **V** opens and shuts the door or gate you stand at, **Esc** releases the mouse and leaves full screen.
-**T** opens a small panel for the hour, how fast it passes, the weather and the pause (`src/ui/skypanel.js`; in the builder it moves the hour on), **Shift+T** goes an hour back, **0** changes the clock, **Backspace** pauses time, **I** history and photos, **K** copies the
-name aimed at, **Y** icons and what they mean (aim at one and it turns into an *i*: a click opens the history of that building, from any distance; **Ctrl+Y** frees the mouse to click the icons, or the kinds to leave out), **P** a small panel for how loud the effects and the music are, with a mute (`src/ui/soundpanel.js`; a game that is being played pauses for it), **G** evidence colours and what they mean, **M** the map, **R** a small menu (`src/ui/explorepanel.js`) of the travel menu (**L**), the guided tours (**U**), the paintings (**B**), writing on the walls (**J**), the icons, the evidence colours and the lost coins (**N**, `src/ui/coins.js`), **X** opens and closes the photo mode (`src/ui/photo.js`), **Shift+M** the plan editor in another tab, **O** the settings.
-**Tab** opens and closes the builder.
-`sounds.html` (also in the settings, under Sound) plays every sound of the game beside the recordings it uses and changes which they are. Who made the recordings: `data/sounds/CREDITS.md` (all CC0; the music was generated with Gemini).
+Click captures the mouse, **mouse** looks, the **right button** zooms in (held), **WASD** moves, **Shift** sprints, **Z** switches slow walking on and off, **Space** jumps, **C** crouches (held); creep up on a street cat like that and you can pet it. Walk into water to wade and swim, and push on against its side to climb out;
+**F** flies and lands (**E** and **Q**, or **Space** and **C**, for up and down; in the air only **Enter** or a click works the button), **E**, **Enter** or a **left click** does what the button before you says, such as to talk, to play, to see a painting or to open a door (with the mouse free, click the button or its icon), **Esc** releases the mouse and opens a menu (`src/ui/pausemenu.js`): go on, map, settings, sound and all keys. Every key is in one table, `src/core/keys.js`, which the settings and the bar are written from.
+**T** opens a small panel for the hour, how fast it passes, the weather and the pause (`src/ui/skypanel.js`; in the builder it moves the hour on), **Shift+T** goes an hour back, **0** changes the clock, **P** pauses time, **I** history and photos, **F6** copies the
+name aimed at, **Y** icons and what they mean (aim at one and it turns into an *i*: a click opens the history of that building, from any distance; **Ctrl+Y** frees the mouse to click the icons, or the kinds to leave out), *Sound* in the menu of Esc and on the pause cards of the games a small panel for how loud the effects and the music are, with a mute (`src/ui/soundpanel.js`), **G** evidence colours and what they mean, **M** the map, **R** a small menu (`src/ui/explorepanel.js`) of the travel menu (**L**), the guided tours (**U**), the paintings (**B**), writing on the walls, the icons, the evidence colours and the lost coins (**N**, `src/ui/coins.js`), **X** opens and closes the photo mode (`src/ui/photo.js`), **Shift+F7** the plan editor in another tab, **O** the settings.
+**F7** opens and closes the builder.
+`sounds.html` (also in the settings, under Sound) plays every sound of the game beside the recordings it uses and changes which they are. Who made the recordings: `data/sounds/CREDITS.md` (CC0; the backgrounds in `data/sounds/made/` and the music were made with ChatGPT). Before a new sound is saved, measure it at the player's ear: the rule and the tool are in `src/audio/measure.js`.
 
 In the builder the numbers pick a tab: **1** buildings, **2** roads and paths, **3** areas (what kind of housing is
 built inside an outline, and in what repair; the houses follow when you press **Rebuild houses**), **4** fill lines, **5** fills, **6** ground,
@@ -206,7 +209,7 @@ go with the ground at once; Save and reload lays the houses, yards and trees out
 squares and water stays as it is. The heights are 10 m apart, so nothing narrower than that can be shaped. In every tab a list finds a thing by name and flies there.
 The Fences tab, *Fence* in the toolbar, draws a railing, a fence, a low wall or a hedge as one line, in 13 kinds: each click is a corner, and the fence stands on the ground, on steps or on a floor, whatever is there. A click on
 the first corner closes it into a ring; a right click ends it. Corners join other fences and walls near them (not with **Ctrl** held). On a picked fence drag a corner or the fence itself, make openings with or without a gate, or draw on from its end. People walk round fences and through the openings.
-**Tab** opens the builder as a classic level editor (`src/ui/workspace.js`): menus and a toolbar at the top,
+**F7** opens the builder as a classic level editor (`src/ui/workspace.js`): menus and a toolbar at the top,
 the list of the city at the left, the properties of what is picked at the right, and a browser with pictures at the bottom. A click picks whatever is under it, whatever its kind; a double
 click in the list flies there; where roads meet, a click takes the points of the road that is picked before those of the others; a picture can be clicked or pulled into the view; the middle button slides the view. A button at the top of each panel hides it, and the strip it leaves brings it back. A red label beside *Play* says when a save cannot reach the project (the game was opened without start.sh, or the server has stopped) and what to do; it goes by itself once the server is back. While the editor is open the city is without its people, animals, carts, boats, birds and smoke, and without the dirt and litter in the streets, which also makes it lighter to run; they are back on *Play*, and *View > People and street clutter* keeps them there. *View all roads* lays a coloured band on every road, seen through the houses, and a click then takes the road before what stands on it. *View clear zones* shows and hides the marks of the ground that is kept clear, which stays clear either way.
 *Areas* in the toolbar opens the mode for the areas (zones) of the city: each is coloured by what is built in it, with its name, and a click picks areas alone. They can be drawn, reshaped, split in two, joined with a neighbour and
@@ -220,15 +223,15 @@ removes, **Ctrl+Z** and **Ctrl+Y** undo and redo, **Esc** steps back, **R** swit
 The type "Route through a square" draws no paving: people take it and the square runs on under it. A picked road that is partly on a square has a button for just that part, and any road can be cut in two.
 Save writes into `data/city/`; Save and reload also builds the paving, yards and trees round the changes again.
 A save is merged with what else was written to the same file since the page was opened (`src/plan/merge.js`).
+Behind the start screen, the loading screen and the cover of a journey a street of the Viminal at first light goes round, a silent film of 12 s (`src/loading.js`; `node tools/record/loading.js` makes it anew).
 The start screen has a button to enter and a cogwheel that opens the options: which part of the map to build, and whether with the generated neighbourhoods.
 A new visit begins on foot in the Forum Romanum (`spawn` in `data/city/config.js`). The first time in a browser a word of welcome says what the city is built from and where to begin (`src/ui/welcome.js`); `?welcome` in the address shows it again.
 The map in its ring (`src/ui/ringmap.js`) is drawn from the plan data and the models, with what will be loaded in light; while the options are open its circles can be clicked, and the columns of the ring light up as the city loads. The part is a size
 from the Forum Romanum outwards (Forum, Centre, Inner city, Whole city) or squares of 284 m picked on the map there by clicking and
 dragging (My own); they need not touch, and **L** travels between them. Less of either loads faster and takes less memory. The choice is kept and
 can be changed in the settings (**O**, City); `?area=400` (metres, 0 for all), `?squares=8,6;9,6` (column, row from the north-west) and `?neighbourhoods=on|off` in the address set it
-and pass the screen over. **F5**, or *Reload* in the settings (**O**, City), loads the game again and leaves you where you were, at the same hour, with
-the last view on the screen until the city stands (`src/ui/stay.js`); the start screen comes when the game is opened anew. A limited map still holds every record, so saving from it loses nothing. The bar at the
-bottom (`src/ui/keybar.js`) has the place you are in, the clock, the main keys with their names, the compass and what you aim at, and **H** hides it or brings it back. A click on the clock opens the time and the weather. The frame rate and the coordinates are off; the settings switch them on, at the top left. It fills what is switched on, such as **Slow** and **Fly**, and can be clicked while the mouse is free; the settings list every key, and the builder lists its own.
+and pass the screen over. **F5**, or *Reload* in the settings (**O**, City), loads the game again and leaves you where you were, at the same hour (`src/ui/stay.js`); the start screen comes when the game is opened anew. A limited map still holds every record, so saving from it loses nothing. The bar at the
+bottom (`src/ui/keybar.js`) has the place you are in, the clock, the main keys with a picture each (a free mouse on one shows its name), the compass and what you aim at, under a red cord (`src/ui/barcord.js`, drawn from a picture that `tools/bar/build.py` makes), and **H** hides it or brings it back; while it is hidden a small button in its place says so. A click on the clock opens the time and the weather. The frame rate and the coordinates are off; the settings switch them on, at the top left. It fills what is switched on, such as **Slow** and **Fly**, and can be clicked while the mouse is free; the settings list every key, and the builder lists its own.
 
 **M** opens the city map (`src/map/`): every area in a colour of its own with its name, the landmarks with their true shape from above, every house, and pins by kind.
 Click a landmark or an area for its card and *Travel here*. The list at the left finds them, switches kinds off and has the names in Latin or English. **H** goes to where you are, **Home** shows it all.
@@ -245,20 +248,20 @@ The door of a mode with `travel` (`src/ui/gamesgate.js`) is a place too, and set
 The pins show with the icons (**Y**); one you have just placed or edited stays in sight for a few seconds without them.
 Your markers are kept in the browser, not in the city data, and need no Save. A page opened from disk and one from the server keep them apart, so *My markers* can save them to a file and load them again.
 
-**U**, or *Tours* under *Explore* (**R**) in the bar at the bottom, opens the guided tours (`src/tours/`): fly along a set path through a part of the city and read what there is to know about it. **Space** pauses, the arrows go to the chapter before or after, dragging looks round, **Esc** ends it.
-*Edit* opens the timeline editor: camera points, texts, names over things, highlights, props, sounds, the hour and the weather, each dragged along the time. *New tour* makes one of your own, kept in the browser; it can be saved to a file for others. The tours of the city are in `data/city/tours.js` and written by *Save into the game*.
+**U**, or *Tours* under *Explore* (**R**) in the bar at the bottom, opens the guided tours (`src/tours/`): fly along a set path through a part of the city and read its story. Doors open as you come to them. One tour goes up into a rented room, and passes that by where flats are switched off; another shows the evidence colours, whether or not you have them on (**G**). Between two places far apart the picture is dark for a few seconds, until the city stands there. **Space** pauses, the arrows go to the chapter before or after, dragging looks round, **Esc** ends it.
+*Edit* opens the timeline editor: camera points, texts, names over things, highlights, props, sounds, the hour, the weather and the evidence colours, each dragged along the time. *New tour* makes one of your own, kept in the browser; it can be saved to a file for others. The tours of the city are in `data/city/tours.js` and written by *Save into the game*.
 
-**B**, or *Paintings* under *Explore* (**R**) in the bar at the bottom, lists paintings of Rome: great events such as the death of Caesar and the sack of Rome first, then the games and views of the city, by Gérôme, David, Turner, Canaletto and others (`src/paintings/`). *Paintings in the city* in the settings (**O**), or *Paintings* in the legend of **Y**, sets up a post with a framed picture on it where each painter stood, or as near as one can stand; they are away at first. Go up to it and press **Enter**, or click it. With the icons on (**Y**) a pin over it then shows the way from afar. The painting is then shown beside the city from the same place and angle; **Space** goes from side by side to a fade and a wipe, **Esc** or **Backspace** goes back. *Adjust the view* moves the painter's place, and *Save into the game* keeps it. All pictures are free of copyright; to add one, put the picture in `data/paintings/` and a record for it in `data/city/paintings.js`.
+**B**, or *Paintings* under *Explore* (**R**) in the bar at the bottom, lists paintings of Rome: great events such as the death of Caesar and the sack of Rome first, then the games and views of the city, by Gérôme, David, Turner, Canaletto and others (`src/paintings/`). *Paintings in the city* in the settings (**O**) sets up a post with a framed picture on it where each painter stood, or as near as one can stand; they are away at first. Go up to it and press **E**, or click it. With the icons on (**Y**) a pin over it then shows the way from afar. The painting is then shown beside the city from the same place and angle; **Space** goes from side by side to a fade and a wipe, **Esc** goes back. *Adjust the view* moves the painter's place, and *Save into the game* keeps it. All pictures are free of copyright; to add one, put the picture in `data/paintings/` and a record for it in `data/city/paintings.js`.
 
-**J** writes on the wall before you: go up to one, look at it and press the key. Nothing on the screen tells of it but *Graffiti* under *Explore* (**R**), which names the key and explains it. Choose a phrase of the kind found in Pompeii and add a name, or write your own words, scratched or in red paint. Press **J** at a text of yours to rub it out. The texts are kept in this browser only and nobody else sees them; *Save to a file* and *Load from a file* carry them to another browser or another address of the game. On the phone page it is *Graffiti* in the options.
+*Graffiti* under *Explore* (**R**) writes on the wall before you: go up to one, look at it and choose it. Where there is no wall, it explains itself. Choose a phrase of the kind found in Pompeii and add a name, or write your own words, scratched or in red paint. Chosen at a text of yours, it rubs it out. The texts are kept in this browser only and nobody else sees them; *Save to a file* and *Load from a file* carry them to another browser or another address of the game. On the phone page it is *Graffiti* in the options.
 
-A post with a painted medallion on it marks the way in to the games: a gladiator's helmet at the west gate of the Colosseum, a race horse at the main gate of the Circus Maximus, on the forecourt at its north-west end, two masks at the south side of Pompey's theatre, by the stage building, and another in its garden, before the door to the stage, dice on a small stand on the first dice table in the back room of each popina. Go up to it and a **Play** button appears on the post: left-click, or press **Enter**. **Backspace** leaves again (press twice while a fight or race runs) and sets you down at the same entrance. At the Circus that opens the chariot races (a separate mode inside the game: choose a faction, race seven laps, then back to the walk). In the race: **A / D** steer, **Space** whip, **S** check the team, **Q / E** lean, **F** cut the reins after a wreck, **C** camera, **Esc** pause.
+A post with a painted medallion on it marks the way in to the games: a gladiator's helmet at the west gate of the Colosseum, a race horse at the main gate of the Circus Maximus, on the forecourt at its north-west end, two masks at the south side of Pompey's theatre, by the stage building, and another in its garden, before the door to the stage, dice on a small stand on the first dice table in the back room of each popina. Go up to it and a **Play** button appears on the post: left-click, or press **E**. **Esc** pauses, and from there you go on, change the sound or leave, which sets you down at the same entrance. At the Circus that opens the chariot races (a separate mode inside the game: choose a faction, race seven laps, then back to the walk). In the race: **A / D** steer, **Space** whip, **S** check the team, **Q / E** lean, **F** cut the reins after a wreck, **C** camera.
 
 At Pompey's theatre it opens the stage shows (`src/theatre/`): sit in the seats of your rank and watch a pantomime, or play the masked dancer and strike the poses on the beat (arrows or **W A S D**, **Space** for the turn, **C** to look from the house or from the stage).
 In the hall where Caesar was killed, behind the garden of Pompey's theatre, it calls up the Ides of March (`src/ides/`): the killing as Vincenzo Camuccini painted it, life-size, to walk about in. The travel menu (**L**) has it as *The killing of Julius Caesar*, and a second post with the dagger stands in the garden. **V** goes to the painter's place and **C** lays the painting over the scene.
 In a popina it opens the dice table in the back room (`src/dice/`): knucklebones, three dice or the board game of twelve lines against the regulars of the house. Hold **Space** or the mouse button to shake the cup and let go to throw; on the board click a piece and then a lit letter. The rules are in the menu of the mode.
 
-Temples, great houses, the palace, the gladiator schools, storehouses, yards and walled gardens have doors or gates that are shut, or shut at night. Go up to one and press **V**. It stays as you left it while you are near.
+Temples, great houses, the palace, the gladiator schools, storehouses, yards and walled gardens have doors or gates that are shut, or shut at night. Go up to one and press **E**. It stays as you left it while you are near.
 
 Flying (**F**) is stopped by buildings and slides along them, unless "Collision when flying" is off in the settings (**O**).
 

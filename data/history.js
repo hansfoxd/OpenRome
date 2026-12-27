@@ -4,6 +4,8 @@
  *
  * Keyed by the id of the record in data/city/. `facts` are the paragraphs, `today` says what is left, `stands` is there
  * when some of the old building can still be seen, if only a ruin, `read` is an article on Wikipedia.
+ * `like` stands where nothing is known of the one building, and says what the page shows instead: others of its kind. The keys `kind-...`
+ * are such pages, for the ordinary houses and shops of world/blocks.js.
  * A string points to the record that tells of the same thing. `photos` lie in data/photos/; the first one is shown on top.
  * They come from Wikimedia Commons, scaled down. Each has its author, its licence and its page there, and stays under that licence.
  * Check it with: node tools/history_check.js
@@ -1361,24 +1363,52 @@ Rome.history = {
   "lm-0128": "lm-0119",
   "lm-0129": "lm-0119",
   "lm-0130": {
+    like: "This house is made up for the game. The photo shows one like it in Pompeii, which the volcano buried in AD 79, some 130 years before the time of this game.",
     facts: [
-      "This house is made up, but built like those that have been found. The street door led through a dark passage to a court with light from above, and visitors could often look straight through from the street.",
+      "It is built like those that have been found. The street door led through a dark passage to a court with light from above, and visitors could often look straight through from the street.",
       "Rents in Rome were shocking. Juvenal says that for the price of a dark hole for one year one could buy a good house with a garden in a small town.",
     ],
     today: "Houses of this kind are best seen in Pompeii and Herculaneum.",
+    photos: [
+      { file: "pompeii-atrium.jpg", shows: "The hall of the House of the Vettii in Pompeii, with the basin for the rain.", by: "Mary Harrsch", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Atrium_of_the_House_of_the_Vetti_facing_the_peristyle_Pompeii_Walk.jpg", size: [960, 516] },
+    ],
     read: "Domus",
   },
   "lm-0131": {
+    like: "This tavern is made up for the game. The photos show some in Pompeii, which the volcano buried in AD 79, some 130 years before the time of this game.",
     facts: [
-      "This place is made up. There were hundreds like it, since most flats had no kitchen and people ate out of need.",
+      "There were hundreds of such places, since most flats had no kitchen and people ate out of need.",
       "The emperors distrusted such places. Tiberius forbade them to sell even pastry, Nero allowed only vegetables, and Vespasian only beans and peas. The bans were not much heeded.",
       "Dice for money was forbidden except at the Saturnalia, and everybody played.",
     ],
     today: "The best preserved ones are in Pompeii and Ostia, with their counters and with pictures of the food on the wall.",
+    photos: [
+      { file: "pompeii-thermopolium.jpg", shows: "The tavern of Vetutius Placidus in Pompeii. The holes in the counter are the mouths of jars.", by: "Mosborne01", licence: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Pompeii_thermopolium_interior.jpg", size: [1100, 825] },
+      { file: "pompeii-bar.jpg", shows: "The shrine behind the same counter, with Mercury, the god of trade, on the left and Bacchus, the god of wine, on the right.", by: "Daniele Florio from Rome, ITALY", licence: "CC BY 2.0", source: "https://commons.wikimedia.org/wiki/File:Ancient_Bar,_Pompeii.jpg", size: [900, 712] },
+      { file: "pompeii-marble-counter.jpg", shows: "A counter in Pompeii covered with pieces of marble, across from the Forum Baths.", by: "Isaac Harjo of ProWalk Tours; Screen capture and additional editing by Mary Harrsch", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Thermopolium_(food_shop)_across_from_the_Forum_Baths_Pompeii_ProWalk_Tours.jpg", size: [900, 511] },
+    ],
     read: "Popina",
   },
   "lm-0132": "lm-0131",
   "lm-0133": "lm-0131",
+  "lm-0221": {
+    like: "This house is made up for the game. No brothel in Rome has ever been located. The photos show the one in Pompeii that it follows, which the volcano buried in AD 79, some 130 years before the time of this game.",
+    facts: [
+      "A late list counts 45 or 46 brothels in the whole city, against 856 small baths. It names some on the Caelian, next to the Great Market. Other writers mention prostitutes in the Subura and under the arches of the Circus.",
+      "Many of the people who worked in such houses were enslaved, and the owner took what they earned. Others were freed, or free and poor.",
+      "Septimius Severus, the emperor at the time of this game, gave the city prefect the duty of protecting slaves from owners who made them work as prostitutes. How many it helped is not known.",
+      "It was a legal trade, and it was taxed. Since Caligula each prostitute owed the state as much as one client paid.",
+      "In Pompeii the rooms are small and have beds of masonry. More than 150 lines are scratched into the walls, many of them just names and greetings. Five are copied here, and a ship like the one somebody drew there.",
+    ],
+    today: "Nothing in Rome. The house in Pompeii still stands and can be visited. The erotic pictures over its doors are left out here.",
+    photos: [
+      { file: "lupanar-pompeii-corner.jpg", shows: "The brothel in Pompeii, at the meeting of two lanes, with its balcony along the upper floor.", by: "General Cucombre from New York, USA", licence: "CC BY 2.0", source: "https://commons.wikimedia.org/wiki/File:Pompei_5234.jpg", size: [1000, 666] },
+      { file: "lupanar-pompeii.jpg", shows: "The same house from the other lane. The ground floor has only small openings high in the wall.", by: "Fer.filol", licence: "public domain", source: "https://commons.wikimedia.org/wiki/File:Pompeya_lupanar.jpg", size: [640, 960] },
+    ],
+    read: "Lupanar (Pompeii)",
+  },
+  "lm-0222": "lm-0221",
+  "lm-0223": "lm-0221",
   "lm-0134": {
     facts: [
       "The blocks look unfinished on purpose. Claudius liked the rough look, and other buildings of his time have it too.",
@@ -2332,4 +2362,93 @@ Rome.history = {
   },
   "aq-0018": "aq-0017",
   "aq-0019": "aq-0014",
+  "kind-flats": {
+    like: "Nobody knows who lived in this house, or what stood on this very spot. It is filled in after the blocks that have been found. The photos show such blocks, in Rome and in its harbour town Ostia, not this one.",
+    facts: [
+      "Most of Rome lived in rented flats. A late list counts some 46,000 blocks and only about 1,800 private houses, though it may have counted flats rather than whole buildings.",
+      "The best flats were at the bottom. The higher one climbed, the smaller, hotter and cheaper the rooms became, and the last to hear of a fire lived under the roof.",
+      "They were built too high and too cheaply. Augustus allowed about 21 m and Trajan about 18 m, and still they came down. Cicero, who let houses himself, wrote after one collapse that he could now ask more rent for a new one.",
+      "Few flats had a kitchen or water. One fetched water at the fountain in the street, ate at the corner and shared a toilet with the neighbours.",
+    ],
+    today: "One stands in Rome itself: the Insula dell'Ara Coeli at the foot of the Capitol. It came to light when an old church was cleared away under Mussolini, with shops at the bottom and several floors of flats above them. You can visit it in the game too. The best place to walk among such houses is Ostia, where whole streets of them are left, up to the second floor.",
+    photos: [
+      { file: "ostia-insula.jpg", shows: "The House of Diana in Ostia, a block of flats over shops, from about AD 150.", by: "Dennis G. Jarvis", licence: "CC BY-SA 2.0", source: "https://commons.wikimedia.org/wiki/File:Insula_in_Ostia.jpg", size: [1100, 730] },
+      { file: "insula-ara-coeli.jpg", shows: "The block below the Capitol in Rome. Its ground floor lies under the street of today.", by: "Chabe01", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Insula_Ara_Coeli_-_Rome_(IT62)_-_2021-08-27_-_2.jpg", size: [1100, 825] },
+    ],
+    read: "Insula (building)",
+  },
+  "kind-houses": {
+    like: "Nobody knows whose house this was. It is filled in after houses that have been found. The photos show a house in Ostia, which is about a hundred years younger than the time of this game, and a house front in Rome.",
+    facts: [
+      "A house of one's own was a luxury. A late list counts only about 1,800 in the whole city.",
+      "From the street one saw little more than a door and small windows high up. The rooms looked inward, to a court with light and air. The rooms at the street were often let as shops.",
+      "At dawn people who hoped for a favour stood in line at the doors of richer ones to wish them good morning. They got a little money or something to eat for it.",
+    ],
+    today: "In Rome some lie under churches. Under Santi Giovanni e Paolo on the Caelian Hill one can walk through painted rooms, and the front still stands along the street. In Ostia and Pompeii one can go from house to house.",
+    photos: [
+      { file: "ostia-domus.jpg", shows: "The House of Cupid and Psyche in Ostia, from the fourth century, with its little garden court on the right.", by: "Marie-Lan Nguyen", licence: "CC BY 2.5", source: "https://commons.wikimedia.org/wiki/File:Domus_di_Amore_e_Psiche_Ostia_Antica_2006-09-08_n1.jpg", size: [1100, 733] },
+      { file: "ostia-domus-floor.jpg", shows: "A floor of coloured marble in the same house.", by: "Marie-Lan Nguyen", licence: "CC BY 2.5", source: "https://commons.wikimedia.org/wiki/File:Domus_di_Amore_e_Psiche_Ostia_Antica_2006-09-08_n4.jpg", size: [900, 598] },
+      { file: "clivus-scauri.jpg", shows: "The front of old houses on the Clivo di Scauro in Rome, now the wall of a church.", by: "Lalupa", licence: "public domain", source: "https://commons.wikimedia.org/wiki/File:Celio_-_Clivo_di_Scauro_-_la_casa_romana_ingresso_1765.JPG", size: [675, 900] },
+    ],
+    read: "Domus",
+  },
+  "kind-mansions": {
+    like: "Nobody knows which family lived here. The house is filled in after those that have been found. The photos show the House of the Vettii in Pompeii, which the volcano buried in AD 79, some 130 years before the time of this game.",
+    facts: [
+      "The great hall behind the door was open in the middle of its roof. Rain fell into a basin in the floor and ran on into a cistern under it.",
+      "The house was meant to be looked into. The door stood open in the morning, and from the street one saw through the hall right to the garden, so that everybody knew how rich the owner was.",
+      "The Vettii were probably two freed slaves who had made money in wine. They kept two strong boxes in the hall, where every guest would see them.",
+    ],
+    today: "The House of the Vettii was opened again in 2023 after twenty years of repairs. In Rome the houses of Augustus and Livia on the Palatine can be visited, with their painted walls.",
+    photos: [
+      { file: "pompeii-atrium.jpg", shows: "The hall of the House of the Vettii, with the basin for the rain and the garden behind.", by: "Mary Harrsch", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Atrium_of_the_House_of_the_Vetti_facing_the_peristyle_Pompeii_Walk.jpg", size: [960, 516] },
+      { file: "pompeii-atrium-garden.jpg", shows: "The same hall, with its painted walls.", by: "Mary Harrsch", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Atrium_with_impluvium_in_the_House_of_the_Vetti_Pompeii.jpg", size: [500, 667] },
+    ],
+    read: "Domus",
+  },
+  "kind-shops": {
+    like: "This shop is filled in after those that have been found. The photos show others: in Pompeii, which the volcano buried in AD 79, some 130 years before the time of this game, and in Trajan's Market in Rome.",
+    facts: [
+      "A Roman shop was one room with a doorway as wide as the room itself. At night it was closed with planks that slid along a groove in the threshold, and many of these grooves can still be seen.",
+      "A ladder led to a loft over the shop, where the keeper and the family slept. \"Born in a loft\" was a way to say that somebody came from nothing.",
+      "Many keepers were freed slaves who ran the shop for their former owner. Some got rich and put it on their tombs, with a picture of the shop.",
+      "Shops spilled out into the streets until Domitian forbade it, about AD 92. Martial was glad: barber, innkeeper, cook and butcher keep to their own doorsteps now, he wrote. It is Rome again, and not long ago it was one big shop.",
+    ],
+    today: "Whole rows of shops stand in Pompeii, Herculaneum and Ostia. In Rome itself one can walk past them in Trajan's Market, on the street called Via Biberatica.",
+    photos: [
+      { file: "pompeii-shops.jpg", shows: "A row of shops at the forum of Pompeii.", by: "Radomil", licence: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Pompeje_Forum_sklepy.jpg", size: [960, 720] },
+      { file: "via-biberatica.jpg", shows: "The Via Biberatica in Trajan's Market in Rome, with its shop doors.", by: "Greg O'Beirne", licence: "CC BY 2.5", source: "https://commons.wikimedia.org/wiki/File:ViaBiberaticaTrajansMarket_gobeirne.jpg", size: [900, 285] },
+      { file: "pompeii-thermopolium-front.jpg", shows: "A food shop in Pompeii, open to the street over its whole width.", by: "Mosborne01", licence: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Pompeii_thermopolium_exterior.jpg", size: [900, 675] },
+    ],
+    read: "Taberna",
+  },
+  "kind-stores": {
+    like: "This storehouse is filled in after those that have been found. The photos show two in Ostia, the harbour town of Rome.",
+    facts: [
+      "Rome could not feed itself. Grain, oil and wine came by sea to Ostia, went up the Tiber on barges and had to be kept dry until somebody ate it. Late lists count nearly 300 storehouses in the city.",
+      "They were built against thieves and fire, with thick walls, few doors and narrow windows high up. Ramps instead of stairs led to the upper floors, which is easier with a sack on the back.",
+      "One could also rent a room there for money and valuables. The house rules were written up at the door, and the owner did not answer for gold and silver.",
+    ],
+    today: "One with its proud brick gate stands in Ostia. Its name is still over the door: it belonged to Epagathus and Epaphroditus, both freed slaves by their names. In Rome parts of the great stores by the river are left in the quarter of Testaccio.",
+    photos: [
+      { file: "ostia-horrea.jpg", shows: "The gate of the storehouse of Epagathus and Epaphroditus in Ostia, from about AD 150.", by: "Sailko", licence: "CC BY 3.0", source: "https://commons.wikimedia.org/wiki/File:Ostia,_horrea_epagathiana_01.JPG", size: [1100, 749] },
+      { file: "ostia-dolia.jpg", shows: "A store in Ostia with big jars sunk into the ground, for wine or oil.", by: "Marie-Lan Nguyen", licence: "CC BY 2.5", source: "https://commons.wikimedia.org/wiki/File:Magazzino_dei_Doli_Ostia_Antica_2006-09-08.jpg", size: [900, 600] },
+    ],
+    read: "Horreum",
+  },
+  "kind-workshops": {
+    like: "Nobody knows what was made in this workshop. The photos show two trades in Pompeii, which the volcano buried in AD 79, some 130 years before the time of this game.",
+    facts: [
+      "Bakers ground their own flour. A donkey or a slave walked round and round to turn the mill of lava stone, a few steps from the oven. In one oven in Pompeii 81 loaves were found, put in on the day of the eruption.",
+      "Cleaners trod the clothes with their feet in tubs of water and old urine, which takes out grease. The jars to collect it stood in the street.",
+      "Vespasian put a tax on that urine. When his son Titus found this disgusting, the emperor held a coin under his nose and asked if it smelled.",
+    ],
+    today: "Bakeries with their mills and ovens can be seen in Pompeii and Ostia, and so can the tubs of the cleaners.",
+    photos: [
+      { file: "pompeii-bakery.jpg", shows: "A bakery in Pompeii, with its mills of lava stone and the oven on the left.", by: "Isaac Harjo of Prowalk Tours", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Bakery_with_oven_and_mills_Pompeii_ProWalk_Tours.jpg", size: [960, 465] },
+      { file: "pompeii-fullery.jpg", shows: "A basin for washing in the laundry of Stephanus in Pompeii.", by: "Falk2", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:I08_170_Fullonica_Stephani,_Atrium_mit_W%C3%A4schebecken.jpg", size: [900, 600] },
+      { file: "pompeii-oven.jpg", shows: "A bread oven in Pompeii.", by: "Yair Haklai", licence: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Bakery_in_Pompeii.jpg", size: [426, 900] },
+    ],
+    read: "Fullonica",
+  },
 };

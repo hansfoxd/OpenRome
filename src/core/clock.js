@@ -1,5 +1,5 @@
 /**
- * Rome.clock: the world's own time, in seconds. It runs with the frames and stands still while paused (Backspace or
+ * Rome.clock: the world's own time, in seconds. It runs with the frames and stands still while paused (P or
  * the settings), so everything that is moved by it stops together: the people, troops and garrison, clouds, rain, birds,
  * smoke, water and the clock of the day (ecs/systems/sky.js). The camera and the player are driven by the frame's dt
  * and keep moving. Read `Rome.clock.t` where `performance.now() / 1000` would have been.

@@ -9,16 +9,19 @@
  *   body   one of BODY (default 'stand'); arms: [left, right], each one of ARMS (default 'down')
  *   has    names of THINGS
  *   tunic, cloak, veil, apron   a palette key: that garment, in that colour; cloak false: never one
+ *   mouth  what it does, a key of WAYS in render/mouths.js; at rest without it
  *   woman, old, child, beard, bald, size, lean, nod and look (degrees forward, and aside)
+ * With the skins on they are painted as the crowd is (render/skins.js): the corners say here where in the pictures they lie.
  * `Rome.propPeople.draw(mb, person, look)` draws one of LOOKS sets of clothes, hair and skin (1 to LOOKS).
  */
 (function (Rome) {
   'use strict';
 
-  const HIP = 0.84, THIGH = 0.4, SHIN = 0.44, SHOULDER = 1.38, UPPER = 0.29, FORE = 0.29;
+  const N = Rome.person, J = N.JOINTS;
+  const HIP = 0.84, THIGH = 0.4, SHIN = 0.44, SHOULDER = J.arm[1], UPPER = J.arm[1] - J.elbow, FORE = J.elbow - J.hand; // the legs bend a little lower than those of render/person.js
   const rad = (deg) => (deg * Math.PI) / 180;
 
-  const G = Rome.garments, W = Rome.wardrobe, HEADWEAR = /cap|hat|hood|veil|scarf|turban|helmet|wolf/;
+  const S = Rome.skins, G = Rome.garments, W = Rome.wardrobe, HEADWEAR = /cap|hat|hood|veil|scarf|turban|helmet|wolf/;
   const SKINS = [1, 0, 1, 2, 0, 1, 1, 0, 2, 1]; // of each look: render/garments.js SKIN and HAIR
   const HAIRS = [0, 4, 0, 0, 1, 0, 4, 2, 0, 4];
   const SIZES = [1, 1.03, 0.97, 1.01, 0.98, 1.04, 0.99, 1.02, 1, 0.96];
@@ -60,11 +63,22 @@
       super(mb);
       this.root = this.at = root;
       this.floor = -1e3; // no darkening of the lowest corners: some hang below what they sit on
+      this.woman = false;
+      this.looks = S.faceOf(false, 0); // the number of the face
+      this.beard = S.beardOf(); // and of a beard, with the mouth in it
+      this.own = 0; // keeps their mouths apart (render/mouths.js)
     }
 
-    face(pts, from, key) {
-      const put = (p) => { const q = v.fromArray(p).applyMatrix4(this.at).toArray(); if (p[3] !== undefined) q.push(p[3]); return q; }; // the fourth number: how light the corner is
-      super.face(pts.map(put), put(from), key);
+    /** The picture that what is drawn in `key` is painted with; none for what has a texture of the city's. */
+    layer(key, drape) {
+      if (Rome.textures.of(key).layer >= 0) return undefined;
+      const l = S.ofKey(key), L = S.LAYERS;
+      return l < 0 ? undefined : l === L.curls && this.woman ? L.waves : l === L.wool && drape ? L.mantle : l;
+    }
+
+    face(pts, from, key, skin = this.layer(key)) {
+      const put = (p) => { const q = v.fromArray(p).applyMatrix4(this.at).toArray(); for (let k = 3; k < p.length; k++) q[k] = p[k]; return q; }; // the fourth number: how light the corner is; the sixth and seventh: where in its picture
+      super.face(pts.map(put), put(from), key, skin);
     }
 
     /** Draws with `matrix` after the present one. */
@@ -88,7 +102,12 @@
       };
       const mid = at(0, (y0 + b.y1) / 2, 0).map((_, k) => (k === 1 ? (y0 + b.y1) / 2 : ring.reduce((s, r, i) => s + at(i, (y0 + b.y1) / 2, 0)[k], 0) / n));
       const shade = (i, p, low) => { if (b.fold) p.push(1 - (i % 2 ? 0.34 : 0.05) * b.fold * (low ? 1 : 0.6)); return p; }; // folds
-      for (let i = 0; i < n; i++) this.face([shade(i, at(i, y0, 0), true), shade(i + 1, at(i + 1, y0, 0), true), shade(i + 1, at(i + 1, b.y1, 0)), shade(i, at(i, b.y1, 0))], mid, key);
+      const layer = this.layer(key, slot > 7 && slot < 11), head = slot >= G.SLOTS.garment && slot < G.SLOTS.garment + G.SLOTS.head && /^skin/.test(key), beard = slot === G.SLOTS.garment + 3 && /^hair/.test(key);
+      for (let i = 0; i < n; i++) {
+        const front = (head || beard) && ring[i][1] + ring[(i + 1) % n][1] > 0.1 && (head || mid[2] > 0.05); // the face lies on the front of the head
+        const on = (p, k) => { if (layer !== undefined) { const [s, t] = front ? S.front(p[0], p[1]) : S.side(b, layer, k / n, p[1]); p[4] = 0; p[5] = front ? s + Rome.mouths.OWN * this.own : s; p[6] = t; } return p; };
+        this.face([on(shade(i, at(i, y0, 0), true), i), on(shade(i + 1, at(i + 1, y0, 0), true), i + 1), on(shade(i + 1, at(i + 1, b.y1, 0)), i + 1), on(shade(i, at(i, b.y1, 0)), i)], mid, key, front ? (beard ? this.beard : this.looks) : layer);
+      }
       this.face(ring.map((_, i) => at(i, b.y1, 0)), mid, key);
       this.face(ring.map((_, i) => at(i, y0, 0)), mid, key);
       const M = G.MARKS, band = (a, c, k) => { if (a >= y0) for (let i = 0; i < n; i++) this.face([at(i, a, 0.005), at(i + 1, a, 0.005), at(i + 1, c, 0.005), at(i, c, 0.005)], mid, k); };
@@ -208,24 +227,14 @@
     const trim = soldier ? 'woolBrown' : o.apron || (o.trimColour ? G.WOOL[names.WOOLS.indexOf(o.trimColour)] : G.WOOL[c.dress[3] % 16]);
     const own = [G.SKIN[SKINS[i]], G.HAIR[old ? 3 : HAIRS[i]], o.tunic || (soldier ? (o.wear === 'officer' ? 'woolWhite' : 'tunicRed') : G.WOOL[c.look[0]]), o.cloak || o.veil || G.WOOL[c.look[1]], trim];
     return {
-      garment: G.GARMENTS[garment], head: G.HEADS[head], deco: o.trim ? names.TRIMS.indexOf(o.trim) : Math.floor(c.dress[3] / 16) % 16, trim, bare: o.wear === 'towel',
+      garment: G.GARMENTS[garment], head: G.HEADS[head], deco: o.trim ? names.TRIMS.indexOf(o.trim) : Math.floor(c.dress[3] / 16) % 16, trim, bare: o.wear === 'towel', woman: !!o.woman || G.WOMEN.has(garment), age: o.child ? 3 : old ? 2 : i % 2,
       key: (colour) => { const k = G.COLOURS.indexOf(colour); return k < 5 ? own[k] : G.FIXED[k - 5]; },
       veil: o.veil, size: (o.size || (o.child ? 0.64 : o.woman ? 0.94 : 1)) * SIZES[i],
     };
   }
   const COVERS = new Set(['felt_cap', 'straw_hat', 'leather_cap', 'helmet_closed', 'wreath', 'jar_head', 'mask']);
 
-  /** The decoration of block `b` on somebody in `dress`: their own, or that of the garment (render/crowd.js npcFigure). */
-  function markOf(b, dress) {
-    const M = G.MARKS, d = dress.deco;
-    switch (b.mark) {
-      case 'rank': return d === M.broad ? M.border : 0;
-      case 'cuff': return d === M.hem || d === M.both ? M.hem : 0;
-      case 'top': return d === M.both ? M.stripes : d === M.hem || d === M.banded ? 0 : d;
-      case 'own': return d;
-      default: return M[b.mark] || 0;
-    }
-  }
+  const markOf = (b, dress) => N.markOf(b, dress.deco);
 
   /** Arm `side` (1 left, -1 right) held as `how`; returns where the hand is, in the frame of the upper body. */
   function arm(s, side, how, dress) {
@@ -277,7 +286,12 @@
     // the props look to -Z
     const root = m().makeRotationY(Math.PI).multiply(m().makeScale(k, k, k));
     if (body.flat) root.multiply(move(0, 0.13 / k, 0.85)).multiply(m().makeRotationX(-Math.PI / 2));
-    const s = new Figure(mb, root), hip = body.hip, z = body.z || 0, lean = (o.lean || 0) + (body.tilt || 0);
+    const s = new Figure(mb, root);
+    s.woman = dress.woman;
+    s.looks = S.faceOf(dress.woman, dress.age, o.mouth);
+    s.beard = S.beardOf(o.mouth);
+    s.own = look || 0;
+    const hip = body.hip, z = body.z || 0, lean = (o.lean || 0) + (body.tilt || 0);
     if (body.seat) { const w = 0.38, h = hip - 0.09; s.box(0, h - 0.05, 0.02, w, 0.05, 0.34, 'wood_weathered'); s.within(move(0, 0, 0.02), () => s.legs(w - 0.08, 0.24, h - 0.05, 0.045, 'timber', 0.03)); }
     s.within(move(0, hip, z), () => legs(s, o, body, dress));
 

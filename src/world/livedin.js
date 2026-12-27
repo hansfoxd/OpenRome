@@ -21,8 +21,8 @@
     blind: { shabby: 0.08, ordinary: 0.14, 'well kept': 0.2 },
     /** Of the bays of a balcony, with bedding over the rail. */
     rail: 0.3,
-    /** Of the bare stretches of a plastered wall, with a mended or a fallen patch; and of those of brick. */
-    patch: { shabby: 0.5, ordinary: 0.17, 'well kept': 0.03 }, brickPatch: 0.12,
+    /** Of the bare stretches of a plastered wall, with a mended or a fallen patch. Bare brick has none: there is no plaster on it to mend. */
+    patch: { shabby: 0.5, ordinary: 0.17, 'well kept': 0.03 },
     /** Of the patches of a shabby house, those where the plaster is off; of the others. */
     fallen: 0.6, fallenElse: 0.25,
     /** Hours: bedding goes out in the first hours and comes in one house after the other; a cage hangs out by day. */
@@ -123,7 +123,6 @@
     KINDS['mended' + i] = { draw: (s) => patch(s, e, 'plaster_patch', null), flat: true };
     KINDS['fallen' + i] = { draw: (s) => patch(s, e, 'brick_old', 'plaster_grey'), flat: true };
   });
-  KINDS.rebuilt = { draw: (s) => patch(s, EDGES[1], 'brick_pale', null), flat: true };
   const POTS = ['herbs', 'roses', 'trough'];
 
   // ------------------------------------------------------------------ what is where
@@ -131,7 +130,7 @@
   function rngAt(n) {
     return Rome.blocks.rng(Rome.blocks.h2(Math.round(n.x * 20) + 65536, Math.round(n.z * 20) + 65536, Math.round(n.y * 10)));
   }
-  const PLASTER = /^(plaster|stucco|daub)/, BRICK = /^brick/;
+  const PLASTER = /^(plaster|stucco|daub)/;
 
   /** The things at one nook: [{ kind, x, y, z, ox, oz, sx, sy (size), roll, rec }]. */
   function at1(n, out) {
@@ -152,12 +151,10 @@
       else if (what === 'cage') put('cage', (r() < 0.5 ? -1 : 1) * (n.w / 2 + 0.3), 0, n.h - 1.1);
       if (what !== 'cage' && n.h > 1 && r() < (settings.blind[n.tier] || 0)) put('blind' + Math.floor(rngAt({ x: n.ox * 7, z: n.oz * 7, y: n.rec.length })() * BLINDS.length), 0, 0, 0, n.w / WIN[0], n.h / WIN[1]);
     } else if (n.t === 'wall' && n.w > 0.75 && n.h > 0.9) {
-      const plaster = PLASTER.test(n.key);
-      if (!plaster && !BRICK.test(n.key)) return;
-      if (r() >= (plaster ? settings.patch[n.tier] || 0 : n.tier === 'shabby' ? settings.brickPatch : 0)) return;
+      if (!PLASTER.test(n.key) || r() >= (settings.patch[n.tier] || 0)) return;
       const most = Math.min(n.w, n.h) / 1.5, k = Math.min(most, 0.55 + r() * 0.95), off = r() < (n.tier === 'shabby' ? settings.fallen : settings.fallenElse);
       const wide = Math.min(n.w / (1.5 * k), 0.8 + r() * 0.9); // as broad as the wall allows
-      put(plaster ? (off ? 'fallen' : 'mended') + Math.floor(r() * EDGES.length) : 'rebuilt', (r() - 0.5) * (n.w - 1.5 * k * wide), 0, 0.75 * k + r() * (n.h - 1.5 * k), k * wide, k);
+      put((off ? 'fallen' : 'mended') + Math.floor(r() * EDGES.length), (r() - 0.5) * (n.w - 1.5 * k * wide), 0, 0.75 * k + r() * (n.h - 1.5 * k), k * wide, k);
     }
   }
 

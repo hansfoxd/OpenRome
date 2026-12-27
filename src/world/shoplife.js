@@ -131,11 +131,11 @@
     E.quad(f0, f1, P(u1, v, y1), P(u0, v, y1), c.Y, key);
     E.quad(f1, f0, P(u0, v, y1), P(u1, v, y1), c.nY, key);
   }
-  /** A rope from u0 to u1 at depth v and height y, with washing (world/washing.js), chosen by the first number of `r`. */
-  function washline(E, c, u0, u1, v, y, r) {
+  /** A rope from u0 to u1 at depth v and height y, with washing (world/washing.js, which knows `how`), chosen by the first number of `r`. */
+  function washline(E, c, u0, u1, v, y, r, how) {
     let seed = 0;
     for (let i = 0; i < 3 * Math.max(2, Math.round((u1 - u0) / 0.8)); i++) seed = i ? (r(), seed) : r(); // as many numbers as ever, so that what comes after stays as it was
-    Rome.washing.line(E, c, u0, u1, v, y, Rome.blocks.rng(Math.floor(seed * 4294967296)));
+    Rome.washing.line(E, c, u0, u1, v, y, Rome.blocks.rng(Math.floor(seed * 4294967296)), how);
   }
   /** A striped awning from the wall (height yw) out to `out` (height yf) over u0..u1, with a valance and two poles to the ground gy. */
   function awning(E, c, u0, u1, yw, yf, out, gy, pair) {
@@ -440,6 +440,7 @@
         // the bench with a last on it, a cupboard of shoes on the back wall
         box(E, c, h.x0 + 0.2, h.x0 + 1.4, -0.9, -0.45, fy, fy + 0.55, 'timber', 'fblrt');
         shoe(E, c, h.x0 + 0.6, -0.68, fy + 0.55, 'wood_weathered'); shoe(E, c, h.x0 + 1.05, -0.68, fy + 0.55, 'bark');
+        box(E, c, h.x0 + 0.42, h.x0 + 0.78, -1.42, -1.06, fy, fy + 0.45, 'timber', 'fblrt'); // his stool (world/trades.js)
         if (roomOk) shelves(E, c, h.x0 + 0.15, h.x1 - 0.15, back + 0.05, fy + 0.9, 2, 0.5, (u, y, i) => shoe(E, c, u, back + 0.24, y, HIDE[(i + Math.floor(r() * 3)) % HIDE.length]), 4);
         break;
       }
@@ -620,13 +621,13 @@
   }
 
   // ------------------------------------------------------------------ the rest of the street
-  /** A line strung between two bays of an upper floor, on short arms from the wall, with washing. */
-  function windowLine(E, F, x0, x1, y, r) {
+  /** A line strung between two bays of an upper floor, on short arms from the wall, with the washing of a house of `tier`. */
+  function windowLine(E, F, x0, x1, y, r, tier) {
     const c = faceCtx(F);
     E.solid = false;
     box(E, c, x0 - 0.02, x0 + 0.02, 0, 0.45, y - 0.03, y + 0.03, 'timber', 'ft');
     box(E, c, x1 - 0.02, x1 + 0.02, 0, 0.45, y - 0.03, y + 0.03, 'timber', 'ft');
-    washline(E, c, x0, x1, 0.45, y, r);
+    washline(E, c, x0, x1, 0.45, y, r, { tier, room: y - F.floorY - 2.2 });
     E.solid = true;
   }
   /** A painted notice, a motto or scratched lines on a blank bay round u, in a field w wide from y0 to y1. `bare`: only scratched ones. */
@@ -651,7 +652,7 @@
 
   /** Props of a yard or terrace that are generated here (blocks.js YARD_PART with model 'js'): [half length, half depth]. */
   const YARD_PROPS = { washline: [1.5, 0.15], drying_rack: [1.3, 0.3], dye_vats: [1.2, 0.5] };
-  function yardProp(E, key, p, along, ay, y, r, Hf) {
+  function yardProp(E, key, p, along, ay, y, r, Hf, tier) {
     const c = frameCtx(p, along, ay);
     const hl = YARD_PROPS[key][0];
     // a post stands on the ground under it, whatever the slope; the rail or line is level at the higher foot
@@ -661,7 +662,7 @@
     E.solid = false;
     if (key === 'washline') {
       for (const u of [-hl, hl]) box(E, c, u - 0.04, u + 0.04, -0.04, 0.04, foot(u), y + 2.0, 'timber', 'fblrt');
-      washline(E, c, -hl, hl, 0, y + 1.9, r);
+      washline(E, c, -hl, hl, 0, y + 1.9, r, { tier, room: 1.7 });
     } else if (key === 'drying_rack') {
       for (const u of [-hl, hl]) box(E, c, u - 0.05, u + 0.05, -0.05, 0.05, foot(u), y + 1.9, 'timber', 'fblrt');
       box(E, c, -hl, hl, -0.04, 0.04, y + 1.75, y + 1.83, 'timber', 'fbt');

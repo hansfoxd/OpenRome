@@ -15,6 +15,8 @@ const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(ROOT, f), 'utf
 load('src/rome.js');
 for (const f of ['landmarks', 'sounds', 'tours']) load('data/city/' + f + '.js');
 load('src/plan/propkinds.js');
+load('src/render/tasks.js');
+load('src/render/mouths.js');
 load('src/tours/model.js');
 const M = Rome.tours.model, DEG = Math.PI / 180, STEP = 0.05;
 const FASTEST = 25, TURN = 60; // m/s and degrees a second
@@ -28,6 +30,10 @@ const marks = new Map(Rome.data.get('landmarks').map((r) => [r.id, r])), sounds 
   if (a.items.length !== 3 || a.items.some((i) => i.t < 0) || new Set(a.items.map((i) => i.n)).size !== 3) bad('a tour with rubbish in it is not cleaned');
   if (JSON.stringify(M.clean(a)) !== JSON.stringify(a)) bad('cleaning a clean tour changes it');
   if (M.clean({}) || M.clean(null)) bad('something that is no tour is taken for one');
+}
+{ // mouths: the last that has begun counts, and before and after them the person's own
+  const p = { n: 1, track: 'props', t: 0, d: 20, mouth: 'smile' }, q = [{ n: 2, who: 1, t: 2, d: 5, mouth: 'talk' }, { n: 3, who: 1, t: 4, d: 1, mouth: 'shout' }, { n: 4, who: 9, t: 0, d: 20, mouth: 'sing' }];
+  if ([1, 3, 4.5, 6, 8].map((s) => M.mouthAt(q, p, s)).join() !== 'smile,talk,shout,talk,smile') bad('a mouth does not do what the timeline says');
 }
 { // the flight: goes through its points, does not swing past a stop, stands still before a cut, and turns the short way round
   const cam = (t, pos, more) => Object.assign({ n: t, track: 'camera', t, d: 0, pos, yaw: 0, pitch: 0, zoom: 1, join: 'glide' }, more);
@@ -67,6 +73,9 @@ for (const raw of process.argv[2] ? [JSON.parse(fs.readFileSync(process.argv[2],
   for (const i of t.items) {
     if (i.on !== undefined && !marks.has(i.on)) bad(name + ': item ' + i.n + ' is on ' + (i.on || 'nothing'));
     if (i.track === 'props' && !Rome.propKinds.get(i.type)) bad(name + ': unknown prop ' + i.type);
+    const p = i.track === 'mouths' && t.items.find((q) => q.n === i.who), k = p && Rome.propKinds.get(p.type);
+    if (i.track === 'mouths' && !(k && k.person)) bad(name + ': item ' + i.n + ' is the mouth of nobody');
+    if (i.mouth && !Rome.mouths.WAYS.some((w) => w.key === i.mouth)) bad(name + ': no way for a mouth: ' + i.mouth);
     if (i.track === 'sound' && !sounds[i.role]) bad(name + ': unknown sound ' + i.role);
   }
   console.log(name + ': ' + M.clock(M.lengthOf(t)) + ', ' + M.chapters(t).length + ' chapters, ' + f.keys.length + ' camera points, at most ' + top.toFixed(1) + ' m/s and ' + turn.toFixed(0) + ' degrees a second');

@@ -111,7 +111,7 @@
     if (!ring) return null;
     const out = ring.map((q, i) => {
       const look = child(r, 0.66 + r() * 0.12, r() < 0.35 ? 'girl' : 'boy'), p = stays(look, q, [[at[0], at[2]]], i);
-      look.misc[0] += 64 * Math.PI; // both arms up and down (`Crowd.gesture` of render/crowd.js)
+      look.misc[0] += Rome.mouths.turns(2, 'laugh'); // both arms up and down, and they laugh (`Crowd.gesture` of render/crowd.js)
       if (!i) p.voice = voiceOf('ball players', 1.8 * look.look[3]);
       return p;
     });

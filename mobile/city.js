@@ -7,8 +7,8 @@
  * changed. Collision and the walking body are the game's own files (world/collision.js, ecs/systems/player.js), so one walks,
  * climbs stairs and slides along walls here as there.
  *
- * tiles.js brings the pieces of the city, shaders.js draws them, life.js is what moves and sounds in it, map.js is the map and
- * panels.js the names, the cards and the options, graffiti.js writing on the walls. This file is the rest.
+ * tiles.js brings the pieces of the city, shaders.js draws them, life.js is what moves and sounds in it, things.js what stands in it as copies, map.js is the map and
+ * tours.js the guided tours, panels.js the names, the cards and the options, graffiti.js writing on the walls. This file is the rest.
  */
 (function (Rome) {
   'use strict';
@@ -20,13 +20,17 @@
   const LOOK = { turn: 0.0046, tilt: 0.0036, quick: 0.6, ease: 26, glide: 5.5 }; // radians a pixel, more of it for a quick swipe; 1/s: how soon the view follows, and how soon it comes to rest
   const STICK = { rest: 0.1, curve: 1.5 }; // the share of the way that does nothing, and how gently it begins
   const HIGH = 18; // m over what stands there from which a walker falls by the game's own rules
+  const HOUSE = 45; // m from which an ordinary house, shop or store says what it is; a landmark does as far as one sees it
   const STEEP = 1.5; // radians up or down that one can look
+  // For who has not used both thumbs at once yet: how far they can look up or down, so that a stroke of one finger never leaves them with nothing but sky; radians a second that the stick
+  // then turns the view, and 1/s with which it comes down to the horizon as they walk.
+  const ONE = { steep: 0.6, turn: 1.7, level: 1.2 };
   const params = new URLSearchParams(location.search);
   const say = (text, at) => { $('say').textContent = text; if (at !== undefined) $('bar').firstChild.style.width = Math.round(at * 100) + '%'; };
 
-  /** The pictures of the surfaces, one layer each. */
+  /** The pictures of the surfaces, one layer each, without the weather on walls (the last layers), which the materials here do not draw. */
   async function surfaces(renderer) {
-    const list = Rome.data.get('textures').layers, S = 512, texels = new Uint8Array(S * S * 4 * list.length), pad = document.createElement('canvas');
+    const list = Rome.data.get('textures').layers.filter((l) => !l.wear), S = 512, texels = new Uint8Array(S * S * 4 * list.length), pad = document.createElement('canvas');
     pad.width = pad.height = S;
     const ctx = pad.getContext('2d', { willReadFrequently: true });
     for (let i = 0; i < list.length; i++) {
@@ -68,6 +72,15 @@
     cover.needsUpdate = true;
     cover.onUpdate = () => { cover.image.data = null; };
     return cover;
+  }
+
+  /** The grade of the highest surface over each square, for the city from afar. */
+  function certainty(head, bin) {
+    const [at, w, h] = head.sure, map = new THREE.DataTexture(bin.slice(at, at + w * h), w, h, THREE.RedFormat);
+    map.unpackAlignment = 1;
+    map.needsUpdate = true;
+    map.onUpdate = () => { map.image.data = null; };
+    return map;
   }
 
   /** The player: the game's own body on the game's own solids, moved by `wish` { x, y: the stick, up }. */
@@ -128,9 +141,9 @@
     }
   }
 
-  /** Where one looks: the view follows the finger softly, and glides on a little after a swipe. */
+  /** Where one looks: the view follows the finger softly, and glides on a little after a swipe. `turn` is the stick's part in it, -1 to 1, and `ahead` whether one walks on by it. */
   class Gaze {
-    constructor(t) { Object.assign(this, { t, x: 0, y: 0, vx: 0, vy: 0 }); }
+    constructor(t) { Object.assign(this, { t, x: 0, y: 0, vx: 0, vy: 0, turn: 0, ahead: false }); }
 
     /** A finger went (dx, dy) pixels, at (vx, vy) pixels a second: the view turns the way it goes. */
     drag(dx, dy, vx, vy) {
@@ -152,8 +165,10 @@
 
     update(dt) {
       const { t } = this, k = 1 - Math.exp(-dt * LOOK.ease), rest = Math.exp(-dt * LOOK.glide), far = (1 - rest) / LOOK.glide;
-      t.yaw += this.x * k + this.vx * far;
-      t.pitch = Math.max(-STEEP, Math.min(STEEP, t.pitch + this.y * k + this.vy * far));
+      const most = phone.kept.thumbs ? STEEP : ONE.steep, was = t.pitch; // whoever looks further already is not pulled back
+      t.yaw += this.x * k + this.vx * far + this.turn * ONE.turn * dt;
+      t.pitch = Math.max(Math.min(was, -most), Math.min(Math.max(was, most), was + this.y * k + this.vy * far));
+      if (this.ahead && t.pitch > 0) t.pitch *= Math.exp(-dt * ONE.level);
       this.x -= this.x * k;
       this.y -= this.y * k;
       this.vx *= rest;
@@ -161,10 +176,13 @@
     }
   }
 
-  /** The two thumbs: in the left half a stick wherever one comes down, and everywhere else a drag looks round, also one that began on a button. */
+  /**
+   * The two thumbs: in the left half a stick wherever one comes down, and everywhere else a drag looks round, also one that began on a button.
+   * Many begin with one finger, and with the stick alone could only go where they look: until both were down at once, its sideways push turns the view, and then it steps aside.
+   */
   class Thumbs {
-    constructor(canvas, wish, gaze, tap) {
-      const stick = $('stick'), knob = $('knob'), held = new Map(), knows = { move: false, look: false };
+    constructor(canvas, me, gaze, tap) {
+      const { wish } = me, stick = $('stick'), knob = $('knob'), held = new Map(), knows = { move: false, look: false };
       this.keys = new Set(); // for a try on a computer
       const learnt = (what) => { if (!knows[what]) { knows[what] = true; $('how-' + what).classList.add('off'); } };
       const seat = (h) => { stick.style.transform = 'translate(' + (h.x0 - stick.offsetLeft - stick.offsetWidth / 2) + 'px,' + (h.y0 - stick.offsetTop - stick.offsetHeight / 2) + 'px)'; };
@@ -180,19 +198,24 @@
           seat(h);
         }
         const m = Math.min(1, l / R), k = m > STICK.rest ? ((m - STICK.rest) / (1 - STICK.rest)) ** STICK.curve / Math.max(1e-6, Math.min(l, R)) : 0;
-        wish.x = x * k;
+        const alone = !phone.kept.thumbs;
+        wish.x = alone ? 0 : x * k;
         wish.y = y * k;
+        gaze.turn = alone ? x * k : 0;
+        gaze.ahead = alone && !me.flying && wish.y < -0.2;
         knob.style.transform = 'translate(' + x + 'px,' + y + 'px)';
         if (m > 0.5) learnt('move');
       };
-      const letGo = () => { wish.x = wish.y = 0; knob.style.transform = stick.style.transform = ''; stick.classList.remove('held'); };
-      const finger = (e, drive) => ({ drive, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, vx: 0, vy: 0, t: e.timeStamp, last: e.timeStamp, far: 0 });
+      const letGo = () => { wish.x = wish.y = gaze.turn = 0; gaze.ahead = false; knob.style.transform = stick.style.transform = ''; stick.classList.remove('held'); };
+      const finger = (e, drive) => ({ drive, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, vx: 0, vy: 0, t: e.timeStamp, last: e.timeStamp, far: 0, wide: 0 });
       const looks = (h, e) => {
         const dx = e.clientX - h.x, dy = e.clientY - h.y, s = Math.max(0.004, (e.timeStamp - h.last) / 1000), k = Math.min(1, s * 25);
         h.vx += (dx / s - h.vx) * k;
         h.vy += (dy / s - h.vy) * k;
         gaze.drag(dx, dy, h.vx, h.vy);
-        if (h.far > 40) learnt('look');
+        h.wide += Math.abs(dx);
+        if (h.wide > 40) learnt('look');
+        if (h.far > 40 && !phone.kept.thumbs && [...held.values()].some((o) => o.drive)) { phone.keep({ thumbs: true }); gaze.turn = 0; gaze.ahead = false; }
       };
       const moved = (h, e, use) => {
         h.far += Math.hypot(e.clientX - h.x, e.clientY - h.y);
@@ -204,6 +227,7 @@
       const left = (h, e) => { if (e.timeStamp - h.last < 70) gaze.leave(h.vx, h.vy); };
       canvas.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        if (e.isPrimary && held.size) { held.clear(); letGo(); } // the first finger on the glass: whatever was held went without a word
         try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
         const h = finger(e, e.clientX < innerWidth / 2 && ![...held.values()].some((o) => o.drive));
         held.set(e.pointerId, h);
@@ -235,12 +259,22 @@
       const { keys } = this, axis = (a, b) => (keys.has(b) ? 1 : 0) - (keys.has(a) ? 1 : 0), read = () => { wish.x = axis('KeyA', 'KeyD'); wish.y = axis('KeyW', 'KeyS'); wish.up = axis('KeyQ', 'KeyE'); wish.jump = keys.has('Space'); };
       addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey) { keys.add(e.code); read(); } });
       addEventListener('keyup', (e) => { keys.delete(e.code); read(); });
-      addEventListener('blur', () => { keys.clear(); held.clear(); wish.x = wish.y = wish.up = 0; wish.jump = false; letGo(); });
+      addEventListener('blur', () => { keys.clear(); held.clear(); wish.up = 0; wish.jump = false; letGo(); });
     }
   }
 
   async function start() {
-    if (!window.ROME_TILES) { location.replace('index.html?full'); return; } // not packed here (tools/mobile/pack.js): the game itself
+    if (!window.ROME_TILES) { // not packed here (tools/mobile/pack.js): on a computer the game itself, which has nothing for thumbs
+      if (!matchMedia('(pointer: coarse)').matches) { location.replace('index.html?full'); return; }
+      const told = $('welcome').querySelector('p');
+      $('welcome').classList.add('away');
+      told.textContent = 'The version for phones and tablets is being updated. Try again in a few minutes, or play OpenRome on a PC.';
+      $('enter').textContent = 'Try again';
+      $('enter').addEventListener('click', () => location.reload());
+    }
+    $('welcome').hidden = false;
+    if (!window.ROME_TILES) return;
+    try { new DecompressionStream('deflate-raw'); } catch (e) { say('This browser is too old for the city. Update the device (an iPhone or iPad needs iOS 16.4 or later), or play OpenRome on a PC.'); return; }
     const { head, bin, meshes } = await phone.shared(), M = head.map;
     say('Laying out the streets', 0.15);
     const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -253,8 +287,8 @@
 
     const sizes = new Float32Array(32).fill(3);
     sizes.set(head.sizes);
-    const shared = { uTex: { value: await surfaces(renderer) }, uSize: { value: sizes }, uBare: { value: 0 }, uPhoto: { value: null }, uCover: { value: covering(head, bin) }, uCoverBox: { value: new THREE.Vector4(M.x0, M.z0, 1 / (M.W * M.cell), 1 / (M.H * M.cell)) } };
-    const mat = phone.materials(head, shared), shadows = new phone.Shadows(renderer, scene, mat.depth, shared), light = phone.light(scene, head), kept = phone.kept;
+    const shared = { uTex: { value: await surfaces(renderer) }, uSize: { value: sizes }, uBare: { value: 0 }, uSure: { value: 0 }, uSureMap: { value: certainty(head, bin) }, uPhoto: { value: null }, uCover: { value: covering(head, bin) }, uCoverBox: { value: new THREE.Vector4(M.x0, M.z0, 1 / (M.W * M.cell), 1 / (M.H * M.cell)) } };
+    const mat = phone.materials(head, shared), shadows = new phone.Shadows(renderer, scene, mat, shared), light = phone.light(scene, head), kept = phone.kept;
     const photo = (shared.uPhoto.value = await picture(bin, head.photo[0], head.photo[1]));
     photo.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     const solids = new Rome.CollisionWorld(), land = new Rome.CollisionWorld(), tiles = new phone.Tiles(scene, mat, solids, land, (min, max) => shadows.touch(min, max));
@@ -268,8 +302,8 @@
     if (!params.has('weather')) sky.setWeather(kept.weather, true);
     if (!params.has('clock')) sky.clock = kept.passing ? 1 : 0;
 
-    // The highest surface over every square, and the landmark it belongs to.
-    const tall = bin.subarray(M.h, M.h + M.W * M.H), whose = bin.subarray(M.o, M.o + M.W * M.H);
+    // The highest surface over every square, and the landmark, or the sort of ordinary building, that it belongs to.
+    const tall = bin.subarray(M.h, M.h + M.W * M.H), whose = bin.subarray(M.o, M.o + M.W * M.H), sorts = bin.subarray(head.sorts, head.sorts + M.W * M.H);
     const skyline = phone.skyline(M, tall, mat.skyline);
     scene.add(mat.sky, hills, country, near, open, beyond, skyline);
     scene.updateMatrixWorld(true);
@@ -287,27 +321,28 @@
 
     const life = new phone.Life({ scene, camera, renderer, canvas, head, shared, tall, solids, me, kinds: bin.slice(head.cover, head.cover + M.W * M.H) });
     const sight = phone.sight(head.bounds, me.terrain, camera, outside);
-    const casting = [tiles.ground, open, beyond, near, country, skyline, mat.sky, hills, life.all]; // all but the city: they cast no shadows
+    const game = phone.game({ scene, camera, renderer, head, bin, solids, me, life, copies: mat.copies, shadows }), things = new phone.Things(game, { me, life, shadows, tiles });
+    const casting = [tiles.ground, open, beyond, near, country, skyline, mat.sky, hills, life.all, game.still]; // all but the city: they cast no shadows
 
     // ---- names ----
     const walls = new phone.Walls({ camera, solids, me, life });
-    const panels = new phone.Panels({ head, life, sky, walls }), ray = new THREE.Vector3();
-    /** The number of the landmark seen through the point (x, y) of the view, -1 to 1 across and up, or 0. */
-    function look(x, y) {
+    const panels = new phone.Panels({ head, life, sky, walls, sure: shared.uSure }), ray = new THREE.Vector3();
+    /** The number in the names of the building seen through the point (x, y) of the view, -1 to 1 across and up, or 0. An ordinary one counts up to `near` m away. */
+    function look(x, y, near) {
       ray.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize();
       const o = camera.position;
       for (let d = 0.5; d < 900; d += d < 60 ? 0.6 : 1.4) {
         const k = cellOf(o.x + ray.x * d, o.z + ray.z * d);
         if (k < 0) return 0;
-        if (o.y + ray.y * d <= tall[k] * M.step) return whose[k];
+        if (o.y + ray.y * d <= tall[k] * M.step) return whose[k] || (sorts[k] && d < near ? head.houses + sorts[k] : 0);
       }
       return 0;
     }
     let tapped = 0, lost = 0;
-    const tap = (x, y) => { const n = look((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2); if (n) { tapped = performance.now() + 5000; panels.name(n); } };
+    const tap = (x, y) => { const n = look((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 300); if (n) { tapped = performance.now() + 5000; panels.name(n); } };
 
     // ---- controls ----
-    const gaze = new Gaze(t), thumbs = new Thumbs(canvas, me.wish, gaze, tap);
+    const gaze = new Gaze(t), thumbs = new Thumbs(canvas, me, gaze, tap);
     /** Shows which of walking and flying is on, and the buttons for it. */
     const mode = () => {
       for (const [id, on] of [['fly', me.flying], ['walk', !me.flying]]) $(id).setAttribute('aria-pressed', on);
@@ -316,10 +351,6 @@
     };
     for (const id of ['fly', 'walk']) $(id).addEventListener('click', () => { if (me.flying !== (id === 'fly')) { me.flying = id === 'fly'; mode(); } });
     mode();
-    if (document.fullscreenEnabled) {
-      $('full').hidden = false;
-      $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { $('full').hidden = true; }); });
-    }
 
     /** To a place on the map: in the air before it, looking at it. */
     function travel({ x, z, half }) {
@@ -338,6 +369,8 @@
       veil('Travelling');
     }
     const map = new phone.CityMap(head, bin.slice(head.picture[0], head.picture[0] + head.picture[1]), () => ({ x: t.x, z: t.z, yaw: t.yaw }), travel);
+
+    const tours = new phone.Tours({ game, me, sky, tiles, things, high, sure: shared.uSure, mode: (dark) => { mode(); if (dark) veil('Going back'); } });
 
     // ---- compass ----
     const tape = $('tape');
@@ -380,10 +413,13 @@
       tiles.harden(t);
       shared.uBare.value = tiles.whole() * 0.97;
     }
-    function draw() {
+    /** `dt`: s since the last picture. */
+    function draw(dt) {
       camera.position.set(t.x, t.y + me.eye.eyeHeight, t.z);
       camera.rotation.set(t.pitch, -t.yaw, 0);
+      if (camera.zoom !== me.eye.zoom) { camera.zoom = me.eye.zoom; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
+      things.update(dt);
       shadows.update(camera.position, casting, tiles.busy > 0 || tiles.ready.length > 0);
       renderer.render(scene, camera);
       const h = ((((t.yaw * 180) / Math.PI) % 360) + 360) % 360;
@@ -411,8 +447,9 @@
     function unveil(now) {
       const near = tiles.share(130), wide = tiles.share(400);
       say($('say').textContent, 0.2 + 0.8 * Math.min(near, 0.3 + 0.7 * wide));
-      if (now < veiled && !(chosen && near === 1 && wide > 0.9)) return;
+      if ((now < veiled || near < 0.5) && !(chosen && near === 1 && wide > 0.9)) return; // never into a place that is not there
       veiled = 0;
+      if (!things.ready) things.load().catch((e) => console.warn(e.message)); // once the city stands
       $('load').style.opacity = 0;
       $('load').style.pointerEvents = 'none'; // it fades, and the thumbs may begin
       setTimeout(() => { if (!veiled) $('load').style.display = 'none'; }, 500);
@@ -422,14 +459,17 @@
     function frame(now) {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
-      supply(now, veiled ? 6 : 1);
+      supply(now, veiled || tours.wait ? 6 : 1);
+      const cut = tiles.failed > 2; // files that did not come, one after the other; it goes on asking for them
+      if (cut === $('trouble').hidden) $('trouble').hidden = !cut;
       if (veiled) unveil(now);
+      else if (tours.player) tours.frame(dt);
       else if (!map.open) { gaze.update(dt); me.update(dt); }
-      if (!map.open) { live(dt); draw(); walls.update(dt); life.read(dt); panels.tick(); }
+      if (!map.open) { live(dt); draw(dt); walls.update(dt); life.read(dt); panels.tick(); tours.late(); }
       wait -= dt;
-      if (wait <= 0 && now > tapped && !map.open) {
+      if (wait <= 0 && now > tapped && !map.open && !tours.player) {
         wait = 0.12;
-        const n = look(0, 0);
+        const n = look(0, 0, HOUSE);
         if (n) { lost = 0; panels.name(n); } else if (++lost > 12) panels.name(0); // time to reach for its button
       }
       frames++;
@@ -444,7 +484,7 @@
     }
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('load').style.display = 'grid'; $('load').style.opacity = 1; say('The device ran out of graphics memory. Reload the page to try again.'); window.still = true; });
 
-    phone.page = { me, t, tiles, camera, renderer, draw, supply, look, live, life, sky, panels, walls, map, travel, shadows, thumbs, gaze, judge, high, veiled: () => veiled, frame };
+    phone.page = { tours, game, things, me, t, tiles, camera, renderer, draw, supply, look, live, life, sky, panels, walls, map, travel, shadows, thumbs, gaze, judge, high, veiled: () => veiled, frame };
     camera.position.set(t.x, t.y, t.z);
     veil('Raising the city');
     veiled += 20000;

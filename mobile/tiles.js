@@ -12,6 +12,7 @@
   const LOADS = 5; // files asked for at a time
   const KEEP = 24e6; // letters of parts that came in a file with others and were not wanted yet
   const SOLID = 40; // m round the player where walls and floors are kept ready
+  const ROOMS = 75; // m from a building at which its furniture is brought in, whatever the detail
   const LEVELS = ['near', 'mid', 'far'];
   const DATA = 'mobile/data/'; // the page counts its paths from the top of the game (`base` in index.html)
 
@@ -64,7 +65,7 @@
       } else {
         // The normal of a triangle is read from its last corner (`flat`): one that no other triangle uses so, or uses for the same normal, else a copy.
         const own = new Int32Array(n).fill(-1), copies = [], facing = new Int32Array(t);
-        recent(t, c.f, (i, at, step) => { facing[i] = bin[at] | (bin[at + step] << 8) | (bin[at + 2 * step] << 16); });
+        recent(t, c.f, (i, at, step) => { facing[i] = bin[at] | (bin[at + step] << 8) | (bin[at + 2 * step] << 16) | (bin[at + 3 * step] << 24); }); // and its grade
         for (let i = 0; i < t; i++) {
           const N = facing[i], o = i * 3, a = index[o], b = index[o + 1], d = index[o + 2];
           const last = own[d] === N ? 2 : own[b] === N ? 1 : own[a] === N ? 0 : own[d] < 0 ? 2 : own[b] < 0 ? 1 : own[a] < 0 ? 0 : 3;
@@ -81,7 +82,7 @@
           rest[i * 8 + 3] = bin[c.o + i];
           pos[i * 4 + 3] = bin[at + 3 * step] | (bin[at + 4 * step] << 8);
         });
-        const face = (i, N) => { rest[i * 8 + 4] = N & 255; rest[i * 8 + 5] = (N >> 8) & 255; rest[i * 8 + 6] = N >> 16; };
+        const face = (i, N) => { rest[i * 8 + 4] = N & 255; rest[i * 8 + 5] = (N >> 8) & 255; rest[i * 8 + 6] = (N >> 16) & 255; rest[i * 8 + 7] = N >>> 24; };
         for (let i = 0; i < n; i++) if (own[i] >= 0) face(i, own[i]);
         for (let i = 0; i < copies.length; i += 2) {
           const to = n + i / 2, from = copies[i];
@@ -99,6 +100,10 @@
       return out;
     }
     if (head.life) return { head, bin };
+    if (head.shapes) {
+      const all = (list) => (list || []).map(([key, c]) => ({ key, box: c.box, hard: c.hard ? new Float32Array(bin.slice(c.hard[0], c.hard[0] + c.hard[1] * 4).buffer) : null, mesh: mesh(c) }));
+      return { head: { props: head.props, doors: head.doors, people: head.people }, kinds: all(head.kinds), leaves: all(head.leaves), things: all(head.things), glow: all(head.glow) };
+    }
     if (!head.map) return mesh(head);
     return { head, bin, meshes: { water: head.water.map(mesh), beyond: head.beyond.map(mesh) } };
   }
@@ -195,6 +200,17 @@
     return mesh;
   };
 
+  /** An unpacked mesh as a geometry that many copies can be drawn of: its corners in metres, and the same attributes. */
+  phone.shape = function (c) {
+    const n = c.pos.length / 4, pos = new Float32Array(n * 4), g = new THREE.BufferGeometry(), R = new THREE.InterleavedBuffer(c.rest, 8);
+    for (let i = 0; i < n * 4; i++) { const k = i & 3; pos[i] = k < 3 ? c.min[k] + c.pos[i] * c.s[k] : c.pos[i]; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 4));
+    g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(R, 4, 0, true));
+    g.setAttribute('aNor', new THREE.InterleavedBufferAttribute(R, 4, 4, true));
+    g.setIndex(new THREE.BufferAttribute(c.index, 1));
+    return g;
+  };
+
   /** The solid triangles of a mesh, nine numbers each. Those of the ground and of water are all of them. */
   phone.solidOf = function ({ pos, index, hard, more, min, s }) {
     let n = 0;
@@ -214,12 +230,14 @@
     /** `solids` and `land` are two CollisionWorlds: what is built, and the bare ground. `onChange(min, max)`: what stands in that box was drawn anew. */
     constructor(scene, materials, solids, land, onChange) {
       const T = window.ROME_TILES;
-      Object.assign(this, { scene, materials, solids, land, onChange, group: T.group, detail: 1, triangles: 0, errors: 0 });
+      Object.assign(this, { scene, materials, solids, land, onChange, group: T.group, detail: 1, ahead: null, triangles: 0, errors: 0, failed: 0 }); // `failed`: how many files in a row did not come
       this.ground = new THREE.Group();
       this.city = new THREE.Group();
       scene.add(this.ground, this.city);
       const make = (name, min, max, count) => ({ name, min, max, count, shown: null, want: null, busy: null, mesh: null, solid: false, rest: 0, d: 0 });
       this.tiles = Object.entries(T.tiles).map(([name, t]) => make(name, t[0], t[1], { near: t[2], mid: t[3], far: t[4] }));
+      // The furniture of a building is a tile that is there in full or not at all.
+      for (const [name, [min, max, count]] of Object.entries(T.rooms || {})) this.tiles.push(Object.assign(make(name, min, max, { near: count }), { rooms: true }));
       this.grounds = Object.entries(T.ground).map(([name, g]) => make(name, g[0], g[1], { ground: g[2] }));
       this.ready = []; // unpacked and not in the scene yet
       this.busy = 0;
@@ -228,18 +246,20 @@
     get far() { return REACH.far * (0.4 + 0.6 * this.detail); }
 
     _file(t, level) {
+      if (t.rooms) return t.name;
       const G = this.group[level];
       if (level === 'ground') return 'g' + Math.floor(+t.name.slice(1) / G);
       const [c, r] = t.name.split('_').map(Number);
       return level[0] + Math.floor(c / G) + '_' + Math.floor(r / G);
     }
 
-    /** Chooses what is to be shown round `p`, and asks for what is missing: first where nothing is yet, then what is nearest. */
+    /** Chooses what is to be shown round `p`, and round where a tour will soon be (`ahead`), and asks for what is missing: first where nothing is yet, then what is nearest. */
     choose(p) {
+      const spots = this.ahead || [];
       const far = this.far, near = REACH.near * this.detail, mid = REACH.mid * this.detail, asked = [];
       for (const t of this.tiles) {
-        const d = (t.d = away(p, t.min, t.max)), at = LEVELS.indexOf(t.shown), edge = (r, level) => (at >= 0 && at <= level ? r * HOLD : r);
-        t.want = d < edge(near, 0) ? 'near' : d < edge(mid, 1) ? 'mid' : d < edge(far, 2) ? 'far' : null;
+        const d = spots.reduce((least, q) => Math.min(least, away(q, t.min, t.max) * 1.15 + 10), (t.d = away(p, t.min, t.max))), at = LEVELS.indexOf(t.shown), edge = (r, level) => (at >= 0 && at <= level ? r * HOLD : r);
+        t.want = t.rooms ? (d < edge(ROOMS, 0) ? 'near' : null) : d < edge(near, 0) ? 'near' : d < edge(mid, 1) ? 'mid' : d < edge(far, 2) ? 'far' : null;
         if (!t.want && t.shown) this._drop(t);
         else if (t.want && t.want !== t.shown && !t.busy && performance.now() > t.rest) asked.push(t);
       }
@@ -259,11 +279,13 @@
       t.busy = level;
       this.busy++;
       try {
-        const letter = level === 'ground' ? '' : level[0];
+        const letter = level === 'ground' || t.rooms ? '' : level[0];
         const text = await textOf(letter + t.name, this._file(t, level));
         this.ready.push([t, level, await unpacker.run(text)]);
+        this.failed = 0;
       } catch (e) {
         this.errors++;
+        this.failed++;
         t.rest = performance.now() + 4000;
         t.busy = null;
         console.warn(e.message);
@@ -324,15 +346,15 @@
     /** How far one can go from the last place chosen for before something is missing. */
     whole() {
       let r = this.far;
-      for (const t of this.tiles) if (t.want && !t.shown && t.d < r) r = t.d;
+      for (const t of this.tiles) if (t.want && !t.shown && !t.rooms && t.d < r) r = t.d;
       for (const t of this.grounds) if (t.want && !t.shown && t.d < r) r = t.d;
       return r;
     }
 
-    /** Share of what is wanted within `r` m of the last place chosen for that is shown in some detail. */
-    share(r) {
+    /** Share of what is wanted within `r` m of the last place chosen for that is shown in some detail; `full`: in all the detail it should have. */
+    share(r, full) {
       let all = 0, there = 0;
-      for (const t of this.tiles.concat(this.grounds)) if (t.want && t.d < r) { all++; if (t.shown) there++; }
+      for (const t of this.tiles.concat(this.grounds)) if (t.want && t.d < r) { all++; if (full ? t.shown === t.want : t.shown) there++; }
       return all ? there / all : 1;
     }
   };

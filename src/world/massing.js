@@ -98,7 +98,7 @@
       this._grade = null;
       /**
        * True once a corner here moves in the wind. A point may carry how far as a
-       * fifth number, -1 to 1: above 0 for cloth, below 0 for plants (`swaying` in render/textures.js).
+       * fifth number: 0 to 1 for cloth, 1 more for light cloth and 2 more for what is heavy or wet, below 0 to -1 for plants (`swaying` in render/textures.js).
        */
       this.sways = false;
       this.owners = [];
@@ -276,7 +276,7 @@
         const p = i === 0 ? a : i === 1 ? b : c;
         col[q] = r; col[q + 1] = g; col[q + 2] = bl;
         col[q + 3] = p[3] === undefined ? 65535 : (p[3] * 255 & 255) * 257; // in 255 steps
-        nor[q + 3] = p[4] ? (this.sways = true, Math.round(p[4] * 32767)) : 0;
+        nor[q + 3] = p[4] ? (this.sways = true, Math.round(p[4] * (p[4] > 0 ? 32767 / 3 : 32767))) : 0;
       }
     }
 

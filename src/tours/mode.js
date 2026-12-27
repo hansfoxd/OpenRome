@@ -12,7 +12,8 @@
   const EDIT_SPEED = 14; // m/s of flight in the editor; Shift is four times that
 
   class Mode {
-    constructor(game) {
+    /** `scene`: { tour, onTime(t), onEnd } plays that one tour without its bar, as a cut scene, and leaves when it is over. */
+    constructor(game, scene) {
       this.game = game;
       this.root = document.createElement('div');
       this.root.id = 'tours';
@@ -31,7 +32,7 @@
       this._up = (e) => { if (!this.flies) e.stopImmediatePropagation(); };
       window.addEventListener('keydown', this._key, true);
       window.addEventListener('keyup', this._up, true);
-      this.menu();
+      if (scene) this.play(scene.tour, 0, () => { this.leave(); scene.onEnd(); }, scene); else this.menu();
     }
 
     /** What the walk had, for the way out. */
@@ -91,7 +92,7 @@
 
     menu(tab) { this._open(() => { this.sky(); return new C.Menu(this, tab); }); }
     /** `back`: where the way out of the tour leads, if not to the menu. */
-    play(tour, from, back) { this._open(() => new C.Player(this, tour, from, back)); }
+    play(tour, from, back, scene) { this._open(() => new C.Player(this, tour, from, back, scene)); }
     edit(tour, at) { this._open(() => new C.Editor(this, tour, at)); }
 
     /** Whether all of a tour is in the part of the city that is loaded. */
@@ -153,7 +154,7 @@
 
     // ---------------------------------------------------------------- keys
 
-    /** All keys are the tour's: the screen has them first, flying the rest, and what is left does nothing. P stays the sound. */
+    /** All keys are the tour's: the screen has them first, flying the rest, and what is left does nothing. */
     _onKey(e) {
       if (Rome.Input.typing(e)) {
         e.stopImmediatePropagation(); // the walk has shortcuts for letters
@@ -161,7 +162,7 @@
         return;
       }
       if (this.screen.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-      if (e.code === 'KeyP' || /^F\d/.test(e.code)) return;
+      if (/^F\d/.test(e.code)) return;
       if (this.flies && FLY.includes(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) return;
       if (['Tab', 'Space', 'Backspace', 'Quote', 'Slash'].includes(e.code) && !(e.target instanceof HTMLButtonElement && e.code !== 'Tab')) e.preventDefault();
       e.stopImmediatePropagation();
@@ -169,5 +170,5 @@
   }
 
   C.active = null;
-  C.enter = (game) => { if (!C.active) C.active = new Mode(game); };
+  C.enter = (game, scene) => { if (!C.active) C.active = new Mode(game, scene); };
 })(window.Rome);

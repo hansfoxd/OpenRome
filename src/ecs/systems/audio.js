@@ -7,8 +7,12 @@
  *     (no aqueduct reaches it) is silent, as it looks;
  *   - the open shops, each with its trade, building sites, latrines and hen coops (world/errands.js `chunks`), and the doors
  *     of the houses (world/doors.js `store`): what is heard of the city's work comes out of one of them;
+ *   - the baths and basilicas with people in them (world/bathers.js): their talk under a high roof, in place of that of the street;
+ *   - people who stand together, four or more (render/crowd.js `gathered`): the murmur of a crowd, from where they are;
+ *   - the feet of the few people nearest to one who walk or run (render/crowd.js `walkers`, `gait`), in step with their legs;
+ *   - soldiers marching and processions (world/troops.js `heard`), the drill grounds (world/drill.js), children at play (world/play.js);
  *   - carts on their way and their mules (render/vehicles.js), the beasts of the yards (`chunks` again), dogs and pigeons
- *     (render/animals.js), couriers on horseback (world/couriers.js);
+ *     and flocks at grass (render/animals.js), couriers on horseback (world/couriers.js);
  *   - walls and roofs (world/collision.js): a wall between makes a sound dull and faint, a closed room shuts the street out;
  *   - the Tiber: the nearest edge of a water record of type river;
  *   - the region's density (RegionTrackSystem) and the neighbourhood one is in (plan/quarters.js): how lively it is, and
@@ -35,6 +39,19 @@
   const LIE = [75, 90]; // m: how far it is to where the streets sound of other people (`_street`)
   const GUESTS = { full: 8, most: 1 }; // the same for those in a popina, each counting as one
   const TAVERN_REACH = 18; // m from the middle of a popina
+  const HALLS = { court: 'bed.hall', market: 'bed.hall' }; // the guests of world/bathers.js who are no guests of a popina, by their `folk`, and what is heard of them
+  /** Whether somebody is heard in the murmur of people who stand together: not who has a sound already, as soldiers, processions and the guests of a bath, a hall or a popina have, nor who is silent in the senate. */
+  const murmurs = (p) => !p.troop && !p.century && (!p.house || !!(p.house.tavern && p.house.tavern.folk && !HALLS[p.house.tavern.folk] && !p.house.hush && !p.house.quiet));
+  const ROOMS = { reach: 40, full: 6 }; // m; so many people close by, each by how near, make a hall sound full
+  /** Columns: how far processions and soldiers are heard (m; soldiers further off are not, or others who stand near one would seem to march), how many men are as loud as recorded, the pace of the recording (m/s). (est) */
+  const COLUMNS = { reach: 50, tramp: 32, men: 18, pace: 1.35 };
+  const PARADES = { funeral: 'bed.funeral', sacrifice: 'bed.sacrifice', wedding: '', litter: '' }; // a procession has its own sound; none yet for a wedding and a litter
+  /** People who stand together: m to which they are heard, and how many of them make it as loud as it gets. (est) */
+  const MURMUR = { reach: 30, full: 24, own: 3, apart: 10 };
+  const TREADS = 4; // people whose footsteps are heard at once, the nearest, however full the street is
+  const CENTURY = 8; // m from the middle of a century to its edge
+  /** People and beasts at something, in one place: m to which they are heard. */
+  const DOING = { drill: 60, children: 32, quay: 50, flock: 38 };
   const STREETS = 45; // m above the ground at which the streets are no longer heard one by one
   const TURN = 2.5, PUSH = 400; // rad/s and m/s2 in flight at which the air swooshes most
   const HUM = { level: 0.3, from: 20, gone: 450, edge: 550 }; // the city as a whole, heard from the air: how loud, m above the ground, Hz
@@ -61,6 +78,11 @@
   const BRAY_REACH = 55;
   const MULES = new Set(['raeda', 'cisium', 'carpentum']); // the carts of render/vehicles.js that no ox draws
   const GALLOP = 0.468; // s of one stride in the recording
+  /**
+   * The great monuments, among which the music has a piece of its own (audio/music.js): landmarks for these uses that take so much ground, m2, and are so high, m.
+   * One is among them within `near` m of the walls of one, and until one is `off` m from all.
+   */
+  const GRAND = { uses: new Set(['civic', 'religious', 'palace', 'commemorative', 'baths', 'entertainment', 'funerary']), ground: 3000, height: 12, near: 25, off: 60, reach: 420, up: 80 };
   const MARKETS = { velabrum: 1, produce: 1, subura: 0.5 }; // quarters (plan/quarters.js) whose streets sound like a market
   const MACELLUM = 45; // m from the middle of a market hall
   const WATER_LOUD = { jet: 0.8, spray: 1, sheet: 0.7 };
@@ -116,17 +138,21 @@
       this._since = 1e9;
       this._phase = null; // the stride half-cycle last heard
       this._stride = null; // the stride of a horse last heard
+      this._feetOf = new Array(TREADS).fill(null); // the people whose steps are heard: { slot, who, step, at: when the last one was heard, soft, wall }
+      this._crowd = null; // the people who stand together and are heard: { x, z }, also the key of their sound
       this._flight = { speed: 0, yaw: 0, turn: 0, push: 0 }; // m/s, rad, and how hard one turns and speeds up
       this._rider = null; // a courier at a gallop
       this._air = 0; // s since the feet left the ground
       this._lastGust = 0;
       this._gust = 0.3;
-      this._take = 0; // which recording of a street is heard here
+      this._take = 1; // which recording of a street is heard here
       this._look = 0;
       this._free = new Array(LOOKS).fill(1); // for each direction: 1 if it leads to the open sky in a few steps
       this._green = new Array(LOOKS).fill(0); // and 1 if there is earth or grass farther on
       this._flown = new WeakMap(); // a flock of pigeons -> when it was last seen to fly up
       this.rivers = (this.plan.records('waters') || []).filter((r) => r.type === 'river' && Array.isArray(r.polygon) && r.polygon.length > 2).map((r) => r.polygon);
+      this._grand = (this.plan.records('landmarks') || []).filter((r) => GRAND.uses.has(r.use) && r.modelId && Array.isArray(r.position)).map((rec) => ({ rec, box: undefined })); // their boxes are looked up when one is near
+      this._great = false;
       this.halls = (this.plan.records('landmarks') || []).filter((r) => /^Macellum/.test(r.name) && Array.isArray(r.position)).map((r) => r.position);
     }
 
@@ -152,9 +178,41 @@
       this._feet(dt, world, view);
       this._aloft(dt, world, view);
       this._hooves(eye);
+      this._treads();
       if (this._since < SCAN) return;
       this._since = 0;
       this._scan(t, eye);
+      this._walkers();
+    }
+
+    /** Whose footsteps are heard: chosen anew at each scan. Whoever is heard already keeps their place. */
+    _walkers() {
+      const e = this._ear, now = Rome.clock.t, C = this.crowd, R = this.audio.earshot, F = this._feetOf;
+      const near = C && C.walkers ? C.walkers(e.x, e.y, e.z, R.walk, R.run, TREADS, now) : [], fresh = [];
+      for (let k = 0; k < TREADS; k++) if (F[k] && !near.some((w) => w.slot === F[k].slot && C.people[w.slot] === F[k].who)) F[k] = null;
+      for (const w of near) if (!F.some((f) => f && f.slot === w.slot)) fresh.push(w.slot);
+      for (const slot of fresh) F[F.indexOf(null)] = { slot, who: C.people[slot], step: null, at: -1, soft: false, wall: false };
+      for (const f of F) if (f) {
+        const p = C.placeOf(f.slot, now);
+        f.soft = this._ground({ x: p[0], z: p[2] }) !== 'stone';
+        f.wall = this._walled(p[0], p[1] + 0.5, p[2]);
+      }
+    }
+
+    /** The steps themselves, each frame, as the feet that are drawn come down. Nothing while they stand, or time does. */
+    _treads() {
+      const now = Rome.clock.t, F = this._feetOf;
+      for (let k = 0; k < TREADS; k++) {
+        const f = F[k];
+        if (!f || this.crowd.people[f.slot] !== f.who) continue;
+        const g = this.crowd.gait(f.slot, now), first = f.step === null;
+        if (!g.v || g.step === f.step) continue;
+        f.step = g.step;
+        if (first || now - f.at < 0.6 / g.pace) continue; // a new stretch of the way begins in the middle of a stride
+        f.at = now;
+        const p = this.crowd.placeOf(f.slot, now);
+        this.audio.tread(k, p[0], p[1] + 0.05, p[2], g.runs, f.soft, Math.min(1, this.crowd.look[f.slot * 4 + 3]), f.wall);
+      }
     }
 
     /**
@@ -170,7 +228,7 @@
       }
       const ride = best && best.r.ride(now);
       this._rider = null;
-      if (!ride || !(ride.pace > 0.5)) { this._stride = null; return; }
+      if (!ride || !(ride.pace > 0.5) || Rome.clock.paused || Rome.clock.held) { this._stride = null; return; }
       const gallop = ride.pace > Rome.couriers.settings.canter, long = (2 * Math.PI) / Rome.vehicleSettings.stride[gallop ? 'gallop' : 'walk'], n = Math.floor(ride.dist / long);
       const at = [best.p[0], best.p[1] + 0.2, best.p[2]];
       if (gallop) {
@@ -212,13 +270,13 @@
     }
 
     /**
-     * Which of the two recordings of a street is heard at `t`: they change over every few streets, not at a line but a little beyond it, so
-     * that one who walks up and down there does not hear them alternate. A great crowd (`many`) has the first. High up it stays as it is.
+     * Which of the recordings of a street is heard at `t`: a great crowd (`many`) has the first; the two others change over every few streets, not at a line but a little beyond it, so
+     * that one who walks up and down there does not hear them alternate. High up it stays as it is.
      */
     _street(t, agl, many) {
       const lie = Math.sin(t.x / LIE[0]) + Math.sin(t.z / LIE[1]);
       if (many > 3) this._take = 0;
-      else if (many < 2 && agl < 12 && Math.abs(lie) > 0.15) this._take = lie > 0 ? 1 : 0;
+      else if (many < 2 && agl < 12 && (Math.abs(lie) > 0.15 || !this._take)) this._take = lie > 0 ? 2 : 1;
       return this._take;
     }
 
@@ -248,6 +306,26 @@
         this._free[i] += ((free ? 1 : 0) - this._free[i]) * (roof ? 0.4 : 1);
         this._green[i] = this._ground({ x: e.x + x * far, z: e.z + z * far }) === 'stone' ? 0 : 1;
       }
+    }
+
+    /** Whether one is among the great monuments (GRAND). A model is measured when one first comes near it, one at a time, as that takes some milliseconds. */
+    _among(t) {
+      const reach = this._great ? GRAND.off : GRAND.near;
+      let asked = false;
+      for (const g of this._grand) {
+        const { position: p, headingDeg, modelId } = g.rec, dx = t.x - p[0], dz = t.z - p[1];
+        if (g.box === null || Math.hypot(dx, dz) > GRAND.reach) continue;
+        if (g.box === undefined) {
+          if (asked) continue;
+          asked = true;
+          const b = Rome.modelBox(modelId);
+          g.box = b && (b.x1 - b.x0) * (b.z1 - b.z0) >= GRAND.ground && b.top >= GRAND.height ? b : null;
+          if (!g.box) continue;
+        }
+        const b = g.box, h = ((headingDeg || 0) * Math.PI) / 180, c = Math.cos(h), s = Math.sin(h), x = dx * c + dz * s, z = dz * c - dx * s; // in the model's frame
+        if (Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) < reach) return true;
+      }
+      return false;
     }
 
     /**
@@ -313,6 +391,70 @@
       if (mules.length && audio.due('donkey', 60, 180, (0.3 + 0.7 * day) * dry, true)) audio.call('donkey', ...mules[Math.floor(Math.random() * mules.length)]);
     }
 
+    /** The bath or basilica one is in or beside, by the people of it near the ear: { key, role, level, at: outside, the middle of them, from where it is heard }, or null. `roof`: one is under one. */
+    _room(eye, roof) {
+      const e = this._ear;
+      let best = null;
+      for (const h of Rome.bathers ? Rome.bathers.houses.values() : []) {
+        const role = h.quiet || h.hush ? '' : h.tavern ? HALLS[h.tavern.folk] : 'bed.bath';
+        if (!role) continue;
+        let n = 0;
+        const at = [0, 0, 0];
+        for (const p of h.people) if (p.at) {
+          const k = Math.max(0, 1 - Math.hypot(p.at[0] - e.x, p.at[1] - eye, p.at[2] - e.z) / ROOMS.reach);
+          n += k;
+          for (let i = 0; i < 3; i++) at[i] += p.at[i] * k;
+        }
+        const level = Math.min(1, n / ROOMS.full);
+        if (level > (best ? best.level : 0)) best = { key: roof ? h : h.people, role, level, at: roof ? null : at.map((v, i) => v / n + (i === 1 ? 1.5 : 0)) };
+      }
+      return best;
+    }
+
+    /**
+     * What people and beasts do together in one place: columns that march or walk by, the drill, children at play, the work at a quay, a flock.
+     * Puts each into `wanted`, from its nearest side. `day`: 0 at night.
+     */
+    _doings(wanted, eye, day, dry) {
+      if (Rome.clock.paused || Rome.clock.held) return; // they all stand still
+      const e = this._ear, audio = this.audio, now = Rome.clock.t;
+      const put = (key, role, x, y, z, reach, level, own, more) => {
+        const dx = x - e.x, dy = y - eye, dz = z - e.z, far = Math.hypot(dx, dy, dz), d = Math.max(Math.min(far, 3), far - (own || 0)), k = far ? d / far : 1;
+        if (d >= reach || !(level > 0)) return;
+        const at = [e.x + dx * k, eye + dy * k, e.z + dz * k], wall = d > 6 && this._walled(...at);
+        wanted.set(key, Object.assign({ role, level: level * audio.fade(d, reach) * (wall ? 0.35 : 1), edge: audio.edge(d, wall), at }, more));
+      };
+      for (const c of Rome.troops ? Rome.troops.heard(e.x, e.z, COLUMNS.reach, now) : []) {
+        if (this.plan.built && !this.plan.built(c.at[0], c.at[2])) continue; // none march there
+        const role = c.kind in PARADES ? PARADES[c.kind] : c.moves ? 'bed.march' : '';
+        if (!role) continue;
+        const march = role === 'bed.march', soft = march && this._ground({ x: c.at[0], z: c.at[2] }) !== 'stone';
+        put(c.of, role, c.at[0], c.at[1] + 0.8, c.at[2], march ? COLUMNS.tramp : COLUMNS.reach, march ? Math.min(1.2, Math.sqrt(c.men / COLUMNS.men)) * (soft ? 0.7 : 1) : 1, 0, march ? { rate: Math.min(1.12, Math.max(0.9, c.v / COLUMNS.pace)) } : null);
+        const w = wanted.get(c.of);
+        if (w && soft) w.edge = Math.min(w.edge, 1800); // nails on bare ground do not ring
+      }
+      const C = this.crowd && this.crowd.gathered ? this.crowd.gathered(e.x, eye, e.z, MURMUR.reach, now, murmurs) : null;
+      if (C) {
+        const k = this._crowd;
+        if (!k || Math.hypot(k.x - C.x, k.z - C.z) > MURMUR.apart) this._crowd = {}; // others: a sound of their own, so that it does not fly from one place to the next
+        this._crowd.x = C.x; this._crowd.z = C.z;
+        put(this._crowd, 'bed.murmur', C.x, C.y + 1.5, C.z, MURMUR.reach, Math.min(1, Math.sqrt((C.n - 3) / (MURMUR.full - 3))), MURMUR.own);
+      }
+      if (day > 0.3) for (const F of Rome.drill && this.plan._drillShown ? Rome.drill.heard(this.plan, now) : []) put(F.of, 'bed.drill', F.x, F.y + 1, F.z, DOING.drill, 1, CENTURY);
+      for (const g of Rome.play ? Rome.play.groups.values() : []) put(g, 'bed.children', g.x, this.terrain.heightAt(g.x, g.z) + 1, g.z, DOING.children, 1);
+      if (this.quayside && day > 0.1) {
+        const s = this.quayside.heard().map((q) => [Math.hypot(q.x - e.x, q.z - e.z), q]).sort((a, b) => a[0] - b[0])[0];
+        if (s) put('quay', 'bed.quay', s[1].x, s[1].y, s[1].z, DOING.quay, 1);
+      }
+      let n = 0, x = 0, y = 0, z = 0;
+      for (const list of this.animals ? this.animals.items.values() : []) for (const it of list) {
+        if (it.a.kind !== 'sheep' && it.a.kind !== 'goat') break; // the rest of the list is of the same kind
+        const s = it.seg, d = Math.hypot(s[0] - e.x, s[2] - e.z);
+        if (d < DOING.flock) { const k = 1 - d / DOING.flock; n += k; x += s[0] * k; y += s[1] * k; z += s[2] * k; }
+      }
+      if (n) put('flock', 'bed.flock', x / n, y / n + 0.6, z / n, DOING.flock, Math.min(1, n / 5) * (0.25 + 0.75 * day) * (0.4 + 0.6 * dry));
+    }
+
     _scan(t, eye) {
       const audio = this.audio, wanted = new Map();
       const agl = Math.max(0, eye - this.terrain.heightAt(t.x, t.z)), low = Math.pow(clamp(1 - agl / STREETS), 2);
@@ -329,22 +471,27 @@
       const shut = roof ? 1 - Math.min(1, this._free.reduce((sum, f) => sum + f, 0) / LOOKS / OUT) : 0, out = 1 - 0.7 * shut;
       audio.weather(sky ? sky.wet : 0, roof);
 
+      if (agl < GRAND.up) this.music.among((this._great = this._among(t)));
+
       // The people: their talk together, from the side where most of them are. In a market street it is the noise of a market.
       const quarter = Rome.quarters.at(this.plan, t.x, t.z);
       const region = this.regionTrack ? this.regionTrack.current : null;
-      const dens = (region && DENSITY_LEVEL[region.density]) || 0.6;
+      const dens = this.plan.config.people === 0 ? 0 : (region && DENSITY_LEVEL[region.density]) || 0.6; // outside Rome no city hums
       const right = [Math.cos(t.yaw), Math.sin(t.yaw)], lean = (x, z, wide) => { const l = Math.hypot(x, z); return l < 0.1 ? 0 : ((x * right[0] + z * right[1]) / l) * Math.min(1, l / wide) * 0.7; };
       const folk = this.crowd && low > 0 ? this.crowd.heard(t.x, eye, t.z, TALK.reach, Rome.clock.t) : { n: 0, x: t.x, z: t.z };
       const talk = 1 - Math.exp(-Math.max(0, folk.n - TALK.few) / 5.5); // how lively it is, 0 to 1
       const many = Math.max(0, folk.n - TALK.few) / (TALK.full - TALK.few), voices = TALK.most * (1 - Math.exp(-Math.pow(many, TALK.bend))); // and how loud they are together
       const hall = this.halls.some((p) => Math.hypot(p[0] - t.x, p[1] - t.z) < MACELLUM);
       const market = work * (hall ? 1 : MARKETS[quarter.id] || 0);
-      const street = voices * low * out, hum = HUM.level * dens * day * ramp(agl, HUM.from, 60) * clamp(1 - agl / HUM.gone);
+      const room = this._room(eye, roof), street = voices * low * out * (room ? 1 - (room.at ? 0.2 : 0.85) * room.level : 1), hum = HUM.level * dens * day * ramp(agl, HUM.from, 60) * clamp(1 - agl / HUM.gone);
       const heard = { edge: Math.min(dulled(1 - Math.exp(-many), TALK.edge), dulled(shut, 900), dulled(agl / 60, HUM.edge)), lean: lean(folk.x - t.x, folk.z - t.z, 15) * low };
       const few = day * (1 - ramp(folk.n, FEW[0], FEW[1])), take = this._street(t, agl, many);
       wanted.set('street' + take, Object.assign({ role: 'bed.street', take, level: Math.max(street * Math.sqrt((1 - market) * (1 - few)), hum) }, heard));
       wanted.set('group', Object.assign({ role: 'bed.group', level: street * Math.sqrt((1 - market) * few) }, heard));
       wanted.set('market', Object.assign({ role: 'bed.market', level: street * Math.sqrt(market) }, heard));
+
+      if (room) wanted.set(room.key, Object.assign({ role: room.role, level: room.level * clamp(1 - agl / 60), edge: room.at ? 1800 : 16000 }, room.at ? { at: room.at } : null));
+      if (low > 0) this._doings(wanted, eye, day, 1 - rain);
 
       // A quiet street or garden: birds in the morning and evening, insects at midday, more where something grows; at night the dogs
       // of the city, far off. In rain none.
@@ -385,7 +532,7 @@
 
       // Carts under way, the nearest two: oxen and heavy wheels, or a mule and a light one.
       const carts = [];
-      for (const v of this.vehicles && low > 0 ? this.vehicles.around(t.x, t.z, CARTS.reach, Rome.clock.t) : []) {
+      for (const v of this.vehicles && low > 0 && !Rome.clock.paused && !Rome.clock.held ? this.vehicles.around(t.x, t.z, CARTS.reach, Rome.clock.t) : []) {
         const kind = Rome.vehicleKinds[v.of.kind];
         if (v.v > 0.2 && kind !== 'courier') carts.push({ v, kind, y: this.terrain.heightAt(v.x, v.z) + 0.6 });
       }
@@ -402,7 +549,7 @@
 
       // A popina: the talk of its guests all round when one is in it, from its door when one is not, and cups, dice and stools from where they sit.
       for (const h of Rome.bathers ? Rome.bathers.houses.values() : []) {
-        if (!h.tavern || h.quiet || h.hush) continue;
+        if (!h.tavern || h.tavern.folk || h.quiet || h.hush) continue;
         const dx = h.centre[0] - t.x, dz = h.centre[1] - t.z, d = Math.hypot(dx, dz, agl > 6 ? agl : 0), guests = d < TAVERN_REACH ? h.people.filter((p) => p.settled) : [];
         if (!guests.length) continue;
         const near = roof ? clamp((TAVERN_REACH - d) / 10) : 0.4 * Math.pow(1 - d / TAVERN_REACH, 2), full = Math.min(GUESTS.most, guests.length / GUESTS.full);

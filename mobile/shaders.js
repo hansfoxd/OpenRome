@@ -36,6 +36,14 @@
       },
     };
   };
+  const GRADES = Object.values(Rome.schema.GRADES).map((g) => g.color).concat(Rome.schema.UNGRADED_COLOR); // of 1 to 5, as tools/mobile/gather.js numbers them
+  /** How sure we are of what is seen, as its colour: `uSure` 1 shows it. What has no grade is drawn paler, in grey. */
+  const SURE = `
+    uniform float uSure;
+    vec3 sureOf(float grade, vec3 c) {
+      if (grade < 0.5) return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.35);
+      return ${GRADES.slice(0, -1).map((g, i) => `grade < ${i + 1}.5 ? ${vec(new THREE.Color(g).toArray())} : `).join('')}${vec(new THREE.Color(GRADES[GRADES.length - 1]).toArray())};
+    }`;
   const FILM = `
     uniform float uExposure, uSaturation, uContrast;
     vec3 film(vec3 x) {
@@ -123,29 +131,32 @@
   /** The materials for `head`, the header of data/shared.js, with the uniforms `shared`. */
   phone.materials = function (head, shared) {
     const L = head.light, marks = head.marks, is = (m) => 'vKind.y == ' + marks[m].toFixed(1), lamp = vec(new THREE.Color(Rome.palette.lampGlow).toArray()), pane = vec(new THREE.Color(Rome.palette.windowGlow).toArray()), at = (n) => head.layers.indexOf(n).toFixed(1), make = (options) => new THREE.RawShaderMaterial(Object.assign({ glslVersion: THREE.GLSL3 }, options));
-    const city = make({
+    // `copies`: of a shape that is drawn in many places (things.js), each with its own `instanceMatrix`.
+    const built = (copies) => make({
       uniforms: shared,
       // A corner is shared by triangles that face differently: `flat` takes the normal of the last corner of each (tiles.js).
       vertexShader: `${HEAD}
         uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
-        in vec4 position; in vec4 aCol; in vec4 aNor;
-        out vec4 vCol; out vec3 vWorld; flat out vec3 vN; flat out vec2 vKind;
+        in vec4 position; in vec4 aCol; in vec4 aNor; ${copies ? 'in mat4 instanceMatrix;' : ''}
+        out vec4 vCol; out vec3 vWorld; flat out vec3 vN; flat out vec3 vKind;
         void main() {
-          vec4 w = modelMatrix * vec4(position.xyz, 1.0);
-          vKind = vec2(mod(position.w, 256.0), floor(position.w / 256.0));
-          vN = normalize(mix(aNor.xyz * 255.0, aNor.xyz * 255.0 - 256.0, step(127.5, aNor.xyz * 255.0)) + vec3(0.0, 1e-4, 0.0));
+          vec4 w = modelMatrix * ${copies ? 'instanceMatrix *' : ''} vec4(position.xyz, 1.0);
+          vKind = vec3(mod(position.w, 256.0), floor(position.w / 256.0), floor(aNor.w * 255.0 + 0.5));
+          vN = mix(aNor.xyz * 255.0, aNor.xyz * 255.0 - 256.0, step(127.5, aNor.xyz * 255.0)) + vec3(0.0, 1e-4, 0.0);
+          vN = normalize(${copies ? 'mat3(instanceMatrix) * vN' : 'vN'});
           vCol = vec4(aCol.rgb * aCol.rgb, aCol.a);
           vWorld = w.xyz;
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: `${HEAD}
-        in vec4 vCol; in vec3 vWorld; flat in vec3 vN; flat in vec2 vKind;
+        in vec4 vCol; in vec3 vWorld; flat in vec3 vN; flat in vec3 vKind;
         out vec4 color;
-        ${COMMON} ${LIT}
+        ${COMMON} ${SURE} ${LIT}
         void main() {
           float dist = distance(vWorld, cameraPosition), level = length(vN.xz);
           vec3 c = vCol.rgb;
           if (vKind.y == 15.0) { vec4 on = laid(vWorld.xz); c = mix(c, on.rgb * on.rgb / max(on.a * on.a, 0.01), smoothstep(0.4, 0.6, on.a)); }
+          if (uSure > 0.5) c = sureOf(vKind.z, c);
           if (vKind.x < 100.0) {
             // the pattern lies along the wall or up the roof, whichever way it faces; on level ground along the map
             vec2 uv = vWorld.xz;
@@ -174,12 +185,13 @@
           color = vec4(lit, 1.0);
         }`,
     });
+    const city = built(false), copies = built(true);
     const ground = make({
       uniforms: shared,
       vertexShader: `${HEAD} uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec4 position; in vec4 aNor; out vec3 vWorld; out vec3 vN;
         void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.0); vWorld = w.xyz; vN = mix(aNor.xyz * 255.0, aNor.xyz * 255.0 - 256.0, step(127.5, aNor.xyz * 255.0)) / 127.0; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `${HEAD} in vec3 vWorld; in vec3 vN; out vec4 color;
-        ${COMMON} ${LIT}
+        ${COMMON} ${SURE} ${LIT}
         void main() {
           float dist = distance(vWorld, cameraPosition);
           float g = smoothstep(0.3, 0.7, romeNoise(vWorld.xz * 0.0093 + 3.1) * 0.65 + romeNoise(vWorld.xz * 0.031) * 0.35);
@@ -187,6 +199,7 @@
           vec4 on = laid(vWorld.xz);
           c = mix(c, on.rgb * on.rgb / max(on.a * on.a, 0.01), smoothstep(0.35, 0.65, on.a + 0.3 * (romeNoise(vWorld.xz * 1.3) - 0.5)));
           c *= texture(uTex, vec3(vWorld.xz / 4.0, ${at('dirt')})).rgb * 2.0 * (0.85 + 0.3 * romeNoise(vWorld.xz * 0.19));
+          if (uSure > 0.5) c = sureOf(0.0, c);
           color = vec4(finish(c, normalize(vN), 1.0, vWorld, dist, vec3(0.0)), 1.0);
         }`,
     });
@@ -195,19 +208,20 @@
       uniforms: shared,
       vertexShader: `${HEAD} uniform mat4 viewMatrix, projectionMatrix; uniform vec4 uCoverBox; in vec3 position; out vec3 vWorld; out vec2 vUv;
         void main() { vWorld = position; vUv = (position.xz - uCoverBox.xy) * uCoverBox.zw; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `${HEAD} uniform vec3 cameraPosition, uPhotoTint; uniform float uBare; uniform sampler2D uPhoto; in vec3 vWorld; in vec2 vUv; out vec4 color;
-        ${COMMON}
+      fragmentShader: `${HEAD} uniform vec3 cameraPosition, uPhotoTint; uniform float uBare; uniform sampler2D uPhoto, uSureMap; in vec3 vWorld; in vec2 vUv; out vec4 color;
+        ${COMMON} ${SURE}
         void main() {
           float dist = distance(vWorld, cameraPosition);
           if (dist < uBare) discard; // there the city itself stands
           vec3 c = texture(uPhoto, vUv).rgb;
+          if (uSure > 0.5) { float q = floor(texture(uSureMap, vUv).r * 255.0 + 0.5), l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = q < 0.5 ? mix(vec3(l), c, 0.35) : sqrt(sureOf(q, c)) * clamp(l * 1.5, 0.3, 1.0); }
           vec3 d = (vWorld - cameraPosition) / dist;
           color = vec4(film(mix(c * c * ${head.photo[2].toFixed(2)} * uPhotoTint, phoneHaze(d), phoneAir(cameraPosition, d, dist))), 1.0);
         }`,
     });
-    const depth = make({
+    const depthOf = (copies) => make({
       side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3,
-      vertexShader: `${HEAD} uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec4 position; void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position.xyz, 1.0); }`,
+      vertexShader: `${HEAD} uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec4 position; ${copies ? 'in mat4 instanceMatrix;' : ''} void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * ${copies ? 'instanceMatrix *' : ''} vec4(position.xyz, 1.0); }`,
       fragmentShader: `${HEAD} out vec4 color; void main() { color = vec4(1.0); }`,
     });
     // The game's sky, behind all that is drawn: at the end, so that only what is seen of it is worked out.
@@ -215,7 +229,7 @@
     sky.material.depthTest = true;
     sky.material.vertexShader = sky.material.vertexShader.replace(/gl_Position = [^;]*;/, 'gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position.z = gl_Position.w;');
     sky.renderOrder = 10;
-    return { city, ground, skyline, depth, sky };
+    return { city, copies, ground, skyline, depth: depthOf(false), depthOfCopies: depthOf(true), sky };
   };
 
   const COARSE = 8, BLOCK = 32; // squares of the map between two corners of the cloth, and corners to the side of one mesh of it
@@ -299,8 +313,9 @@
    * again only when the camera has left its middle, the city round it has changed or the light has moved on, at most one a frame.
    */
   phone.Shadows = class {
-    constructor(renderer, scene, material, shared) {
-      Object.assign(this, { renderer, scene, material });
+    /** `materials`: of what is one mesh, and of copies; `things`: the group that holds those (things.js), or null. */
+    constructor(renderer, scene, materials, shared) {
+      Object.assign(this, { renderer, scene, material: materials.depth, ofCopies: materials.depthOfCopies, things: null });
       this.dir = new THREE.Vector3();
       this.maps = CASCADES.map(({ half, size }, i) => {
         const depth = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
@@ -338,11 +353,26 @@
       const dx = o.dot(x), dy = o.dot(y);
       o.addScaledVector(x, Math.round(dx / grain) * grain - dx).addScaledVector(y, Math.round(dy / grain) * grain - dy).addScaledVector(this.dir, 450);
       camera.updateMatrixWorld();
-      const was = hide.map((h) => h.visible);
+      const things = this.things, lit = things && things.visible, was = hide.map((h) => h.visible);
       hide.forEach((h) => { h.visible = false; });
+      if (things) things.visible = false;
       this.scene.overrideMaterial = this.material;
       this.renderer.setRenderTarget(target);
       this.renderer.render(this.scene, camera);
+      if (lit && half < 100) { // only the fine map shows things as small as these
+        things.visible = true;
+        const whole = things.userData.whole || (() => {});
+        whole(true);
+        this.scene.overrideMaterial = this.ofCopies;
+        this.renderer.autoClear = false;
+        const parts = this.scene.children.map((c) => c.visible);
+        for (const c of this.scene.children) c.visible = c === things;
+        this.renderer.render(this.scene, camera);
+        whole(false);
+        this.scene.children.forEach((c, i) => { c.visible = parts[i]; });
+        this.renderer.autoClear = true;
+      }
+      if (things) things.visible = lit;
       this.renderer.setRenderTarget(null);
       this.scene.overrideMaterial = null;
       hide.forEach((h, i) => { h.visible = was[i]; });

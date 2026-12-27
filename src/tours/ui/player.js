@@ -16,11 +16,12 @@
   const icon = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
 
   class Player {
-    constructor(mode, tour, from, back) {
+    constructor(mode, tour, from, back, scene) {
       this.mode = mode;
       this.tour = tour;
       this.out = back || (() => mode.menu());
       this.back = back;
+      this.scene = scene || null; // it is shown as a scene: nobody steers it
       const el = (this.el = ui.el('div', 'tour-player'));
       this._clear();
       mode.root.append(el);
@@ -30,9 +31,10 @@
       const brand = ui.el('div', 'tour-brand');
       brand.append(Object.assign(ui.el('img'), { src: 'src/tours/logo.png', alt: '' }), ui.el('span', null, 'OpenRome'));
       el.append(brand);
-      this.chapters = M.chapters(tour);
+      this.chapters = M.chapters(tour, !!Rome.flats);
       this._bar();
       this._mouse();
+      if (scene) this._asScene();
       show.use(tour);
       mode.speech(!!tour.speech);
       show.onEnd = () => this._end();
@@ -43,6 +45,13 @@
       show.t = from || 0;
       show.hold();
       show.play(true);
+    }
+
+    /** A scene is no tour that one steers: no bar and no sign, only how to pass it over. */
+    _asScene() {
+      this.bar.remove();
+      this.el.querySelector('.tour-brand').remove();
+      this.el.append(ui.el('div', 'tour-skip', 'Enter to skip'));
     }
 
     // ---------------------------------------------------------------- the bar
@@ -74,6 +83,7 @@
       this.speed.el.title = 'Speed';
       bar.append(b('back', 'Previous chapter (left arrow)', () => this.skip(-1)), this.playButton, b('next', 'Next chapter (right arrow)', () => this.skip(1)), this.line, this.time, this.speed.el);
       this._voice(bar);
+      if (Rome.ui.openSound) bar.append(ui.button('Sound', () => Rome.ui.openSound()));
       bar.append(ui.button(this.back ? 'Back to the editor' : 'End tour', () => this.out()));
       this.el.append(bar);
     }
@@ -141,6 +151,7 @@
     _go(t) { if (this.card) this._again(t); else this.show.seek(t, true); this.idle = 0; }
 
     toggle() {
+      if (this.scene) return;
       if (this.card) { this._again(0); return; }
       this.show.play(!this.show.playing);
       if (window.speechSynthesis) { if (this.show.playing) window.speechSynthesis.resume(); else window.speechSynthesis.pause(); }
@@ -170,6 +181,7 @@
 
     _end() {
       this._quiet();
+      if (this.scene) { this.over = true; return; } // left in the next frame, not in the middle of this one
       const card = (this.card = ui.el('div', 'tours-card tour-end')), acts = ui.el('div', 'ui-buttons');
       if (this.back) acts.append(ui.button('Watch again', () => this._again(0)), ui.button('Back to the editor', () => this.out(), 'main'));
       else acts.append(ui.button('Watch again', () => this._again(0), 'main'), ui.button('Explore from here', () => this.mode.leave(true)), ui.button('Back to where I was', () => this.mode.leave()), ui.button('Other tours', () => this.mode.menu()));
@@ -180,10 +192,12 @@
     // ---------------------------------------------------------------- each frame
 
     frame(dt) {
+      if (this.over) { this.out(); return; }
       const s = this.show, k = this.held ? 0 : Math.min(1, dt * BACK);
       s.look[0] -= s.look[0] * k;
       s.look[1] -= s.look[1] * k;
       s.drive(dt);
+      if (this.scene && !s.wait) this.scene.onTime(s.t);
       this.idle += dt;
       if (!s.wait) this.calm -= dt; // not while it is still dark
       const awake = (this.awake = !s.playing || this.idle < REST || (this.awake && this.bar.matches(':hover'))); // not while a new place is being built: the bar would come up at each cut
@@ -198,8 +212,9 @@
 
     key(e) {
       const k = e.code;
+      if (this.scene) { if (Rome.keys.is(e, 'pass', 'menu') && !e.repeat) this.over = true; return true; }
       if (k === 'Escape') { if (!e.repeat) this.out(); }
-      else if (k === 'Space') { if (!e.repeat) this.toggle(); }
+      else if (k === 'Space' || Rome.keys.is(e, 'pause')) { if (!e.repeat) this.toggle(); }
       else if (k === 'ArrowLeft') this.skip(-1);
       else if (k === 'ArrowRight') this.skip(1);
       else return false;

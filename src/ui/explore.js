@@ -37,7 +37,7 @@
       this.slow = document.createElement('div');
       this.slow.id = 'slow';
       this.slow.hidden = true;
-      this.slow.innerHTML = Rome.KeyBar.drawing('slow') + '<span></span><kbd>Z</kbd>';
+      this.slow.innerHTML = Rome.KeyBar.drawing('slow') + '<span></span><kbd>' + Rome.keys.label('slow') + '</kbd>';
       this.paused.after(this.slow);
       this._slow = ''; // what it says
       this.width = 0;
@@ -117,6 +117,11 @@
       this._marked(x, z, yaw);
       const h = (((yaw * 180) / Math.PI) % 360 + 360) % 360;
       const centre = (POINTS.length + h / 45) * STEP + STEP / 2;
+      const here = POINTS.length + Math.floor((h + 22.5) / 45); // the point that one faces
+      if (here !== this._here) {
+        if (this._here !== undefined) this.tape.children[this._here].classList.remove('here');
+        this.tape.children[(this._here = here)].classList.add('here');
+      }
       this.tape.style.transform = 'translateX(' + (this.width / 2 - centre).toFixed(1) + 'px)';
       this.read.textContent = Math.round(h) % 360 + '°';
       const sky = this.game.sky;

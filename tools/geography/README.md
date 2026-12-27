@@ -106,6 +106,7 @@ Each thing says in its record what it needs of the ground:
 | | `pad.footprint` | the ground is never above the level under the model and 10 m round it |
 | | `pad.terrace` | higher ground behind a building on two levels (Trajan's Market), never over a floor of its model. One ring or a list of them |
 | | `pad.sunk` | the ground under stairs and courts below the building's level goes down until they stand clear (the temple on the Quirinal) |
+| stairs of a terrace | `widths` in a deck of `walk` | the ground comes to the foot of each stair, level before the last step, and stays under the steps. The stairs are part of the model and end at a height of their own; `tools/walk_check.js` climbs them (the Temple of Claudius) |
 | square | `level` | the ground inside the outline and 10 m round it |
 | street | nothing | it follows the ground evened out over some 40 m, at most 12 percent steep (a clivus 16, stairs 50), level across, and meets squares, buildings, bridges and other streets at one height |
 | | `bank` | metres over which the ground beside it comes back to the lie of the land (12) |

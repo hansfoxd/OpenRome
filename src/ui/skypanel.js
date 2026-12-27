@@ -1,6 +1,6 @@
 /**
  * SkyPanel: the hour of the day, how fast it passes, the weather and the pause, in a small panel over the key bar (T, ui/keybar.js).
- * How it opens and closes is ui/barpanel.js. While it is open the arrows move the hour, 0 and Backspace do what they
+ * How it opens and closes is ui/barpanel.js. While it is open the arrows move the hour, 0 and P do what they
  * always do, and T or Esc closes it. The settings have the same controls (ui/settings.js). Under the weather are the
  * processions (world/processions.js): each button sends one through the street the walker is in.
  */
@@ -25,6 +25,7 @@
     hazy: ['Hazy', 'M7.5 12a4.5 4.5 0 0 1 9 0M12 3v2M4 12H2.5M21.5 12H20M6.3 6.3l1.3 1.3M17.7 6.3l-1.3 1.3M4 15.5h16M6.5 19h11'],
     overcast: ['Overcast', 'M7 18.5a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 10a4.3 4.3 0 0 1 0 8.5z'],
     rain: ['Rain', 'M7 15a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 6.5 4.3 4.3 0 0 1 17 15zM8.5 18l-1 3M12.5 18l-1 3M16.5 18l-1 3'],
+    fog: ['Fog', 'M3 7h18M3 11h18M3 15h18M3 19h18'],
   };
   // The processions of the city: [kind, word, drawing].
   const PROCESSIONS = [
@@ -87,7 +88,7 @@
       this.now = el('b');
       this.phase = el('span');
       const close = ui.button('\u00d7', () => this.close(), 'ui-close');
-      close.title = 'Close (T)';
+      close.title = Rome.keys.fill('Close ({time})');
       head.append(this.now, this.phase, close);
 
       this.sky = Rome.skyControls(sky, () => this.sync());
@@ -100,16 +101,16 @@
         b.setAttribute('aria-label', what);
       });
       const speed = ui.row('Speed', this.speed.el);
-      speed.firstChild.append(el('kbd', null, '0'));
+      speed.firstChild.append(el('kbd', null, Rome.keys.label('clock')));
       this.pause = ui.toggle((on) => { if (Rome.clock.paused !== on) Rome.clock.toggle(); this.sync(); });
       const pause = ui.row('Pause everything', this.pause.el);
-      pause.firstChild.append(el('kbd', null, 'Bksp'));
+      pause.firstChild.append(el('kbd', null, Rome.keys.label('pause')));
       pause.title = 'Stops the day, people, clouds, rain and water';
       const past = el('div', 'sky-times sky-past'), news = el('p', 'ui-note');
       news.textContent = 'Processions pass now and then. These send one through your street.';
       for (const [kind, name, path] of PROCESSIONS) past.append(pictured(path, name, () => { news.textContent = Rome.processions.call(kind) || 'Nobody is in the streets now.'; }));
       const foot = el('p', 'bar-foot');
-      for (const [key, what] of [['\u2190 \u2192', 'an hour'], ['T', 'close']]) foot.append(el('kbd', null, key), ' ' + what + ' ');
+      for (const [key, what] of [['\u2190 \u2192', 'an hour'], [Rome.keys.label('time'), 'close']]) foot.append(el('kbd', null, key), ' ' + what + ' ');
       this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, speed, pause, past, news, foot);
     }
 
@@ -117,7 +118,7 @@
       const sky = this.game.sky, code = e.code;
       if (code === 'ArrowLeft' || code === 'ArrowRight') sky.addHours(code === 'ArrowLeft' ? -1 : 1);
       else if (code === 'Digit0' || code === 'Numpad0') { if (!e.repeat) this.setClock((sky.clock + 1) % 3); }
-      else if (code === 'KeyT' || code === 'Escape') { if (!e.repeat) this.close(); }
+      else if (Rome.keys.is(e, 'time', 'menu')) { if (!e.repeat) this.close(); }
       else return false;
       return true;
     }

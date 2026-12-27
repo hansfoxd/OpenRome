@@ -95,6 +95,7 @@
       g.instanceCount = cap;
       const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      Rome.dryhull.keepOut(material);
       material.uniforms.uNow = now;
       material.uniforms.uColor = color;
       const mesh = new THREE.Mesh(g, material);

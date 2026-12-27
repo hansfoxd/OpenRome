@@ -1,6 +1,6 @@
 # Recordings
 
-The sounds in this folder, by who made them. The music is at the end, and its terms are different. All the other sounds are CC0 1.0 (public domain dedication, http://creativecommons.org/publicdomain/zero/1.0/): they may be used, changed and passed on, also with a game that is sold or open source, and no credit is needed. It is given all the same.
+The sounds in this folder, by who made them. The music is at the end, and its terms are different. Those in `made/` were made with AI and are described below. All the other sounds are CC0 1.0 (public domain dedication, http://creativecommons.org/publicdomain/zero/1.0/): they may be used, changed and passed on, also with a game that is sold or open source, and no credit is needed. It is given all the same.
 
 `street.js`, `beds.js`, `games.js` and `water.js` are cut by `tools/sfx/build_recordings.py` from these, all on Freesound (read 23 and 25 Dec 2026):
 
@@ -18,8 +18,6 @@ The sounds in this folder, by who made them. The music is at the end, and its te
 | Carpenter hammering | [Hammering_Wood.wav](https://freesound.org/people/CapsLok/sounds/204946/) | CapsLok |
 | Carpenter hammering | [Knocking on Wood](https://freesound.org/people/ominouswhoosh/sounds/679772/) | ominouswhoosh |
 | Carpenter hammering | [hammer v3.wav](https://freesound.org/people/blukotek/sounds/337814/) | blukotek |
-| Cart or wagon | [G52-05-Ox Cart.wav](https://freesound.org/people/craigsmith/sounds/437078/) | craigsmith |
-| Cart or wagon | [R26-09-Heavy Wood Cart Crosses Bridge.wav](https://freesound.org/people/craigsmith/sounds/480042/) | craigsmith |
 | Clay pots and cups | [Clank from clay pots mix.wav](https://freesound.org/people/Ironlink15/sounds/353794/) | Ironlink15 |
 | Clay pots and cups | [Clank from two clay pots.wav](https://freesound.org/people/Ironlink15/sounds/353793/) | Ironlink15 |
 | Clay pots and cups | [ClayPot_Butter44.wav](https://freesound.org/people/ahill86/sounds/206145/) | ahill86 |
@@ -48,7 +46,6 @@ The sounds in this folder, by who made them. The music is at the end, and its te
 | Knife on a board | [Chopping Board](https://freesound.org/people/Ultra-Edward/sounds/795433/) | Ultra-Edward |
 | Lion | [Lion loud.mp3](https://freesound.org/people/Bidone/sounds/69570/) | Bidone |
 | Lyre | [Lyre.flac](https://freesound.org/people/Hedmarking/sounds/191883/) | Hedmarking |
-| Market | [outdoor small french market.wav](https://freesound.org/people/bruno.auzet/sounds/570913/) | bruno.auzet |
 | Millstone, bakery | [Manual Coffee Grinder](https://freesound.org/people/apintofmild/sounds/642772/) | apintofmild |
 | Night, dogs far off | [Dogs barking far with echo in a small village at night](https://freesound.org/people/felix.blume/sounds/705299/) | felix.blume |
 | On earth | [Footsteps - Exterior - walking slowly, dirty, stony path](https://freesound.org/people/TILIADESIGN/sounds/591515/) | TILIADESIGN |
@@ -88,6 +85,34 @@ The sounds in this folder, by who made them. The music is at the end, and its te
 
 `pack.js` holds the RPG Audio pack of Kenney (https://www.kenney.nl/assets/rpg-audio, CC0 1.0) and one drip of the SFX Kit (https://github.com/wyzowl/sfx-kit, CC0 1.0), built by `tools/sfx/build_samples.py`.
 
+`made/` holds backgrounds, one cat, the footsteps of the people, a few of their talks and their voices, that no person recorded: they were made with the sound tool of ChatGPT (OpenAI) for this game, 26 and 27 Dec 2026, from descriptions written by an AI, and cut by
+`tools/sfx/build_made.py`. They are not CC0 like the recordings above. By [OpenAI's terms of use](https://openai.com/policies/terms-of-use/) what the tool makes belongs to who had it made, as far as the
+law allows, others may get something similar, and it may not be passed off as the work of a person.
+
+| File | What was asked for |
+| --- | --- |
+| `romanMarket.js` | a busy market street of ancient Rome on a summer morning |
+| `romanStreet.js` | a street of shops, with people talking and walking past |
+| `forumCrowd.js` | several hundred people who stand and stroll in talk on a great paved square |
+| `bathHall.js` | the vaulted hall of a public bath, with talk, water and echo |
+| `basilica.js` | quiet talk of many people under the high roof of a court |
+| `oxCart.js`, `muleCart.js` | a heavy cart with oxen and a light one with a mule on stone paving |
+| `march.js` | a column of forty soldiers in step, in hobnailed boots |
+| `drill.js` | soldiers at practice with wooden swords |
+| `funeral.js`, `sacrifice.js` | two processions, each with reed pipes |
+| `children.js` | children at play in a street |
+| `quay.js` | a boat unloaded by hand |
+| `flock.js` | sheep and a few goats at grass, with bells |
+| `meow.js` | a small friendly cat that is petted |
+| `murmur.js` | some forty men and women who stand on an open square, heard from fifteen metres, without a word that can be made out |
+| `talk.js` | eight short talks of a man and a woman in Latin, spelled as it is thought to have sounded and spoken by two of the tool's ready-made voices; the words are in `data/city/talks.js`. No real person speaks |
+| `latinMan.js`, `latinWoman.js`, `latinOld.js`, `latinGirl.js`, `rhineMan.js`, `rhineRough.js`, `rhineWoman.js` | seven speakers who make short remarks of a second or so (a greeting, a question, haggling, grumbling, a laugh, surprise, agreement, and a few calm, sad and angry ones) in made-up words that only sound like Latin or an old Germanic language, or in broken-off beginnings of sentences; spoken by the tool's ready-made voices, the girl raised in pitch. No real person speaks |
+| `feet.js` | one person in leather sandals who walks and who runs, on paving stones and on a dry earth lane |
+
 ## Music
 
-`sunlight-on-the-forum.mp3` ("Sunlight on the Forum"): generated with Gemini, by hansfoxd, 23 Dec 2026. It is not CC0. Google claims no ownership of what is generated (https://policies.google.com/terms), but it may not be passed off as made by a person or used to train AI models. The file is as Gemini gave it, with Google's mark of origin (C2PA) inside.
+`music.js` ("Porticoes", a loop of 82.5 s): made with ChatGPT (OpenAI) by hansfoxd, 26 Dec 2026, and built from `Porticoes-Loop.wav` by `tools/sfx/build_music.py`. It is not CC0; the same terms hold as for `made/` above.
+
+`music2.js` (the second piece of the walk, 96 s), `ambush.js` ("Ambush in the Subura", 96 s, for fights) and `gates.js` ("Gates of Rome", 120 s,
+among the great monuments): made with ChatGPT (OpenAI) by hansfoxd, 27 Dec 2026, and built from `porticoes-Loop-2.wav`, `Ambush_in_the_Subura.wav` and `Gates-of-Rome.mp3` by the same
+tool. The same terms hold.

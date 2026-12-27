@@ -5,10 +5,13 @@
  *     node tools/tour_stills.js tmp/tours/x.json out/            one picture in the middle of every text, and one of the end
  *     node tools/tour_stills.js tmp/tours/x.json out/ 12 47.5    at these seconds
  *
+ * `--people` at the end draws the people and animals of the streets too, which takes longer; a tour with a stop up in a flat has them anyway, as the flats
+ * come with the people. `--noflats` plays it as where there are none. Pictures at the same seconds are written over, others stay.
+ *
  * Writes out/0012.0.jpg and so on, and all of them on out/sheet.jpg. `CHROME` names the browser if playwright does not find one.
  */
 const fs = require('fs'), path = require('path'), cp = require('child_process');
-const ROOT = path.resolve(__dirname, '..'), [file, dir, ...at] = process.argv.slice(2);
+const ROOT = path.resolve(__dirname, '..'), all = process.argv.slice(2), flags = all.filter((a) => a.startsWith('--')), [file, dir, ...at] = all.filter((a) => !a.startsWith('--'));
 if (!dir) { console.error('usage: node tools/tour_stills.js <tour.json> <folder> [seconds ...]'); process.exit(1); }
 let pw;
 try { pw = require('playwright'); } catch (e) { pw = require(path.join(cp.execSync('npm root -g').toString().trim(), 'playwright')); }
@@ -22,8 +25,9 @@ const reach = Math.max(...cams.map((i) => Math.max(Math.abs(i.pos[0]), Math.abs(
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => console.log('ERROR in the page: ' + e.message));
   page.setDefaultTimeout(600000);
-  await page.goto('file://' + path.join(ROOT, 'index.html') + '?go&nocrowd&nosound&area=' + Math.ceil(reach));
+  await page.goto('file://' + path.join(ROOT, 'index.html') + '?go&nosound' + (flags.includes('--people') || tour.items.some((i) => i.track === 'flats') ? '' : '&nocrowd') + '&area=' + Math.ceil(reach));
   await page.waitForFunction(() => window.Rome && Rome.game && Rome.ui.gamesOpen(Rome.game));
+  if (flags.includes('--noflats')) await page.evaluate(() => { Rome.quality.saved.flats = false; return Rome.ui.flats.use(); });
   await page.keyboard.press('KeyU');
   await page.waitForFunction(() => Rome.tours && Rome.tours.active);
   await page.evaluate((t) => { const m = Rome.tours.active; m.play(Rome.tours.model.clean(t)); m.screen.show.play(false); }, tour);

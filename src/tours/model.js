@@ -24,9 +24,12 @@
     { id: 'names', title: 'Names', one: 'Name', make: { d: 6, text: '' } },
     { id: 'glow', title: 'Highlights', one: 'Highlight', make: { d: 5, on: '' } },
     { id: 'props', title: 'Props', one: 'Prop', make: { d: 10, type: 'crate', position: [0, 0], lift: 0, headingDeg: 0, scale: 1, enter: 'grow' } },
+    { id: 'mouths', title: 'Mouths', one: 'Mouth', make: { d: 4, who: 0, mouth: 'talk' } }, // what one of the people among the props does with the mouth
     { id: 'games', title: 'Games', one: 'Games', make: { d: 30, show: 'race', from: 0, seed: 1 } },
     { id: 'sound', title: 'Sound', one: 'Sound', span: false, make: { d: 0, role: 'city.coin', level: 1 } },
     { id: 'light', title: 'Light', one: 'Time and weather', span: false, make: { d: 0, hour: 10, weather: 'clear' } },
+    { id: 'evidence', title: 'Evidence', one: 'Evidence colours', make: { d: 10 } }, // the city in the colours of its grades, with what they mean
+    { id: 'flats', title: 'Flats only', one: 'Stretch with flats', make: { d: 20 } }, // passed over where there are no flats to climb to: switched off, or on a phone
   ];
   const SHOWS = ['race', 'fights', 'killing']; // what render/games.js can show
   const trackOf = (id) => TRACKS.find((k) => k.id === id) || null;
@@ -39,6 +42,7 @@
 
   const num = Number.isFinite;
   const list = (v, n) => Array.isArray(v) && v.length === n && v.every(num);
+  const isWay = (v) => typeof v === 'string' && /^[a-z]{2,20}$/.test(v); // a key of WAYS in render/mouths.js; one it does not know is a mouth at rest
   const round = (v, k) => Math.round(v * k) / k;
   const end = (i) => i.t + (i.d || 0);
   const lengthOf = (tour) => tour.items.reduce((m, i) => Math.max(m, end(i)), 0);
@@ -75,9 +79,11 @@
       if (num(raw.look)) i.look = Math.round(raw.look);
       if (raw.burns === 'dark') i.burns = 'dark';
       if (num(raw.drop)) i.drop = raw.drop;
+      if (isWay(raw.mouth)) i.mouth = raw.mouth;
       const way = Array.isArray(raw.way) ? raw.way.filter((p) => list(p, 2)).map((p) => p.map((v) => round(v, 100))) : [];
       if (way.length) i.way = way.slice(0, 60);
-    } else if (k.id === 'games') { i.show = SHOWS.includes(raw.show) ? raw.show : 'race'; number('from', 0, 600); number('seed', 0, 1e6, 1); }
+    } else if (k.id === 'mouths') { number('who', 0, 1e6, 1); i.mouth = isWay(raw.mouth) ? raw.mouth : k.make.mouth; }
+    else if (k.id === 'games') { i.show = SHOWS.includes(raw.show) ? raw.show : 'race'; number('from', 0, 600); number('seed', 0, 1e6, 1); }
     else if (k.id === 'sound') { text('role', 60); number('level', 0, 4); }
     else if (k.id === 'light') { number('hour', 0, 24); i.weather = ['clear', 'hazy', 'overcast', 'rain'].includes(raw.weather) ? raw.weather : 'clear'; }
     return i;
@@ -233,11 +239,21 @@
     return { position: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], headingDeg: h / DEG + (i.headingDeg || 0) };
   }
 
-  /** The places one can leap to: the texts with a title. */
-  const chapters = (tour) => onTrack(tour, 'text').filter((i) => i.title).map((i) => ({ t: i.t, title: i.title }));
+  /** What the mouth of prop item `i` does at `t` (a key of WAYS in render/mouths.js): what the last of `mouths` that has begun says, else its own; '' as the prop has it. */
+  function mouthAt(mouths, i, t) {
+    let key = i.mouth || '';
+    for (const q of mouths) if (q.who === i.n && t >= q.t && t < end(q)) key = q.mouth;
+    return key;
+  }
+
+  /** The end of the stretch passed over at `t`, or null: `flats` says whether there are flats to climb to. */
+  const passOver = (tour, t, flats) => { const i = flats ? null : tour.items.find((q) => q.track === 'flats' && t >= q.t && t < end(q)); return i ? end(i) : null; };
+
+  /** The places one can leap to: the texts with a title. `flats` false: without those in a stretch that is passed over. */
+  const chapters = (tour, flats = true) => onTrack(tour, 'text').filter((i) => i.title && passOver(tour, i.t, flats) === null).map((i) => ({ t: i.t, title: i.title }));
 
   const clock = (s, fine) => { const v = Math.max(0, s), m = Math.floor(v / 60), r = v - m * 60; return m + ':' + (fine ? (r < 10 ? '0' : '') + r.toFixed(1) : String(Math.floor(r)).padStart(2, '0')); };
 
-  C.model = { TRACKS, JOINS, FADE, LEAST, trackOf, clean, cleanItem, end, lengthOf, onTrack, inOrder, nextNumber, readingTime, towards, lightAt, propAt, chapters, clock };
+  C.model = { TRACKS, JOINS, FADE, LEAST, trackOf, clean, cleanItem, end, lengthOf, onTrack, inOrder, nextNumber, readingTime, towards, lightAt, propAt, mouthAt, passOver, chapters, clock };
   C.Flight = Flight;
 })(window.Rome);

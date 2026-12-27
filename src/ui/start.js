@@ -1,7 +1,7 @@
 /**
  * StartScreen: what is built is chosen here, before anything is: which part of the map, and whether the generated
- * neighbourhoods are in it. It stands in the loading screen (index.html #start) until Enter is pressed: a button to enter,
- * and a cogwheel that opens the options. The part is one of the sizes round the Forum (AREAS) or squares of the person's own, picked on
+ * neighbourhoods are in it. It stands beside the map in the ring (index.html #start) until Enter is pressed: a button to enter,
+ * and a cogwheel that opens the options. Then the picture takes its place while the city loads (`picture` on #loading). The part is one of the sizes round the Forum (AREAS) or squares of the person's own, picked on
  * the map in the ring (ui/ringmap.js, plan/mapgrid.js) or in the settings (ui/citymap.js). The
  * choice is kept with the settings (ui/quality.js: `mapLimit`, `mapSquares`, `monumentsOnly`), and the settings panel
  * changes the same.
@@ -130,9 +130,9 @@
 
   /** Shows the screen and resolves with the choice, at once if there is nothing to ask. */
   function ask() {
-    const box = document.getElementById('start'), ring = document.getElementById('ring'), page = document.getElementById('loading'), now = choice();
+    const box = document.getElementById('start'), ring = document.getElementById('ring'), now = choice();
     const pass = passed() && asked('start') === null;
-    if (!box || (pass && page.classList.contains('staying'))) return Promise.resolve(now); // the view as it was is on the screen
+    if (!box || pass) { window.RomeLoading.picture(); return Promise.resolve(now); }
     let map = null, open = false;
     const change = (patch) => { Object.assign(now, patch); show(); };
     const c = controls(change, (pick) => (map = Rome.ringMap.picker(ring, AREAS, (limit) => change({ limit, squares: [] }), pick)));
@@ -146,20 +146,16 @@
       cog.setAttribute('aria-expanded', String(on));
       map.open(on);
     }
-    if (pass) { // only the map, for something to see while the city loads
-      c.set(now);
-      map.close();
-      return Promise.resolve(now);
-    }
     return new Promise((resolve) => {
       const progress = document.getElementById('loading-progress');
       go = () => {
         if (!some(now)) return;
-        window.removeEventListener('keydown', key);
         keep(now);
+        window.removeEventListener('keydown', key);
         turn(false);
         map.close();
         box.hidden = true;
+        window.RomeLoading.picture();
         progress.hidden = false;
         resolve(now);
       };

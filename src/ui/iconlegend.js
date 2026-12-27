@@ -3,7 +3,7 @@
  * the kinds that are on the map now and draws them from render/icons.js as the pins are, so a new kind is in it by itself.
  * Its name is that of the travel menu (plan/places.js) or the one in render/icons.js. The person's own markers
  * are among them once there are any. Under a line come the icons that do not go with Y: the ways in to the games (ui/gamesgate.js)
- * and the paintings (ecs/systems/paintings.js). While the mouse is free (Ctrl+Y or Esc) a click on a kind leaves its icons out or brings them
+ * and, while the settings have them on, the paintings (ecs/systems/paintings.js). While the mouse is free (Ctrl+Y or Esc) a click on a kind leaves its icons out or brings them
  * back; the choice is kept with the settings.
  */
 (function (Rome) {
@@ -32,7 +32,7 @@
     _always() {
       const kinds = new Set();
       for (const door of Rome.gamesDoors || []) if (this.game.entrances.spot(door)) kinds.add(door.glyph);
-      if (this.game.paintings.records().length) kinds.add('painting');
+      if (this.game.markers.wants('painting') && this.game.paintings.records().length) kinds.add('painting'); // only the settings bring them: neither All nor a click here
       return [...kinds];
     }
 
@@ -47,7 +47,7 @@
       if (now === this._now) return;
       this._now = now;
       this.root.replaceChildren(...kinds.map((k) => this._row(k)));
-      if (always.length) this.root.append(el('small', null, 'Also without Y'), ...always.map((k) => this._row(k)));
+      if (always.length) this.root.append(el('small', null, Rome.keys.fill('Also without {icons}')), ...always.map((k) => this._row(k)));
       const foot = el('p', 'choose');
       if (free) foot.append('Show', button('All', () => m.choose(kinds.concat(always), true)), button('None', () => m.choose(kinds, false)));
       else foot.append('Ctrl+Y to choose');

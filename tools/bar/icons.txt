@@ -1,0 +1,6 @@
+Use the image generation tool to make one picture, 1536 x 1024: simple hand-inked outline icons in one even line, slightly rounded, for the bar of a game about ancient Rome.
+Draw a sheet of exactly 12 icons in a regular grid of 4 columns and 3 rows, pure white lines on a completely flat pure black background. Each icon is centred in its cell of 384 x 341 pixels and about 230 pixels large, with an even line thickness of about 17 pixels, few details, clear at 24 pixels. No text, no letters, no frames, no grid lines, no grey, no shading.
+Row 1: a tortoise seen from the side; a bird's pair of spread wings; a folded map; a compass rose needle in a circle.
+Row 2: a photo camera; a gear; a builder's hammer; a short menu of three horizontal lines, each line a small stroke.
+Row 3: a half unrolled scroll with a few lines of writing; a string with three knots hanging in a loose curve; a sun with short rays, its disc filled white; a crescent moon, filled white.
+When the picture is made, answer only: done

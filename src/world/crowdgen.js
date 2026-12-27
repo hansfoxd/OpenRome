@@ -604,7 +604,7 @@
     next(t) {
       const was = this.misc, inside = this.inside, r = this._next(t);
       if (this.inside !== inside) r.hide = this.inside;
-      if (this.misc !== was) r.misc = this.misc;
+      if (this.misc !== was || (this.shops && !this.errand)) { r.misc = this.misc; this.shops = false; } // sat down or got up, or done at a counter
       return r;
     }
 
@@ -820,7 +820,8 @@
       if (this.inside) return this._stand(t, e.until - t, 0, 1);
       if (t < e.until - 0.5 && !e.place.shut) {
         const f = Rome.errands.facing(e.place, rand(), t);
-        return this._stand(t, Math.min(e.until - t, 5 + rand() * 9), f[0], f[1]);
+        const r = this._stand(t, Math.min(e.until - t, 5 + rand() * 9), f[0], f[1]);
+        return e.place.trade && !this.chat ? this._shop(r, f, e) : r;
       }
       this._leave(t);
       const back = this._at(this.edge, this.idx, this.dir), via = e.place.via;
@@ -829,6 +830,18 @@
         return this._walk(t, [...via.slice(1).reverse().map((q) => [q[0], q[2], q[1]]), out, ...e.round, back]);
       }
       return !footing || footing.clear(this.pos, back) ? this._walk(t, [back]) : this._nextStreet(t);
+    }
+
+    /** What they do with their hands in the stretch `r` before a shop, where they look along `f`: they talk to whoever stands beside them, or are at the goods. */
+    _shop(r, f, e) {
+      const p = e.place, d = this.dress, grown = this.look[3] >= 0.8, ahead = f[0] * (p.at[0] - p.x) + f[1] * (p.at[1] - p.z) > 0.7 * Math.hypot(f[0], f[1]);
+      const what = !grown || !d || this.misc[1] > 1.5 || this.misc[3] > 1.5 ? null : ahead ? Rome.trades.customer(p.trade, d[2], (e.hold * 7.3) % 1) : [1, '', 'talk'];
+      if (!what) return r;
+      const [does, holds, mouth] = what;
+      r.misc = [this.misc[0] + Rome.mouths.turns(does, mouth), this.misc[1], this.misc[2], this.misc[3]];
+      if (holds) r.dress = [d[0], d[1], Rome.schema.CLOTHES.HANDS.indexOf(holds), d[3]];
+      this.shops = true;
+      return r;
     }
 
     /** Sits down on the seat of the place they turned aside to, or sits on; for as long as somebody talks to them. */
@@ -902,7 +915,7 @@
       if (!e.samples || e.samples.length < 4) continue;
       const mid = e.samples[(part.i0 + part.i1) >> 1];
       const density = regions.at(mid.x, mid.z).density || 'medium';
-      let rate = (settings.perHundredMetres[density] || 7) * (settings.kind[e.kind] || 1) * settings.multiplier;
+      let rate = (settings.perHundredMetres[density] || 7) * (settings.kind[e.kind] || 1) * settings.multiplier * (plan.config.people === undefined ? 1 : plan.config.people); // `people`: a plan may say how many
       if (bu && bu.dist(mid.x, mid.z) > Rome.carts.settings.buffer) rate *= settings.openCountry;
       const rand = rng(seed + n * 7919);
       n++;

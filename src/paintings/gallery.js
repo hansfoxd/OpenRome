@@ -27,14 +27,14 @@
       b.type = 'button';
       b.disabled = !open;
       Object.assign(img, { src: rec.image, alt: '', loading: 'lazy', decoding: 'async' });
-      text.append(ui.el('b', null, rec.title), ...(rec.when ? [ui.el('small', 'pt-when', rec.when)] : []), ui.el('small', null, rec.artist + ', ' + rec.year), ui.el('small', 'pt-where', open ? rec.place : rec.place + '. Not in the loaded part of the city: load more of it in the settings (O).'));
+      text.append(ui.el('b', null, rec.title), ...(rec.when ? [ui.el('small', 'pt-when', rec.when)] : []), ui.el('small', null, rec.artist + ', ' + rec.year), ui.el('small', 'pt-where', open ? rec.place : Rome.keys.fill(rec.place + '. Not in the loaded part of the city: load more of it in the settings ({settings}).')));
       b.append(img, text);
       b.addEventListener('click', () => this.mode.view(rec));
       return b;
     }
 
     key(e) {
-      if ((e.code === 'Escape' || e.code === 'Backspace' || e.code === 'KeyB') && !e.repeat) { this.mode.leave(); return true; }
+      if (Rome.keys.is(e, 'menu', 'paintings') && !e.repeat) { this.mode.leave(); return true; }
       return false;
     }
 

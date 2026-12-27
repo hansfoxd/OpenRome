@@ -583,15 +583,15 @@
       const hit = (c) => input.wasPressed(c);
       const next = (list, now, by) => list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length];
       const types = this._listed().map((k) => k.key), groups = K.PAGES.map((g) => g[0]);
-      if (types.length && hit('BracketLeft')) this._type(next(types, this.type, -1));
-      if (types.length && hit('BracketRight')) this._type(next(types, this.type, 1));
-      if (hit('Semicolon')) this._group(next(groups, this.group, -1));
-      if (hit('Quote')) this._group(next(groups, this.group, 1));
-      if (hit('Minus')) this._scale(this.scale - 0.1);
-      if (hit('Equal')) this._scale(this.scale + 0.1);
+      if (types.length && Rome.keys.pressed(input, 'edit.before')) this._type(next(types, this.type, -1));
+      if (types.length && Rome.keys.pressed(input, 'edit.after')) this._type(next(types, this.type, 1));
+      if (Rome.keys.pressed(input, 'edit.group-')) this._group(next(groups, this.group, -1));
+      if (Rome.keys.pressed(input, 'edit.group+')) this._group(next(groups, this.group, 1));
+      if (Rome.keys.pressed(input, 'edit.less')) this._scale(this.scale - 0.1);
+      if (Rome.keys.pressed(input, 'edit.more')) this._scale(this.scale + 0.1);
       if (this.draft) { // with one picked the shared mode turns it
-        if (hit('Comma')) this.turn(-1);
-        if (hit('Period')) this.turn(1);
+        if (Rome.keys.pressed(input, 'edit.left')) this.turn(-1);
+        if (Rome.keys.pressed(input, 'edit.right')) this.turn(1);
       }
     }
 
@@ -599,8 +599,8 @@
       const r = this.record, k = K.get(r ? r.type : this.type) || K.get(this.type), found = this._listed();
       const list = [
         { label: 'Search all props', search: this.query, set: (v) => { this.query = v; this.session.tell(); }, enter: () => { const [first] = this._listed(); if (this.query && first) this._take(first.key); } },
-        { label: 'Group', keys: '; \'', options: this.query ? [['', 'Found in all groups']].concat(K.PAGES) : K.PAGES, menu: true, value: this.query ? '' : this.group, set: (v) => { if (v) this._group(v); } },
-        { label: found.length ? 'Prop' : 'No prop is called that', keys: '[ ]', options: found.map((t) => [t.key, t.title]), picture: (v) => ({ prop: v }), value: r ? r.type : this.type, set: (v) => this._take(v) },
+        { label: 'Group', keys: '{edit.group-} {edit.group+}', options: this.query ? [['', 'Found in all groups']].concat(K.PAGES) : K.PAGES, menu: true, value: this.query ? '' : this.group, set: (v) => { if (v) this._group(v); } },
+        { label: found.length ? 'Prop' : 'No prop is called that', keys: '{edit.before} {edit.after}', options: found.map((t) => [t.key, t.title]), picture: (v) => ({ prop: v }), value: r ? r.type : this.type, set: (v) => this._take(v) },
         { note: k.about },
       ];
       if (k.known || k.assumed) list.push({ note: k.known ? 'Known: ' + k.known : 'Assumed. ' + k.assumed });
@@ -611,10 +611,10 @@
       if (k.fire && !k.person) list.push({ label: 'Burns', options: [['always', 'Day and night'], ['dark', 'After dark']], value: (r ? r.burns : this.burns) || 'always', set: (v) => this._burns(v) });
       if (k.mount === 'ceiling') list.push({ label: 'Height over the floor', number: r ? this._overFloor(r) : this.over, unit: 'm', set: (v) => this._over(v) });
       if (k.mount !== 'wall' || r) list.push(
-        { label: 'Heading', keys: ', .', number: r ? r.headingDeg || 0 : this.heading, unit: '°', set: (v) => this._heading(v) });
+        { label: 'Heading', keys: '{edit.left} {edit.right}', number: r ? r.headingDeg || 0 : this.heading, unit: '°', set: (v) => this._heading(v) });
       if (r && k.mount !== 'wall') list.push({ label: 'Turn it', options: [[-90, '−90°'], [-15, '−15°'], [15, '+15°'], [90, '+90°']], value: null, set: (v) => this._heading((r.headingDeg || 0) + v) });
       list.push(
-        { label: 'Size', keys: '- =', step: 0.1, value: r ? r.scale || 1 : this.scale, text: Math.round((r ? r.scale || 1 : this.scale) * 100) + ' %', set: (v) => this._scale(v) });
+        { label: 'Size', keys: '{edit.less} {edit.more}', step: 0.1, value: r ? r.scale || 1 : this.scale, text: Math.round((r ? r.scale || 1 : this.scale) * 100) + ' %', set: (v) => this._scale(v) });
       if (!r) list.push({ label: 'Tie each next one', options: [[0, 'To nothing'], [1, 'To the building it is in']], value: this.tie ? 1 : 0, set: (v) => { this.tie = !!v; this.session.tell(); } });
       if (!r && !k.mount) list.push({ label: 'Turn each next one', options: [[0, 'The same'], [10, 'A little'], [180, 'Any way']], value: this.vary, set: (v) => { this.vary = v; this._extra = this._chance(); this.session.tell(); } });
       if (r) {
@@ -640,9 +640,9 @@
 
     help() {
       const wheel = [['Turn ' + TURN + '°', 'Wheel'], ['Turn ' + FINE + '°', 'Ctrl + wheel']];
-      if (this.draft && this._mount) return [['Place', 'Click'], ...(this._mount === 'wall' ? [] : wheel), ['Next in the list', '[ ]'], ['Take back the last', 'Ctrl+Z'], ['Put away', 'Right click']];
+      if (this.draft && this._mount) return [['Place', 'Click'], ...(this._mount === 'wall' ? [] : wheel), ['Next in the list', '{edit.before} {edit.after}'], ['Take back the last', 'Ctrl+Z'], ['Put away', 'Right click']];
       if (this.aim) return [['Place', 'Let go'], ['Aim finely', 'Ctrl'], ['Not here', 'Right click']];
-      if (this.draft) return [['Place', 'Click'], ['Place and aim', 'Press and drag'], ...wheel, ['Next in the list', '[ ]'], ['Take back the last', 'Ctrl+Z'], ['Put away', 'Right click']];
+      if (this.draft) return [['Place', 'Click'], ['Place and aim', 'Press and drag'], ...wheel, ['Next in the list', '{edit.before} {edit.after}'], ['Take back the last', 'Ctrl+Z'], ['Put away', 'Right click']];
       if (this.drag && this.drag.type === 'turn') return [['Keep it so', 'Let go'], [this.session.snap ? 'Turn finely' : 'Turn by ' + AIM + '°', 'Ctrl'], ['Back to how it was', 'Right click']];
       if (this.drag) return [['Put down', 'Let go'], ...wheel, ['Back to where it was', 'Right click']];
       return this.record ? [['Move', 'Drag'], ...(this._mount === 'wall' ? [] : [['Turn', 'Drag the ring']]), ...wheel, ['Another like it', 'N'], ['Delete', 'Del'], ['Let go of it', 'Esc']] : [];

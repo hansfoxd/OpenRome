@@ -1,0 +1,5 @@
+Fill in the attached template with the image tool, once, same size (1536 x 1024). It is a sheet of 6 material textures for a low-poly game, 3 across and 2 down. Grey only; the game dyes them.
+Style: hand-painted toy figures. Broad visible brush strokes, soft rounded shapes, light and dark tones with clear contrast, no ink outlines, no fine detail, no text, no box borders. Every box evenly filled from edge to edge and repeatable.
+Top row: tunic cloth, six broad folds straight down; mantle, broad folds slanting down to the right; short curly hair, chunky curls.
+Bottom row: long hair, chunky wavy strands straight down; leather, nearly plain with a few broad strokes; metal, nearly plain with a few soft dents and shine strokes.
+Reply only: done.

@@ -150,6 +150,8 @@
     'well kept': { std: 4, triple: 3, std_shut: 2 },
   };
   const LIFE = { shabby: { laundry: 1 / 4, planter: 0, sign: 0 }, ordinary: { laundry: 1 / 8, planter: 1 / 10, sign: 0.1 }, 'well kept': { laundry: 0, planter: 1 / 5, sign: 0.25 } };
+  /** The chance that a line is strung over an alley at a place where it could be, by the houses beside it. */
+  const STRUNG = { shabby: 0.8, ordinary: 0.6, 'well kept': 0.12 };
   const WORDS = {
     tabernae: 'Row of shops under one roof',
     shophouse: 'House over a shop',
@@ -162,6 +164,11 @@
     store_hall: 'Long storehouse',
     dock_shed: 'Quay shed',
     workshop: 'Workshop',
+  };
+  /** The text of data/history.js that tells of a kind of building: nobody knows a thing about the one house, but a good deal about its like. */
+  const HISTORY = {
+    tabernae: 'kind-shops', market: 'kind-shops', shophouse: 'kind-shops', insula: 'kind-flats', court_insula: 'kind-flats', house: 'kind-houses', domus: 'kind-houses', domus_grand: 'kind-mansions',
+    horreum: 'kind-stores', store_hall: 'kind-stores', dock_shed: 'kind-stores', horrea_court: 'kind-stores', workshop: 'kind-workshops',
   };
   const CENTRAL_WORDS = { insula: 'Brick city block', court_insula: 'Brick city block round a court', shophouse: 'Narrow brick house' };
   const FLOORS = ['', 'of one floor', 'of two floors', 'of three floors', 'of four floors', 'of five floors'];
@@ -192,6 +199,16 @@
     const t = b.type === 'workshop' && b.lot.trade && BL.TRADES[b.lot.trade];
     if (b.central && CENTRAL_WORDS[b.type]) return CENTRAL_WORDS[b.type];
     return t ? t.workshop : WORDS[b.type];
+  }
+  let told = null; // Map title -> key of data/history.js
+  /** The key of the text in data/history.js about the kind of a building of the quarters, or null. By its title, which the saved quarters (plan/districts.js) keep too. */
+  function historyOf(standin) {
+    if (!told) {
+      told = new Map();
+      for (const words of [WORDS, CENTRAL_WORDS, Rome.monumental.WORDS]) for (const type of Object.keys(words)) if (HISTORY[type]) told.set(words[type], HISTORY[type]);
+      for (const t of Object.values(BL.TRADES)) told.set(t.workshop, HISTORY.workshop);
+    }
+    return (standin && standin.category === 'building' && told.get(standin.title)) || null;
   }
   const h2 = BL.h2, rng = BL.rng, hashStr = BL.hashStr;
   function pick(weights, r) {
@@ -644,7 +661,11 @@
       for (const poly of ln.polys || []) outShapes.push({ kind: 'blocks', record: null, ring: poly, cover: false, layer: 'block' });
       if (ln.kind === 'alley') {
         for (const it of Rome.lanes.arches(res, ln)) { const p = pieceOf(...mid(it.p, it.q)); p.items.push(it); sigAdd(p, Math.round(it.p[0] * 4) ^ Math.round(it.p[1] * 4)); }
-        // item 3: a washing line strung across the alley where a house of two floors or more stands on both sides
+      }
+      {
+        // item 3: a washing line strung across where a house of two floors or more stands on both sides: often over an alley between poor
+        // houses, less often between good ones, and now and then, higher up, over a wider lane between tenements
+        const wide = ln.kind !== 'alley';
         const lr = rng(h2(hashStr(ln.id), 3, 99));
         const w2 = (ln.width || 2.7) / 2 + 0.9;
         const gi = res.grid;
@@ -652,19 +673,22 @@
           const idx = res.lotIndexCell(Math.floor(x) - gi.i0, Math.floor(z) - gi.j0);
           const lt = idx >= 0 ? res.lots[idx] : null;
           const bb = lt && lotB.get(lt.id);
-          return bb && !bb.vacant && bb.storeys >= 2 && !bb.arcade && !bb.mon ? bb : null;
+          return bb && !bb.vacant && bb.storeys >= (wide ? 3 : 2) && !bb.arcade && !bb.mon ? bb : null;
         };
         let s = 6 + lr() * 10;
         for (let k = 0, last = ln.points.length - 2; k <= last; k++) {
           const a = ln.points[k], e = ln.points[k + 1], L = dist(a, e), d = dirOf(a, e), n = [-d[1], d[0]];
           if (k) s = ln.bent ? s - dist(ln.points[k - 1], a) : 6 + lr() * 10; // round a bend the lines go on at the same distances
           for (; s < L - (ln.bent && k < last ? 0 : 4); s += 14 + lr() * 14) {
-            if (lr() > 0.6) continue;
+            const roll = lr();
+            if (roll > 0.8) continue;
             const x = a[0] + d[0] * s, z = a[1] + d[1] * s;
             const B1 = sideB(x + n[0] * w2, z + n[1] * w2), B2 = sideB(x - n[0] * w2, z - n[1] * w2);
             if (!B1 || !B2) continue;
+            const tier = [B1.tier, B2.tier].includes('shabby') ? 'shabby' : B1.tier === B2.tier ? B1.tier : 'ordinary';
+            if (roll > STRUNG[tier] * (wide ? 0.5 : 1)) continue;
             const p = pieceOf(x, z, ln.zone);
-            const it = { t: 'l', p: [x - n[0] * (w2 - 0.9), z - n[1] * (w2 - 0.9)], n, span: (w2 - 0.9) * 2, owner: ln.id, hi: Math.min(B1.storeys, B2.storeys) };
+            const it = { t: 'l', p: [x - n[0] * (w2 - 0.9), z - n[1] * (w2 - 0.9)], n, span: (w2 - 0.9) * 2, owner: ln.id, hi: Math.min(B1.storeys, B2.storeys), tier };
             p.items.push(it); nLaundry++;
             sigAdd(p, Math.round(x * 4) ^ Math.round(z * 4));
           }
@@ -786,8 +810,12 @@
 
   const PLANT = /^(foliage|bark)/; // the parts of a yard's trees, which sway (render/textures.js)
   class Emit {
-    constructor() { this.t = []; this.m = []; this.s = []; this.w = []; this.p = []; this.d = []; this.h = []; this.c = []; this.f = null; this.leafy = false; this.count = 0; this.owner = null; this.solid = true; this.tint = 0; this.btint = 0; this.bv = 0; this.bw = 0; this.stain = null; this.grime = 0; this.mark = 0; this.loose = false; }
-    tri(a, b, c, n, k) { this.t.push(this.owner, this.solid, a, b, c, n, k, this.tint, this.mark, this.loose); this.count++; }
+    constructor() { this.t = []; this.m = []; this.s = []; this.w = []; this.p = []; this.d = []; this.h = []; this.c = []; this.f = null; this.leafy = false; this.count = 0; this.owner = null; this.solid = true; this.repair = 0; this.tint = 0; this.btint = 0; this.bv = 0; this.bw = 0; this.stain = null; this.grime = 0; this.mark = 0; this.loose = false; }
+    tri(a, b, c, n, k) {
+      const mark = this.mark || (this.repair && Math.abs(n[1]) < 0.3 && Rome.textures.ages(k) ? this.repair : 0); // `repair`: the mark of the house's state of repair (REPAIR in plan/schema.js)
+      this.t.push(this.owner, this.solid, a, b, c, n, k, this.tint, mark, this.loose);
+      this.count++;
+    }
     quad(a, b, c, d, n, k) { this.tri(a, b, c, n, k); this.tri(a, c, d, n, k); }
     /** A plume of smoke from (x, y, z): kind 'oven', 'kiln' (world/emitters.js). Drawn as particles, no triangles. */
     smoke(x, y, z, kind) { this.s.push([x, y, z, kind]); }
@@ -830,7 +858,7 @@
         const n = T[i + 5];
         let base = surf(T[i + 6]);
         const tn = T[i + 7];
-        if (tn) base = tintedSurf(tinted, base, T[i + 6] + '|' + tn, tintRgb(tn));
+        if (tn) base = tn[3] ? tintedSurf(tinted, base, T[i + 6] + '|' + tn[3], tn) : tintedSurf(tinted, base, T[i + 6] + '|' + tn, tintRgb(tn)); // washing has shades of its own (world/washing.js)
         mb.tri(T[i + 2], T[i + 3], T[i + 4], n[0], n[1], n[2], base, grade);
         if (i % (STEP * 10) === (STEP - 1) * 10) yield;
       }
@@ -1199,7 +1227,7 @@
               if ((tr || kind === 'shop') && !joins) ownAwn = SL.fit(E, F, kind, { h, xm: om, hw, x0: sx0, x1: sx1, fy, deep, roomOk, mark, R: REVEAL, street, cls, drop, sunk, yG: F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, D, r: rng(h2(b.seed, wi * 64 + k * 8 + i, 311)), lifeK, b, top: eaves });
               const yG = F.arc ? fy + 0.02 : H(gp[0], gp[1]) + 0.05, at = F.P(om, fy, 0);
               if (tr && tr.furnish) { E.mark = mark; tr.furnish(E, SL.faceCtx(F), { h, x0: own ? own.x0 : x0 + 0.2, x1: own ? own.x1 : x1 - 0.2, fy, deep, roomOk, R: REVEAL, yG, top: y1, seed: b.seed }); E.mark = 0; E.solid = true; }
-              else if (roomOk && street && !sunk && drop < 0.45) E.spot({ t: 'shop', kind, x: at[0], y: fy, z: at[2], dx: F.o[0], dz: F.o[1], hw, deep: REVEAL + deep, g: yG, late: !dark.shutter });
+              else if (roomOk && street && !sunk && drop < 0.45) E.spot({ t: 'shop', kind, x: at[0], y: fy, z: at[2], dx: F.o[0], dz: F.o[1], hw, deep: REVEAL + deep, g: yG, late: !dark.shutter, bar: base === 'bar' && !joins ? Math.min(ox + 0.1, sx1 - 0.25 - SL.COUNTER) - h.x0 : undefined });
               const hood = !ownAwn && !F.arc && (kind === 'shop' || base === 'bar') && street && fr() < 0.2 * Math.min(3, lot.shops || 1);
               if (hood) E.model(K20, 'awning_0300', F.P(ox, H(gp[0], gp[1]), 0.05), F.e, F.o, [sc, alley ? 0.5 : 1, 1], false); // in an alley its poles keep to the wall
               const relief = D.life && street && fr() < life.sign * lifeK;
@@ -1225,8 +1253,9 @@
           } else if (kind === 'stair' && D.fittings && bays[i].flight) {
             const h = { x0: xm - FLIGHT.w / 2, x1: xm + FLIGHT.w / 2, y0: floorY, y1: floorY + FLIGHT.head, noSill: true };
             panel(E, F, x0, x1, y0, y1, groundKey, [h], gBands);
-            const from = E.t.length / 10, end = streetStair(E, F, h);
-            if (Rome.flats) stairs.push({ wi, k, i, F, h, from, end, to: E.t.length / 10 });
+            const from = E.t.length / 10, end = streetStair(E, F, h), leaf = E.t.length / 10;
+            stairDoor(E, F, h, STAIR_WOOD[(h2(b.seed, 61, 3) >>> 0) % STAIR_WOOD.length]);
+            if (Rome.flats) stairs.push({ wi, k, i, F, h, from, end, leaf, to: E.t.length / 10 });
             if (b.fin.name === 'brick_bare') E.model(K09, 'win_arch', F.P(h.x0 - 0.1, h.y1, 0), F.e, F.o, [(FLIGHT.w + 0.2) / 1.1, 1, 1.5], false, swap);
             else E.model(K09, 'shop_lintel_0300', F.P(h.x0, h.y1 - 2.9, 0), F.e, F.o, [FLIGHT.w / 3, 1, 1], false, swap);
             const drop = b.streetFloor !== null ? 0 : floorY - H(F.S[0] + F.e[0] * xm + F.o[0] * 0.8, F.S[1] + F.e[1] * xm + F.o[1] * 0.8);
@@ -1274,7 +1303,7 @@
               if (px + pw < x1 - 0.1 && py + ph < y1 - 0.1) inlay = { x0: px, x1: px + pw, y0: py, y1: py + ph, key: b.patches[Math.floor(fr() * b.patches.length)] };
             } else if (tier === 'ordinary' && fr() < 0.1) {
               const pw = 0.8 + fr(), ph = 0.6 + fr() * 0.6, px = x0 + 0.3, py = floorY + 1.4;
-              if (px + pw < x1 - 0.1 && py + ph < y1 - 0.1) inlay = { x0: px, x1: px + pw, y0: py, y1: py + ph, key: 'plaster_patch' };
+              if (px + pw < x1 - 0.1 && py + ph < y1 - 0.1 && /^(plaster|stucco)/.test(groundKey)) inlay = { x0: px, x1: px + pw, y0: py, y1: py + ph, key: 'plaster_patch' }; // plaster is mended with plaster; on bare brick it would be a white spot
             }
             panel(E, F, x0, x1, y0, y1, groundKey, null, gBands, inlay);
             const altar = street && altarAt(F, x0, x1); // a shrine of the Lares stands against this bay (world/edgefill.js)
@@ -1346,9 +1375,9 @@
               const bare = E.count;
               if (D.life && street) {
                 const h = holes[0];
-                if (fr() < life.laundry * lifeK) Rome.washing.pole(E, F, (h.x0 + h.x1) / 2, h.y0, rng(h2(b.seed, wi * 64 + k * 8 + s, 700 + i)));
+                if (fr() < life.laundry * lifeK) Rome.washing.pole(E, F, (h.x0 + h.x1) / 2, h.y0, rng(h2(b.seed, wi * 64 + k * 8 + s, 700 + i)), { tier, open: kind !== 'std_shut' });
                 else if (fr() < life.planter * lifeK) E.model(K09B, 'planter', F.P((h.x0 + h.x1) / 2, h.y0, 0.05), F.e, F.o, [1, 1, 1], false);
-                else if (i < n - 1) { const sr = rng(h2(b.seed, wi * 64 + k * 8 + s, 900 + i)); if (sr() < life.laundry * lifeK * 0.8) SL.windowLine(E, F, xm, xm + bw, h.y1 - 0.05, sr); }
+                else if (i < n - 1) { const sr = rng(h2(b.seed, wi * 64 + k * 8 + s, 900 + i)); if (sr() < life.laundry * lifeK * 0.8) SL.windowLine(E, F, xm, xm + bw, h.y1 - 0.05, sr, tier); }
               }
               if (street) {
                 for (const h of holes) E.nook(F, (h.x0 + h.x1) / 2, h.y0, hw, hh, { t: 'window', tier, up: s, busy: (E.count > bare && h === holes[0]), shut: kind === 'std_shut' });
@@ -1531,23 +1560,58 @@
     return [{ x0: xm - s[0] / 2, x1: xm + s[0] / 2, y0: y0 + s[2], y1: y0 + s[2] + s[1] }];
   }
 
-  const FLIGHT = { w: 1.2, head: 2.7, n: 11, rise: 0.2, going: 0.28 };
-  /** The flight behind an open street door: travertine steps between two walls, up to a dark landing. Returns the triangles that shut it off, [from, to]: its ceiling and the wall at its end. */
+  const FLIGHT = { w: 1.2, head: 2.7, n: 10, rise: 0.2, going: 0.28, foot: 0.25, landing: 0.33, room: 2.4 };
+  const FLIGHT_DEEP = FLIGHT.foot + FLIGHT.n * FLIGHT.going + FLIGHT.landing; // m from the wall of the house to the wall at the head of the stair
+  /** The wood of the door up there, one a house: [key, the shade of its boards by turns, that of its frame]. A shade is a multiplier with a name of its own (`Emit.tint`). */
+  const STAIR_WOOD = [
+    ['timber', [[1.12, 1.1, 1.06, 'leafA'], [1, 0.98, 0.95, 'leafB']], [0.72, 0.7, 0.68, 'leafC']],
+    ['timber', [[0.7, 0.66, 0.62, 'leafD'], [0.62, 0.58, 0.55, 'leafE']], [0.95, 0.92, 0.88, 'leafF']],
+    ['wood_weathered', [[1.15, 1.17, 1.2, 'leafG'], [1.03, 1.05, 1.08, 'leafH']], [0.7, 0.7, 0.7, 'leafI']],
+  ];
+
+  /** A shut plank door in a frame on the wall at the head of a street stair: three boards on two battens, and an iron ring. Flat faces, one before the other. */
+  function stairDoor(E, F, h, [key, boards, frame]) {
+    const y0 = h.y0 + FLIGHT.n * FLIGHT.rise, xm = (h.x0 + h.x1) / 2, W = 0.45, H = 1.95, JAMB = 0.1, AO = 0.5, was = [E.tint, E.solid];
+    const P = (x, y, out, ao) => { const q = F.P(xm + x, y0 + y, out - FLIGHT_DEEP); q[3] = ao; return q; };
+    const flat = (xa, xb, ya, yb, out, k, ao) => E.quad(P(xa, ya, out, ao), P(xb, ya, out, ao), P(xb, yb, out, ao), P(xa, yb, out, ao), F.n, k);
+    const ex = [F.e[0], 0, F.e[1]], nex = [-F.e[0], 0, -F.e[1]], front = 0.1;
+    E.solid = false; // the wall behind it is
+    E.tint = frame;
+    flat(-W, W, 0, H, 0.03, key, 0.12); // the dark between the boards
+    for (const s of [-1, 1]) {
+      const a = s * W, c = s * (W + JAMB);
+      flat(Math.min(a, c), Math.max(a, c), 0, H + JAMB, front, key, AO);
+      E.quad(P(a, 0, front, AO), P(a, H, front, AO), P(a, H, 0.03, 0.3), P(a, 0, 0.03, 0.3), s < 0 ? ex : nex, key);
+    }
+    flat(-W, W, H, H + JAMB, front, key, AO);
+    E.quad(P(-W, H, front, AO), P(W, H, front, AO), P(W, H, 0.03, 0.3), P(-W, H, 0.03, 0.3), [0, -1, 0], key);
+    const board = (2 * W) / 3;
+    for (let i = 0; i < 3; i++) { E.tint = boards[i % 2]; flat(-W + i * board + 0.006, -W + (i + 1) * board - 0.006, 0.015, H - 0.01, 0.05, key, AO); }
+    E.tint = frame;
+    for (const y of [0.3, 1.5]) flat(-W + 0.03, W - 0.03, y, y + 0.13, 0.07, key, AO);
+    E.tint = 0;
+    flat(0.27, 0.35, 0.98, 1.1, 0.07, 'cartIron', AO);
+    const N = 6, ring = (i, r) => P(0.31 + r * Math.sin((i * 2 * Math.PI) / N), 0.96 + r * Math.cos((i * 2 * Math.PI) / N), 0.085, AO);
+    for (let i = 0; i < N; i++) E.quad(ring(i, 0.055), ring(i, 0.08), ring(i + 1, 0.08), ring(i + 1, 0.055), F.n, 'cartIron');
+    [E.tint, E.solid] = was;
+  }
+
+  /** The flight behind an open street door: travertine steps between two walls, up to a small landing. Returns the triangles that shut it off, [from, to]: its ceiling, of boards, and the wall at its end. */
   function streetStair(E, F, h) {
-    const { n, rise, going } = FLIGHT, foot = 0.25, deep = foot + n * going + 0.05, top = h.y0 + n * rise + 2.2, wall = 'plaster_cream';
+    const { n, rise, going, foot, landing } = FLIGHT, deep = FLIGHT_DEEP, top = h.y0 + n * rise + FLIGHT.room, wall = 'plaster_cream';
     const P = (x, y, o, ao) => { const q = F.P(x, y, -o); q[3] = ao; return q; };
     const quad = (a, b, c, d, nr, key) => E.quad(P(...a), P(...b), P(...c), P(...d), nr, key);
     const ex = [F.e[0], 0, F.e[1]], nex = [-F.e[0], 0, -F.e[1]], up = [0, 1, 0], { x0, x1, y0, y1 } = h;
     quad([x0, y0, 0, 0.7], [x0, y1, 0, 0.7], [x0, top, deep, 0.3], [x0, y0, deep, 0.3], ex, wall);
     quad([x1, y0, 0, 0.7], [x1, y1, 0, 0.7], [x1, top, deep, 0.3], [x1, y0, deep, 0.3], nex, wall);
     const end = E.t.length / 10;
-    quad([x0, y1, 0, 0.7], [x1, y1, 0, 0.7], [x1, top, deep, 0.3], [x0, top, deep, 0.3], [0, -1, 0], wall);
+    quad([x0, y1, 0, 0.45], [x1, y1, 0, 0.45], [x1, top, deep, 0.25], [x0, top, deep, 0.25], [0, -1, 0], 'timber'); // pale plaster would glow here with the light thrown up from the street
     quad([x0, y0 + n * rise, deep, 0.3], [x1, y0 + n * rise, deep, 0.3], [x1, top, deep, 0.3], [x0, top, deep, 0.3], F.n, wall);
     quad([x0, y0, 0, 0.85], [x1, y0, 0, 0.85], [x1, y0, foot, 0.85], [x0, y0, foot, 0.85], up, 'travertine');
     for (let i = 0; i < n; i++) {
-      const o = foot + i * going, y = y0 + (i + 1) * rise, ao = 0.85 - 0.045 * i;
+      const o = foot + i * going, y = y0 + (i + 1) * rise, ao = 0.85 - 0.045 * i, back = o + going + (i === n - 1 ? landing : 0);
       quad([x0, y - rise, o, ao], [x1, y - rise, o, ao], [x1, y, o, ao], [x0, y, o, ao], F.n, 'travertine');
-      quad([x0, y, o, ao], [x1, y, o, ao], [x1, y, o + going, ao], [x0, y, o + going, ao], up, 'travertine');
+      quad([x0, y, o, ao], [x1, y, o, ao], [x1, y, back, ao], [x0, y, back, ao], up, 'travertine');
     }
     return [end, end + 4];
   }
@@ -1707,8 +1771,8 @@
         const bays = kinds.map((kind, i) => {
           const x0 = joints[i], x1 = joints[i + 1], xm = (x0 + x1) / 2, id = wi * 64 + k * 8 + i;
           if (kind === 'stair' && street) {
-            const run = FLIGHT.n * FLIGHT.going + 0.4;
-            if (wingDepth(w, k) <= FLIGHT.n * FLIGHT.going + 1 || rng(h2(b.seed, id, 523))() < STAIR_SHUT || !free(F, xm - FLIGHT.w / 2, xm + FLIGHT.w / 2, run - REVEAL)) return { flight: false };
+            const run = FLIGHT_DEEP + 0.1;
+            if (wingDepth(w, k) <= FLIGHT_DEEP + 0.7 || rng(h2(b.seed, id, 523))() < STAIR_SHUT || !free(F, xm - FLIGHT.w / 2, xm + FLIGHT.w / 2, run - REVEAL)) return { flight: false };
             taken.push(quad(F, xm - FLIGHT.w / 2, xm + FLIGHT.w / 2, 0, run));
             return { flight: true };
           }
@@ -2138,7 +2202,7 @@
       E.model(K09B, (b.seed >> 3) % 2 ? 'roof_hut' : 'pergola', [c[0], top, c[1]], dirOf(ring[0], ring[1]), w.faces[0].o, [1, 1, 1], true);
     } else if (D.life && D.fittings && w.role === 'front' && (b.seed % 3) === 0 && dist(ring[0], ring[1]) > 4.5) {
       // washing on the terrace
-      SL.yardProp(E, 'washline', Rome.geom.centroid(ring), dirOf(ring[0], ring[1]), w.faces[0].o, top, rng(h2(b.seed, 55, 2)));
+      SL.yardProp(E, 'washline', Rome.geom.centroid(ring), dirOf(ring[0], ring[1]), w.faces[0].o, top, rng(h2(b.seed, 55, 2)), null, b.tier);
     }
     void sg;
   }
@@ -2514,7 +2578,7 @@
         // generated props stay below the eaves of their own building (a rack on a hillside yard must not stand over a low roof)
         const top = b.wings && b.wings.length ? Math.max(...b.wings.map((w2) => w2.eaves || 0)) : Infinity;
         const gy = H(p[0], p[1]) + LIFT - 0.02;
-        if (gy + 2.2 <= top) SL.yardProp(E, def[1], p, a, ay, gy, r, H);
+        if (gy + 2.2 <= top) SL.yardProp(E, def[1], p, a, ay, gy, r, H, b.tier);
         return;
       }
       E.solid = !!def[4];
@@ -2798,13 +2862,14 @@
     E.mark = 0;
   }
 
-  /** Item 3: a washing line across an alley (world/washing.js), above the first floor. */
+  /** Item 3: a washing line across an alley or a lane (world/washing.js), from window to window above the first floor or higher, seldom level. */
   function drawLaundry(E, it, terrain) {
     const H = (x, z) => terrain.meshHeightAt ? terrain.meshHeightAt(x, z) : terrain.heightAt(x, z);
     const ax = [it.n[0] * 1, it.n[1] * 1];
-    const y = Math.max(H(it.p[0], it.p[1]), H(it.p[0] + ax[0] * it.span, it.p[1] + ax[1] * it.span)) + (it.hi >= 3 ? 6.2 : 5.4);
+    const r = rng(h2(Math.round(it.p[0] * 10) + 65536, Math.round(it.p[1] * 10) + 65536, 701)), up = Math.floor(r() * Math.min(3, it.hi - 1)); // how many floors above the first
+    const y = Math.max(H(it.p[0], it.p[1]), H(it.p[0] + ax[0] * it.span, it.p[1] + ax[1] * it.span)) + 4.9 + r() * 0.6 + up * 3.2, rise = (r() - 0.5) * 0.7;
     E.owner = it.owner;
-    Rome.washing.line(E, SL.frameCtx(it.p, ax, [-ax[1], ax[0]]), 0, it.span, 0, y, rng(h2(Math.round(it.p[0] * 10) + 65536, Math.round(it.p[1] * 10) + 65536, 701)));
+    Rome.washing.line(E, SL.frameCtx(it.p, ax, [-ax[1], ax[0]]), 0, it.span, 0, y - rise / 2, r, { tier: it.tier, rise });
   }
 
   /** The bare plot of a building that was cleared away by hand (world/massing.js `weeded`): the ground was cut under its wings and its court. */
@@ -2865,7 +2930,13 @@
     for (const it of piece.items) {
       if (E.count > cap) return null;
       if (E.count - last > STEP) { last = E.count; yield; }
-      if (it.t === 'b') { it.b.res = res; (it.b.mon ? Rome.monumental.draw : drawBuilding)(E, it.b, terrain, D); E.tint = E.btint = 0; E.stain = null; }
+      if (it.t === 'b') {
+        it.b.res = res;
+        E.repair = Rome.schema.REPAIR[it.b.mon ? 'well kept' : it.b.tier] || 0;
+        (it.b.mon ? Rome.monumental.draw : drawBuilding)(E, it.b, terrain, D);
+        E.repair = E.tint = E.btint = 0;
+        E.stain = null;
+      }
       else if (it.t === 'l') { if (D.life && !D.far) drawLaundry(E, it, terrain); }
       else if (it.t === 'v') { it.b.res = res; drawVacant(E, it.b, terrain, D); }
       else if (it.t === 'a') { if (!D.far) Rome.lanes.drawArch(E, it, terrain); }
@@ -2885,6 +2956,6 @@
 
   /** What world/monumental.js (K38) builds with. */
   const kit = { brickOf, tileOf, PITCH, OVERHANG, WRITTEN, faceOf, rect, panel, reveal, room, box, steps, walkSteps, passage, roof, yard, frameOf, fbox, column, wingDepth, roomsOf, quadsMeet, ROOM_LEAST, classify, outward, offsetRing, quadWidth, h2, rng, pick, dist, lerp2 };
-  Rome.blockfill = { phase: 'early', index, indexSteps, draw, drawSteps, measure, floorAt, CAP, WORDS, FINISHES, ROOFS, WING, kit, streetWalls };
+  Rome.blockfill = { phase: 'early', index, indexSteps, draw, drawSteps, measure, floorAt, CAP, WORDS, historyOf, FINISHES, ROOFS, WING, kit, streetWalls };
   if (Rome.derived) Rome.derived.register('blocks', Rome.blockfill);
 })(window.Rome);

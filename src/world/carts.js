@@ -114,11 +114,18 @@
 
   const BUILT = new Set(['dense', 'ordinary', 'industrial', 'patrician']);
 
+  /** The same, with the great squares and monuments, and the thinly built quarters inside the city: all but the outskirts. */
+  const CITY = new Set([...BUILT, 'central', 'monumental', 'sparse']);
+
   /** { dist(x, z): metres to the nearest built-up ground (0 inside), isBuilt(x, z) } from the plan's zones. */
-  function builtUp(plan) {
-    if (plan._builtUp && plan._builtUp.records === plan._records) return plan._builtUp;
+  const builtUp = (plan) => groundOf(plan, '_builtUp', BUILT);
+  /** The same for the whole city, its monuments too (`CITY`): where those go about who belong in its streets only (world/processions.js). */
+  const cityOf = (plan) => groundOf(plan, '_cityGround', CITY);
+
+  function groundOf(plan, key, sorts) {
+    if (plan[key] && plan[key].records === plan._records) return plan[key];
     const rings = [];
-    for (const n of plan.records('neighbourhoods')) if (BUILT.has(n.density) && n.polygon) rings.push(n.polygon);
+    for (const n of plan.records('neighbourhoods')) if (sorts.has(n.density) && n.polygon) rings.push(n.polygon);
     for (const r of plan.records('regions')) if (r.density && r.density !== 'low' && r.polygon) rings.push(r.polygon);
     const boxes = rings.map((p) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return [x0, z0, x1, z1]; });
     const dist = (x, z) => {
@@ -132,7 +139,7 @@
       return best;
     };
     const out = { records: plan._records, dist, isBuilt: (x, z) => dist(x, z) <= settings.buffer };
-    plan._builtUp = out;
+    plan[key] = out;
     return out;
   }
 
@@ -571,5 +578,5 @@
     }
   }
 
-  Rome.carts = { build, laneAt, yardDefs: (plan, terrain) => { build(plan, terrain); return plan._carts.yardDefs; }, yardMap, YARD_PARTS, scan, builtUp, groundTaken, outskirtsRoutes, settings, Vehicle, Parked, yardFill, isDay };
+  Rome.carts = { build, laneAt, yardDefs: (plan, terrain) => { build(plan, terrain); return plan._carts.yardDefs; }, yardMap, YARD_PARTS, scan, builtUp, cityOf, groundTaken, outskirtsRoutes, settings, Vehicle, Parked, yardFill, isDay };
 })(window.Rome);

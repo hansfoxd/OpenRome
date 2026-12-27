@@ -59,11 +59,15 @@
     /** And how often they go where somebody is already, within `beside` metres, so that there is someone to talk to. */
     company: 0.6,
     beside: 5,
+    /** The share of the guests of a popina who eat at their table or at the bar. */
+    eats: 0.6,
   };
 
   // roles of a crowd row (render/crowd.js): what the figure wears and how it holds itself
   const TOWEL = 5, POSE = { sit: 6, lie: 7, sleep: 11 }, SEATED = 8, ASLEEP = 11;
   const PREFIX = 'bather:';
+  /** Where the guests of a popina eat (`talk` of a place), and out of what. */
+  const MEALS = new Set(['table', 'bar']), BOWL = Rome.schema.CLOTHES.HANDS.indexOf('bowl');
 
   /** The ways and places of one building, in the world. */
   class House {
@@ -296,9 +300,16 @@
 
     _row(seg, at, kind) {
       const w = this._wears(), towel = w.role === TOWEL;
-      this.look = w.look;
-      this.misc = [this.phase, 0, shade(seg), POSE[kind] ? (towel || POSE[kind] === ASLEEP ? POSE[kind] : SEATED) : w.role];
-      return { seg, at, look: this.look, misc: this.misc };
+      const eats = this.settled && !!this.house.tavern && !!this.spot && MEALS.has(this.spot.talk) && !this.spot.keep && !this.dress[2] && (this.phase * 313.7) % 1 < settings.eats;
+      const misc = [this.phase + (eats ? Rome.mouths.turns('eat', 'chew') : 0), 0, shade(seg), POSE[kind] ? (towel || POSE[kind] === ASLEEP ? POSE[kind] : SEATED) : w.role];
+      const r = { seg, at };
+      if (!this.began || w.look !== this.look || misc.some((v, i) => v !== this.misc[i])) { // only then: it stills the hands and the mouth of one who speaks (Crowd.gesture)
+        this.began = true;
+        this.look = r.look = w.look;
+        this.misc = r.misc = misc;
+        if (eats) r.dress = [this.dress[0], this.dress[1], BOWL, this.dress[3]];
+      }
+      return r;
     }
   }
 

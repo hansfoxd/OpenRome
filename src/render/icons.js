@@ -20,7 +20,9 @@
     funerary: 'M12 2.5a6 6 0 0 0-6 6V21h12V8.5a6 6 0 0 0-6-6zM11 7h2v3h3v2h-3v5h-2v-5H8v-2h3z', // headstone with cross
     commemorative: 'M7.5 3h9v2.5h-9zM9.5 6.5h5V18h-5zM7 19h10v3H7z', // column
     popina: 'M2.5 11.5h19a9.5 8 0 0 1-6 7.4V21h-7v-2.1a9.5 8 0 0 1-6-7.4zM7.8 3c1.7 1.5-.8 2.7.7 4.2.5.6.4 1.4 0 2.3h-1.7c.6-1.6-1.2-2-.8-3.8.2-1.1 1-1.8 1.8-2.7zM12 3c1.7 1.5-.8 2.7.7 4.2.5.6.4 1.4 0 2.3h-1.7c.6-1.6-1.2-2-.8-3.8.2-1.1 1-1.8 1.8-2.7zM16.2 3c1.7 1.5-.8 2.7.7 4.2.5.6.4 1.4 0 2.3h-1.7c.6-1.6-1.2-2-.8-3.8.2-1.1 1-1.8 1.8-2.7z', // steaming bowl: an eating house, not a use but the `icon` of its record
+    lupanar: 'M2 12.5c2.2-.6 4.2-.2 5.6 1h9.2c.4-2.6 4.7-2.6 4.7.8 0 3-2.9 4.2-5.4 3.8-1.5 1.4-3.3 1.9-5.1 1.9-4.2 0-6.6-2.6-9-7.5zM8 20.5h6V22H8zM5 11.6C2.2 10.8 1.6 8 3.2 5.9c.4.9.9 1.2 1.4 1.1C4.3 4.8 5.3 2.8 7.2 1.5 7 3.9 9.3 5.4 8.9 8.4 8.7 10.3 7.2 11.6 5 11.6z', // oil lamp with its flame: a brothel (K70), the `icon` of its record too
     // not uses of a monument
+    latrine: 'M2 5h20v14h-4.3v-6.2a2.6 2.6 0 1 0-2.4 0V19H8.7v-6.2a2.6 2.6 0 1 0-2.4 0V19H2z', // a bench with two seats: the public latrines (world/publicrooms.js)
     marker: 'M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z', // star: the person's own markers (ui/usermarks.js)
     painting: 'M2 4h20v16H2zM4.5 6.5v11h15v-11zM5.5 16.5l4.5-6 3 3.5 2-2.2 3.5 4.7zM15.5 7.8a1.4 1.4 0 1 0 .1 0z', // framed picture: the way to a painting from afar (ecs/systems/paintings.js)
     travel: 'M5 2.5h2.2V22H5zM8.4 3.5H21l-3.6 4.6L21 12.7H8.4z', // flag: the travel marker (ui/travelmark.js)
@@ -38,7 +40,7 @@
   const FALLBACK = 'civic';
   const STEM = 'M6.6 13.3C8.6 10.6 11 8.9 13.6 8.6C15 8.5 15.3 9.6 14.9 11L12.9 18C12.6 19.1 13.1 19.4 13.9 18.9C15 18.2 16 17.2 16.9 16.1L17.7 16.9C15.8 19.6 13.5 21.6 11.2 21.7C9.4 21.8 8.8 20.6 9.3 18.8L11.2 12.2C11.4 11.4 11.1 11.1 10.4 11.5C9.4 12.1 8.4 13 7.5 14.1Z'; // a cursive i without its dot
   /** Names in the legend (ui/iconlegend.js) of the icons that are not a kind of place in the travel menu (plan/places.js GROUPS). */
-  const TITLES = { popina: 'Eating houses', games: 'Arena games', races: 'Chariot races', shows: 'Theatre shows', dice: 'Dice games', history: 'Moments of history', painting: 'Paintings' };
+  const TITLES = { popina: 'Eating houses', games: 'Arena games', races: 'Chariot races', shows: 'Theatre shows', dice: 'Dice games', history: 'Moments of history', painting: 'Paintings', latrine: 'Latrines', lupanar: 'Brothels' };
 
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   const cache = new Map();

@@ -5,7 +5,6 @@
 (function (Rome) {
   'use strict';
 
-  const KEY = 'KeyU';
   const DIR = 'src/tours/';
   const FILES = ['data/city/tours.js'].concat(['model', 'store', 'render/games', 'render/stage', 'show', 'ui/menu', 'ui/player', 'ui/timeline', 'ui/overlay', 'ui/inspector', 'ui/editor', 'mode'].map((f) => DIR + f + '.js'));
 
@@ -13,7 +12,7 @@
   button.id = 'tours-open';
   button.type = 'button';
   button.title = 'Fly along a guided tour, or make one';
-  button.innerHTML = 'Guided tours <kbd>U</kbd>';
+  button.innerHTML = 'Guided tours <kbd>' + Rome.keys.label('tours') + '</kbd>';
   document.getElementById('side').prepend(button);
 
   let loading = null;
@@ -51,7 +50,7 @@
   }
   button.addEventListener('click', () => { button.blur(); open(); });
   window.addEventListener('keydown', (e) => {
-    if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || Rome.Input.typing(e)) return;
+    if (!Rome.keys.hit(e, 'tours') || Rome.Input.typing(e)) return;
     open();
   });
 })(window.Rome);

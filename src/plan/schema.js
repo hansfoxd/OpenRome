@@ -145,7 +145,7 @@
     'commercial', 'funerary', 'commemorative',
   ];
   /** Icons for landmarks that are to be told from others of the same use (render/icons.js). */
-  const LANDMARK_ICONS = ['popina'];
+  const LANDMARK_ICONS = ['popina', 'lupanar'];
   /** Longest description that fits under the crosshair on one or two lines. */
   const DESCRIPTION_LENGTH = 140;
   /**
@@ -230,6 +230,7 @@
         { key: 'width', label: 'Width (m)', type: 'number', min: 0.5, required: true },
         { key: 'kind', label: 'Kind of road', type: 'select', options: ROAD_KINDS, hint: 'Blank is a vicus' },
         { key: 'paving', label: 'Paving', type: 'select', options: PAVINGS },
+        { key: 'busy', label: 'How much a rural road is used (0 to 1)', type: 'number', min: 0, max: 1, hint: 'For a road of plain earth. 0 or blank: two ruts with grass between them. 0.5: worn bare in patches. 1: bare earth from side to side' },
         { key: 'bank', label: 'Ground eased out beside it over (m)', type: 'number', min: 4, max: 60, hint: 'How far the ground beside the street takes to come back to the lie of the land. Blank is 12' },
         { key: 'levels', label: 'Heights along it', type: 'json',
           hint: '[[0, 26.5], [32, 25], [134, 33]] : metres from its start, metres above the sea. The street has these heights from the first place named to the last, on a wall of its own if the ground beside it lies lower. Blank: an even way over the ground there is (tools/ground.js)' },
@@ -260,7 +261,7 @@
         { key: 'pad', label: 'Levelled ground (ellipse, m)', type: 'json', hint: '{"a": 100, "b": 80, "level": 22.7, "blend": 60} (add "shape": "rect" for a walled platform, "footprint": true to also cut the ground to the model\'s real outline)' },
         { key: 'bridge', label: 'Bridge over the river (m)', type: 'json', hint: '{"length": 150, "width": 10.9, "landing": {"end": 1, "offset": 24, "width": 12}} : the model runs along its heading; the river quays (K30) keep clear of its length and width, and with `landing` build wide steps and a ramp on the bank at the +Y end (end 1) or -Y end (-1), `offset` m to the left of its axis' },
         { key: 'walk', label: 'Walkable decks for the crowd', type: 'json',
-          hint: '{"decks": [{"level": 53.65, "ring": [[x, z], ...], "blocked": [[x0, z0, x1, z1], ...], "looks": [[x, z], ...], "stairs": [[[x, z, y], ...top to foot]]}]} in plan coordinates: people wander the ring outside the blocked rectangles (or outlines, [[x, z], ...]), stop to look at the looks, and use a stair to a street that ends within 9 m of its foot (world/crowdgen.js)' },
+          hint: '{"decks": [{"level": 53.65, "ring": [[x, z], ...], "blocked": [[x0, z0, x1, z1], ...], "looks": [[x, z], ...], "stairs": [[[x, z, y], ...top to foot]], "widths": [10]}]} in plan coordinates: people wander the ring outside the blocked rectangles (or outlines, [[x, z], ...]), stop to look at the looks, and use a stair to a street that ends within 9 m of its foot (world/crowdgen.js). With `widths`, one for each stair, tools/ground.js brings the ground to the foot of the stairs' },
         { key: 'approach', label: 'Way in from the street', type: 'json',
           hint: '[[x, z], ...] in plan coordinates, from a point on the street to one inside the door: tools/walk_check.js walks it, so a change to the ground, a street or the model that shuts the way is noticed' },
         { key: 'clearMargin', label: 'Kept clear round it (m)', type: 'number', min: -1, max: 30,
@@ -590,6 +591,8 @@
   const PAINTABLE = 0.25;
   /** The mark of the ground of a lane, which paint may replace too: the shader draws its surface (world/lanes.js, render/textures.js). */
   const LANE_GROUND = 0.33;
+  /** The marks of the outer walls of a house by its state of repair, clear of the two above; the shader wears them by it (`romeAged` in render/textures.js). A wall without one is that of a monument, which is looked after. */
+  const REPAIR = { 'well kept': 0.04, ordinary: 0.08, shabby: 0.12 };
   KINDS.groundpaint = {
     label: 'Painted ground', plural: 'Painted ground', prefix: 'gp', category: 'ground',
     title: (r) => 'Painted ground, tile ' + r.col + ', ' + r.row,
@@ -614,7 +617,10 @@
     HEADS: ['short hair', 'full hair', 'beard', 'bald', 'bald with a beard', 'felt cap', 'straw hat', 'hood', 'hair in a bun', 'waved hair', 'veil', 'headscarf', 'high braids', 'ponytail', 'pointed cap', 'wreath', 'helmet', 'crested helmet',
       'wolf skin', 'long hair and moustache', 'shaved', 'leather cap', 'turban', 'ancestor mask', 'bridal veil', 'loose hair'],
     HANDS: ['nothing', 'lantern', 'load on the back', 'basket', 'jar on the head', 'amphora', 'stick', 'scroll', 'crate', 'tool on the shoulder', 'yoke', 'bucket', 'shield and spear', 'standard', 'vine stick', 'tray on the head', 'bundle', 'staff',
-      'sword', 'rods', 'writing tablet', 'hoe', 'torch', 'double pipe', 'bier', 'bier pole', 'incense box', 'dish', 'axe', 'pedlar tray', 'litter', 'litter pole', 'nuts', 'hoop', 'wreck board', 'shield before', 'shield overhead', 'shield to the right', 'shield to the left', 'wooden sword'],
+      'sword', 'rods', 'writing tablet', 'hoe', 'torch', 'double pipe', 'bier', 'bier pole', 'incense box', 'dish', 'axe', 'pedlar tray', 'litter', 'litter pole', 'nuts', 'hoop', 'wreck board', 'shield before', 'shield overhead', 'shield to the right', 'shield to the left', 'wooden sword', 'oar',
+      'hammer', 'knife', 'ladle', 'jug and cup', 'wiping cloth', 'cloth to fold', 'scales', 'shoe and hammer', 'mallet and chisel', 'stirring pole', 'plane', 'open scroll', 'pot', 'dough', 'bowl', 'garland', 'paddle to the right', 'paddle to the left', 'steering paddle'],
+    /** What they can be at (render/tasks.js, in the same order). */
+    TASKS: ['knead', 'stir', 'pour', 'wipe', 'fold', 'weigh', 'hammer', 'chop', 'carve', 'stitch', 'plane', 'paddle', 'tread', 'trim', 'read', 'shape', 'buy', 'eat', 'point'],
     /** Rows of the same tables that no character can be given: somebody in a litter, a boy with his hoop, a ball in the air, and no head at all. */
     FIGURES: ['in a litter', 'tunic and hoop', 'ball'], HEADLESS: ['no head'],
     TRIMS: ['none', 'narrow stripes', 'broad stripes', 'hem', 'stripes and hem', 'patched', 'checked', 'banded'],
@@ -636,6 +642,7 @@
       { key: 'garment', label: 'Garment', type: 'select', options: CLOTHES.GARMENTS, hint: 'In place of the plain one' },
       { key: 'head', label: 'Hair or hat', type: 'select', options: CLOTHES.HEADS },
       { key: 'holds', label: 'Holds', type: 'select', options: CLOTHES.HANDS.slice(2) },
+      { key: 'does', label: 'Does', type: 'select', options: CLOTHES.TASKS, hint: 'What the hands are at while they stand. Give them the thing for it under Holds, such as a ladle to stir with' },
       { key: 'trim', label: 'Decoration', type: 'select', options: CLOTHES.TRIMS },
       { key: 'trimColour', label: 'Colour of the trim', type: 'select', options: WOOLS, hint: 'Also of an apron, trousers, a headscarf, a belt' },
       { key: 'tunic', label: 'Colour of the clothes', type: 'select', options: WOOLS },
@@ -646,7 +653,8 @@
       { key: 'size', label: 'Size (1 is a grown man)', type: 'number', min: 0.5, max: 1.2 },
       { key: 'notable', label: 'In the travel menu (1 = yes)', type: 'int', min: 0, max: 1, hint: 'For someone with a name or a story of their own, worth a journey. Blank: they are in the city, but not in the menu' },
       { key: 'unlisted', label: 'Left off map and menus (1 = yes)', type: 'int', min: 0, max: 1, hint: 'For a find: no name on the map, no icon, not in the travel menu. One has to come upon it' },
-      { key: 'headingDeg', label: 'Facing (degrees from north)', type: 'number', hint: 'For one who stands; they turn to whoever comes close' },
+      { key: 'headingDeg', label: 'Facing (degrees from north)', type: 'number', hint: 'For one who stands: what they are at, or where their audience is' },
+      { key: 'looks', label: 'Looks at', type: 'select', options: ['visitors', 'audience'], hint: 'For one who stands. Blank: at what they are at, or at the one they talk with. visitors: turns to a player who comes up and looks at them, as a seller or a doorkeeper does. audience: speaks to people before them, with a glance to the sides now and then' },
       { key: 'hourFrom', label: 'Out from (hour, 0 to 24)', type: 'number', min: 0, max: 24, hint: 'Blank: at every hour. 19 to 5 runs through the night' },
       { key: 'hourTo', label: 'Out until (hour, 0 to 24)', type: 'number', min: 0, max: 24 },
       { key: 'above', label: 'Stands above the ground (m)', type: 'number', min: 0, max: 30, hint: 'For one on the floor of a hall or on a platform. Blank: on the ground or the paving' },
@@ -693,6 +701,8 @@
       { key: 'district', label: 'Only in these districts', type: 'text', hint: 'In the street: names of neighbourhoods as the screen shows them, with commas, for example Subura, Argiletum. Blank: everywhere' },
       { key: 'after', label: 'Follows', type: 'ids', ref: 'talks', hint: 'Said only once the player has heard these to the end: how a story goes on' },
       { key: 'procession', label: 'Speaks of a procession', type: 'select', options: ['funeral', 'wedding', 'sacrifice'], hint: 'In the street: said only when such a procession is due or goes by. When it was heard, the procession comes' },
+      { key: 'voice', label: 'Recorded as', type: 'text', hint: 'In the street, between a man and a woman: the name of the recordings, one a line, for example salve for salve1, salve2 (city.speak in sounds.html). Blank: only written. Change no line that is recorded' },
+      { key: 'first', label: 'Who begins, if recorded', type: 'select', options: ['man', 'woman'] },
       { key: 'description', label: 'What it is about', type: 'text', maxLength: DESCRIPTION_LENGTH, hint: 'In the street: shown when one of the speakers is aimed at' },
     ].concat(provenance),
   };
@@ -934,7 +944,7 @@
   Rome.schema = {
     GRADES, GRADE_KEYS, UNGRADED_COLOR, BUILDING_TYPES, STOREY_HEIGHT, LATEST_YEAR,
     ROAD_KINDS, PAVINGS, WATER_TYPES, WATERCOURSE_TYPES, LANDFORM_TYPES, WATER_STATES, AQUEDUCT_STRUCTURES, AQUEDUCT_FACINGS, WALL_STRUCTURES, WALL_STATES, STATUE_TYPES, DECOR_TYPES, DECOR_FACES, DECOR_INKS,
-    GATE_DESIGNS, gateDesign, gateShown, wallShown, FILL_KITS, FILL_FURNITURE, DENSITIES, FILL_SURFACES, NB_QUALITIES, NB_MIXES, NB_LANES, NB_DENSITIES, GROUND_TYPES, GROUND_SLOTS, CLEAR_TYPES, PAINTABLE, LANE_GROUND, CLOTHES,
+    GATE_DESIGNS, gateDesign, gateShown, wallShown, FILL_KITS, FILL_FURNITURE, DENSITIES, FILL_SURFACES, NB_QUALITIES, NB_MIXES, NB_LANES, NB_DENSITIES, GROUND_TYPES, GROUND_SLOTS, CLEAR_TYPES, PAINTABLE, REPAIR, LANE_GROUND, CLOTHES,
     CATEGORIES, DESCRIPTION_LENGTH, TAGS, KINDS, KIND_NAMES, FILES, validate, describe, nextId, serialize, isPoint,
   };
 })(window.Rome);

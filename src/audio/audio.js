@@ -10,11 +10,14 @@
  *   step      the walker's feet, one per half stride, both on landing       city.step.*, city.land
  *   wade      the same in water, stroke a swimmer's arms, splash a fall into it   city.wade, city.stroke, city.splash
  *   work      the trades of the shops and houses round one                  city.hammer, city.mallet, city.work.*; chime made in code
- *   call      animals: sparrows, pigeons, dogs, hens, donkeys, flies        city.bird, city.coo, city.wings, city.dog, city.hens, city.donkey, city.fly
+ *   call      animals: sparrows, pigeons, dogs, hens, donkeys, flies, cats  city.bird, city.coo, city.wings, city.dog, city.hens, city.donkey, city.fly, city.meow
+ *   tread     the feet of the people near one, one step at a time            city.walk.*, city.run.*
+ *   speak     one line of two people who talk in Latin, close by             city.speak
+ *   remark    a short remark at the start of what somebody says, in a talk or in the street   voice.*   (audio/voices.js, fetched at the first one)
  *   hoof      the horse of a courier at a trot, one stride at a time        city.hoof
  *   coin, drip, thunder                                                     city.coin, city.drip, city.thunder
  *   rush      the air past one's ears in flight, by the speed               city.bed.rush
- *   cricket   made in code; no recording yet
+ *   cricket, purr   made in code; no recording yet
  *
  * Browsers start audio only after a click or key press: `unlock()` is called from the first one. The mute state is
  * kept in localStorage; a muted game suspends the context, so it costs nothing.
@@ -24,10 +27,14 @@
 
   const STORE = 'rome-sound-muted';
   const STORE_VOLUME = 'rome-sound-volume';
+  const STORE_VOICES = 'rome-voices-volume';
+  const USUAL = 0.7; // where the slider of the voices stands at first: they are as loud as measured there, and twice that at the top
   /** How far each sound of work carries, in m: nothing is left of it there. The others: 15. */
   const CARRIES = { hammer: 40, mallet: 32, chisel: 30, saw: 28, stone: 20, crate: 22, tap: 18, knife: 18, creak: 18, dice: 12, scales: 10, chime: 10, cloth: 10, pages: 8 };
   /** The same for the animals: [m within which it is as recorded, m at which nothing is left]. */
-  const CALLS = { bird: [5, 45], dog: [4, 75], coo: [3, 24], wings: [4, 50], hens: [2.5, 26], donkey: [3.5, 70], fly: [1.2, 6], cricket: [2, 24] };
+  const CALLS = { bird: [5, 45], dog: [4, 75], coo: [3, 24], wings: [4, 50], hens: [2.5, 26], donkey: [3.5, 70], fly: [1.2, 6], meow: [1.5, 15], cricket: [2, 24] };
+  const TREAD = [1.5, 7, 12]; // the same for the feet of others: as recorded, nothing left of a walker, nothing left of a runner
+  const SPEAK = [1.5, 12]; // the same for people who talk
   const WALL = { level: 0.35, edge: 650 }; // what a wall between leaves of a sound: its loudness, and Hz above which it is dulled
   const APART = 0.8; // s at least from one sound of the surroundings to the next, so that they do not pile up
   /**
@@ -59,10 +66,17 @@
         const v = parseFloat(window.localStorage.getItem(STORE_VOLUME));
         if (v >= 0 && v <= 1) this.volume = v;
       } catch (e) { /* storage blocked */ }
+      /** How loud those who speak are, 0 to 1, beside `volume`: with a `volume` and a `setVolume` as the music has them, for the sliders. */
+      this.voices = { volume: USUAL, setVolume: (v) => this._setVoices(v) };
+      try {
+        const v = parseFloat(window.localStorage.getItem(STORE_VOICES));
+        if (v >= 0 && v <= 1) this.voices.volume = v;
+      } catch (e) { /* storage blocked */ }
       this.onMute = null; // fn(muted), for the HUD
       this._lastStep = 0;
       this._on = new Map(); // key -> a voice that runs on
       this._rush = null; // the air in flight
+      this._treads = []; // the places of the feet of others, one for each person who is heard, kept and used again
       this._next = {}; // name -> when the next one is due, s
       this._wet = 0;
       this._roof = false;
@@ -112,6 +126,12 @@
       if (this.out) this._set(this.out.gain, this.volume * this.volume, 0.03);
     }
 
+    _setVoices(volume) {
+      this.voices.volume = Math.min(1, Math.max(0, volume));
+      try { window.localStorage.setItem(STORE_VOICES, String(this.voices.volume)); } catch (e) { /* storage blocked */ }
+      if (this.said) this._set(this.said.gain, (this.voices.volume / USUAL) ** 2, 0.03);
+    }
+
     // ------------------------------------------------------------------ graph
     _build() {
       const ctx = this.ctx;
@@ -124,6 +144,9 @@
       this.out = ctx.createGain();
       this.out.gain.value = this.volume * this.volume;
       this.master.connect(comp).connect(this.out).connect(ctx.destination);
+      this.said = ctx.createGain(); // all who speak go through this one
+      this.said.gain.value = (this.voices.volume / USUAL) ** 2;
+      this.said.connect(this.master);
     }
 
     /** Plays the recording of a role into `dest`; false if there is none (yet). See audio/samples.js. */
@@ -296,9 +319,9 @@
      * A temporary place for a sound, that takes itself down after `life` s; the returned node is what to connect to. The
      * sound is as recorded within `ref` m, falls with the distance and is gone at `reach` m (none: it carries on). Far
      * sounds are duller, as air takes the high end first, and one behind a wall is dull and faint: `inside` says whether
-     * it is; left out, `this.walled(x, y, z)` is asked, which the AudioSystem sets.
+     * it is; left out, `this.walled(x, y, z)` is asked, which the AudioSystem sets. `into`: where it goes, if not to the rest.
      */
-    _spot(x, y, z, ref, life, reach, inside) {
+    _spot(x, y, z, ref, life, reach, inside, into) {
       const ctx = this.ctx, p = this._panner(ref), l = ctx.listener;
       this._place(p, [x, y, z]);
       const d = l.positionX ? Math.hypot(x - l.positionX.value, y - l.positionY.value, z - l.positionZ.value) : 0;
@@ -307,7 +330,7 @@
       air.type = 'lowpass';
       air.frequency.value = this.edge(d, wall);
       fade.gain.value = k * (wall ? WALL.level : 1);
-      air.connect(fade).connect(p).connect(this.master);
+      air.connect(fade).connect(p).connect(into || this.master);
       setTimeout(() => { try { p.disconnect(); fade.disconnect(); air.disconnect(); } catch (e) { /* gone */ } }, life * 1000);
       return air;
     }
@@ -335,6 +358,55 @@
       if (ground === 'grass') this._play('step.rustle', this.master, { level: v * (1 - 0.4 * wet) });
       // On wet ground the foot slaps through a film of water: a short, soft, bright splash.
       if (wet > 0.3) this._burst(this.master, 'bandpass', 2600 * (0.85 + Math.random() * 0.3), 0.6, 0.09, 0.06 * v * wet);
+    }
+
+    /** How far others are heard: { walk, run } in m. */
+    get earshot() { return { walk: TREAD[1], run: TREAD[2] }; }
+
+    /**
+     * One step of somebody else at (x, y, z), in place `n` (0, 1, ...; each person who is heard has their own): `runs` or walks, `soft` ground or
+     * paving, `size` 1 for a grown man, less for a child, and whether a `wall` is between.
+     */
+    tread(n, x, y, z, runs, soft, size, wall) {
+      if (!this.live) return;
+      let t = this._treads[n];
+      if (!t) {
+        const ctx = this.ctx, place = this._panner(TREAD[0]), air = ctx.createBiquadFilter();
+        air.type = 'lowpass'; air.Q.value = 0.5;
+        air.connect(place).connect(this.master);
+        t = this._treads[n] = { place, air };
+      }
+      const l = this.ctx.listener, d = l.positionX ? Math.hypot(x - l.positionX.value, y - l.positionY.value, z - l.positionZ.value) : 0;
+      this._place(t.place, [x, y, z]);
+      t.air.frequency.value = this.edge(d, wall);
+      const level = this.fade(d, TREAD[runs ? 2 : 1]) * size * size * (wall ? WALL.level : 1) * (0.75 + Math.random() * 0.4);
+      if (level > 0.01) this._play((runs ? 'run.' : 'walk.') + (soft ? 'earth' : 'stone'), t.air, { level, rate: 1.25 - 0.25 * size });
+    }
+
+    /** The recording `name` of a line that somebody says at (x, y, z), the place of their mouth. */
+    speak(name, x, y, z) {
+      if (this.live) this._play('speak', this._spot(x, y, z, SPEAK[0], 6, SPEAK[1], undefined, this.said), { name, steady: true });
+    }
+
+    /**
+     * `person` begins to say `line` with the mouth at `at`, [x, y, z]: a remark in the voice of their own, if one is to be heard now. `opt` and what it
+     * returns are those of `remark` in audio/voices.js, which is fetched at the first one.
+     */
+    remark(person, line, at, opt) {
+      if (!this.live || !this.voices.volume) return null;
+      if (Rome.voices) return Rome.voices.remark(this, person, line, at, opt);
+      const said = { gone: false, own: null, stop() { this.gone = true; if (this.own) this.own.stop(); } };
+      Rome.sounds.script('src/audio/voices.js').then(() => { if (!said.gone && this.live) said.own = Rome.voices.remark(this, person, line, at, opt); }).catch((err) => { console.error(err.message); });
+      return said;
+    }
+
+    /** One recording of `role` from a mouth at `at`. `opt`: `name`, `rate`, `level` and `began` as `Rome.sounds.play` has them, `ref` and `reach` in m, `dull`, m from which on it loses its high end quickly, and `inside` as for `_spot`. */
+    voice(role, at, opt) {
+      if (!this.live) return;
+      const l = this.ctx.listener, d = l.positionX ? Math.hypot(at[0] - l.positionX.value, at[1] - l.positionY.value, at[2] - l.positionZ.value) : 0;
+      const p = this._spot(at[0], at[1], at[2], opt.ref || SPEAK[0], 6, opt.reach || SPEAK[1], opt.inside, this.said);
+      if (opt.dull) p.frequency.value = Math.min(p.frequency.value, Math.max(1600, OPEN / (1 + (d / opt.dull) ** 2)));
+      Rome.sounds.play(this.ctx, role, p, Object.assign({ steady: true }, opt));
     }
 
     /** One step through water, `depth` m deep: duller the deeper it is. */
@@ -374,6 +446,30 @@
       if (this._play(kind, p) || kind !== 'cricket') return;
       const base = 4100 + Math.random() * 500; // made in code: a run of quick high pulses
       for (let i = 5 + Math.floor(Math.random() * 6); i > 0; i--) this._tone(p, base, 0.035, 0.016, i * 0.058);
+    }
+
+    /** A cat at (x, y, z) that purrs for `time` s, after `wait` s, made in code: a soft rattle of 25 beats a second, stronger as it breathes out than in. Returns what ends it sooner. */
+    purr(x, y, z, time, wait = 0) {
+      if (!this.live) return null;
+      const ctx = this.ctx, t = ctx.currentTime + wait, end = t + time, src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), beat = ctx.createGain(), breath = ctx.createGain();
+      const osc = ctx.createOscillator(), deep = ctx.createGain();
+      src.buffer = this.white; src.loop = true;
+      band.type = 'bandpass'; band.frequency.value = 260; band.Q.value = 0.7;
+      beat.gain.value = 0.5; deep.gain.value = 0.5;
+      osc.connect(deep).connect(beat.gain);
+      breath.gain.setValueAtTime(0, t);
+      for (let at = t, out = true; at < end; out = !out) {
+        const long = out ? 1.3 : 1, stop = Math.min(end, at + long), level = out ? 0.9 : 0.55;
+        osc.frequency.setValueAtTime(out ? 24 : 27, at);
+        breath.gain.linearRampToValueAtTime(level, at + (stop - at) * 0.3);
+        breath.gain.linearRampToValueAtTime(level * 0.8, at + (stop - at) * 0.8);
+        breath.gain.linearRampToValueAtTime(0.03, stop);
+        at += long;
+      }
+      src.connect(band).connect(beat).connect(breath).connect(this._spot(x, y, z, 1.5, wait + time + 1, 9));
+      src.start(t); osc.start(t);
+      src.stop(end); osc.stop(end);
+      return () => { const now = ctx.currentTime; if (now < end) { beat.gain.setTargetAtTime(0, now, 0.05); deep.gain.setTargetAtTime(0, now, 0.05); } };
     }
 
     /** A far roll of thunder. */

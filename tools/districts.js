@@ -19,7 +19,7 @@ const load = (f) => vm.runInThisContext(fs.readFileSync(path.join(ROOT, f), 'utf
 load('vendor/three.min.js'); load('src/rome.js');
 for (const d of ['data/city', 'data/models']) for (const f of fs.readdirSync(path.join(ROOT, d)).sort()) if (f.endsWith('.js')) load(d + '/' + f);
 const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const wanted = /^src\/(geo\/|plan\/|world\/(?!roadhandles)|render\/(?!context|post|atmosphere|particles|sky))/; // as tools/plots.js
+const wanted = /^src\/(places\/place\.js|geo\/|plan\/|world\/(?!roadhandles)|render\/(?!context|post|atmosphere|particles|sky))/; // as tools/plots.js
 for (const m of page.matchAll(/<script src="(src\/[^"]+)"/g)) if (wanted.test(m[1])) load(m[1]);
 const Rome = ctx.Rome, DI = Rome.districts;
 

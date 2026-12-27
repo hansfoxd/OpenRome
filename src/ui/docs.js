@@ -164,7 +164,7 @@
       const files = about.kind === 'landmarks' ? this.filesFor(rec) : { specs: [], research: null };
       this.from = from;
       this.root.classList.toggle('over', !!from);
-      this.shut.textContent = from ? 'Back (Esc)' : 'Close (I)';
+      this.shut.textContent = from ? 'Back (Esc)' : Rome.keys.fill('Close ({history})');
       this.visit.hidden = !(from && from.go);
       this.title.textContent = rec.name || about.title;
       const english = (rec.english || '').split(', ')[0];
@@ -186,7 +186,7 @@
       // The history opens first. Its texts are brought in now, so the first time it may come a moment after the window.
       const shown = this._pages, first = shown[0];
       const withHistory = () => {
-        const node = this.open && this._pages === shown && Rome.placeHistory.page(rec.id);
+        const node = this.open && this._pages === shown && Rome.placeHistory.page((about.kind === 'blocks' && Rome.blockfill.historyOf(rec)) || rec.id);
         if (node) this._show([{ title: 'History', file: null, node }, ...shown], this._at === first ? 0 : 1 + shown.indexOf(this._at));
       };
       this.root.hidden = false;

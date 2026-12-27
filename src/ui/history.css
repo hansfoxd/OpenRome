@@ -1,6 +1,7 @@
 /* The history of a building (ui/history.js), in the window of the I key and on the card of the phone page. */
 .history p { margin: 0 0 0.75em; }
 .history > p { max-width: 68ch; font-size: 15px; line-height: 1.55; }
+.history .history-like { margin: 0 0 12px; padding: 8px 12px; font-size: 13px; background: rgba(217, 164, 91, 0.14); border-left: 3px solid var(--accent); border-radius: 4px; }
 .history h3 { margin: 1.2em 0 0.4em; font-size: 15px; line-height: 1.25; color: var(--accent); }
 .history a { color: var(--accent); }
 .history figure { margin: 12px 0 16px; }

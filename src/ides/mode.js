@@ -10,7 +10,7 @@
   const C = (Rome.ides = Rome.ides || {});
   const RECORD = 'lm-0032';
   const REST = ['UserMarks', 'TravelMark', 'Speech']; // systems of the walk that rest meanwhile, with those of ui/screen.js
-  const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyP'];
+  const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'];
   const PACE = 1.9, FAST = 3.8; // m/s
   const EYES = 1.62; // m over the floor while walking
   const RISE = 9; // 1/s: how quickly the eye follows the feet up a step

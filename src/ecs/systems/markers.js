@@ -1,5 +1,6 @@
 /**
- * MarkerSystem: an icon floating above each monument, by its `use` (or its own `icon`), drawn on one 2D canvas over the view.
+ * MarkerSystem: an icon floating above each monument, by its `use` (or its own `icon`), and over the door of each public latrine
+ * (world/publicrooms.js), drawn on one 2D canvas over the view.
  * Off until switched on (Y). Each frame it projects the monuments in range, keeps the nearest first and drops any
  * whose icon would cover one already placed, scales the icon down with distance and fades it at the far end.
  * The icon that is aimed at, or that a free mouse is on, turns into an i and a click opens the history of its monument (ui/history.js).
@@ -13,7 +14,9 @@
   const FADE_FROM = 1100; // m; fade out between here and the range
   const NEAR = 18; // m; closer than this the icon is gone (you are at its foot)
   const NEAR_FADE = 45;
+  const DOOR_NEAR = 6, DOOR_FADE = 9; // m; the same for the pin of a latrine, which has to show one the right door in a row of houses
   const LIFT = 7; // m above the top of the model
+  const LATRINE_LIFT = 5; // m above the floor of a latrine, which is a room in a house: the pin is at its door, not over the roof
   const DEFAULT_HEIGHT = 18; // m, for a monument without a model
   const MAX_SHOWN = 80;
   const DISC = 26 / 68, ROUND = 25.5 / 68; // the middle and the radius of a pin's disc, in heights of the pin from its top
@@ -129,6 +132,7 @@
           y: this.terrain.heightAt(x, z) + (top === null ? DEFAULT_HEIGHT : Math.min(top, 80)) + LIFT,
         });
       }
+      for (const l of Rome.publicRooms ? Rome.publicRooms.latrines(this.plan, this.terrain) : []) items.push({ rec: l.rec, x: l.x, z: l.z, use: 'latrine', y: l.y + LATRINE_LIFT, near: DOOR_NEAR, fade: DOOR_FADE });
       this.items = items;
     }
 
@@ -165,7 +169,7 @@
         if (!this.wants(it.use)) continue;
         const dx = it.x - cp.x, dy = it.y - cp.y, dz = it.z - cp.z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d > MAX_RANGE || d < NEAR) continue;
+        if (d > MAX_RANGE || d < (it.near || NEAR)) continue;
         v.set(it.x, it.y, it.z).project(cam);
         if (v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05) continue;
         found.push({ d, sx: (v.x * 0.5 + 0.5) * w, sy: (0.5 - v.y * 0.5) * h, it });
@@ -191,7 +195,10 @@
         placed.push(here);
         let a = 1;
         if (f.d > FADE_FROM) a = (MAX_RANGE - f.d) / (MAX_RANGE - FADE_FROM);
-        else if (f.d < NEAR_FADE) a = (f.d - NEAR) / (NEAR_FADE - NEAR);
+        else {
+          const near = f.it.near || NEAR, fade = f.it.fade || NEAR_FADE;
+          if (f.d < fade) a = (f.d - near) / (fade - near);
+        }
         here.a = Math.max(0, Math.min(1, a)) * 0.95;
       }
       const aimed = (this._aimed = this._pointed(placed));

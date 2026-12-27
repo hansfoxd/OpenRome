@@ -217,8 +217,9 @@
       return { canvas: c, ctx: c.getContext('2d'), look };
     });
     const steps = drawing(config, k, layers);
-    let shown = 0;
+    let shown = 0, closed = false;
     (function work() {
+      if (closed) return;
       const until = performance.now() + SLICE;
       let end = false;
       while (!end && performance.now() < until) end = steps.next().done;
@@ -239,8 +240,8 @@
       },
       /** The options are open: the map can be clicked. */
       open(on) { open = on; over = null; show(); },
-      /** The choice is made. The map stays as it is while the city loads. */
-      close() { open = false; over = null; show(); watch.disconnect(); },
+      /** The choice is made, and the picture covers the map. */
+      close() { closed = true; open = false; over = null; show(); watch.disconnect(); },
     };
   }
 

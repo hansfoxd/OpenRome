@@ -126,6 +126,7 @@
       }
       for (const key of drop) crowd.dropChunk(key);
       Rome.characters.scan(plan, this.terrain, crowd, cam); // first, so that a full crowd still has room for them
+      if (plan.config.people === 0) return; // an empty plan: no funerals, soldiers, carts or stray dogs either
       Rome.bathers.scan(plan, this.terrain, crowd, cam); // and the people in the public baths
       Rome.errands.scan(plan, this.terrain, crowd, cam, now); // shopkeepers, the people at the fountains and shrines
       Rome.patrols.scan(plan, this.terrain, crowd, cam, now); // the watch, after dark

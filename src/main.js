@@ -42,21 +42,29 @@
     let soundPanel = null;
     let coinPanel = null;
     let explorePanel = null;
-    const showHint = () => { hint.hidden = game.input.locked || (game.input.editing && game.input.freeMouse) || !!(settings && settings.open) || !!(docs && docs.open) || !!(travel && travel.covers) || !!(overlay && overlay.open) || !!(skyPanel && skyPanel.open) || !!(soundPanel && soundPanel.open) || !!(coinPanel && coinPanel.open) || !!(explorePanel && explorePanel.open) || !!(game.graffiti.form && game.graffiti.form.open) || welcome.open; };
-    game.input.onLockChange = showHint;
+    let pauseMenu = null;
+    for (const e of document.querySelectorAll('[data-does]')) e.textContent = Rome.keys.label(e.dataset.does);
+    const showHint = () => { hint.hidden = game.input.locked || (game.input.editing && game.input.freeMouse) || !!(settings && settings.open) || !!(docs && docs.open) || !!(travel && travel.covers) || !!(overlay && overlay.open) || !!(skyPanel && skyPanel.open) || !!(soundPanel && soundPanel.open) || !!(coinPanel && coinPanel.open) || !!(explorePanel && explorePanel.open) || !!(pauseMenu && pauseMenu.open) || !!(game.graffiti.form && game.graffiti.form.open) || welcome.open; };
+    /** The menu of Esc (ui/pausemenu.js), in the walk: the games and the tours have their own. */
+    const showMenu = () => {
+      const { holder } = Rome.screen;
+      if (pauseMenu && !holder && !game.input.covered() && !game.edits.active && !game.travel.busy && $('reloading').hidden) pauseMenu.show();
+    };
+    // A mouse that is let go without a key of Escape opens nothing over whatever has the screen: a click takes it back.
+    game.input.onLockChange = (locked, byHand, esc) => { if (esc || (byHand && !Rome.screen.holder)) showMenu(); showHint(); };
+    game.input.onMenu = showMenu;
     // The word of welcome, the first time in this browser (ui/welcome.js); shown at the end of this, when there is an Explore menu to go to.
     const welcome = new Rome.Welcome($('welcome'), game, () => explorePanel.show());
     welcome.onToggle = showHint;
 
     // M shows the map over the view and M or Esc hides it; the mouse is released
-    // while it is open. Shift+M opens the plan editor in a tab of its own, so the
-    // walk is not lost.
+    // while it is open. The plan editor opens in a tab of its own, so the walk is not lost.
     let overlay = null;
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (Rome.Input.typing(e)) return;
+      if (!Rome.keys.hit(e, 'map', 'plan') || Rome.Input.typing(e)) return;
       if (document.pointerLockElement) document.exitPointerLock();
-      if (e.shiftKey) {
+      if (Rome.keys.is(e, 'plan')) {
+        e.preventDefault();
         if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
         window.open('editor.html', 'rome-editor');
         return;
@@ -64,12 +72,12 @@
       overlay.toggle();
     });
 
-    // Sound: the browser starts it on the first click or key. P opens its panel (below).
+    // Sound: the browser starts it on the first click or key.
     const audio = game.audio;
     const typing = Rome.Input.typing;
     const plain = (e) => !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey;
     if (audio) {
-      const unlock = () => { audio.unlock(); game.music.unlock(); };
+      const unlock = () => audio.unlock();
       window.addEventListener('pointerdown', unlock);
       window.addEventListener('keydown', unlock);
       audio.onMute = () => { if (settings) settings.sync(); };
@@ -77,13 +85,13 @@
 
     // Icons over the monuments: Y (or the settings) turns them on and off; off at the start.
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyY' || !plain(e) || typing(e)) return;
+      if (!Rome.keys.is(e, 'icons') || !plain(e) || typing(e)) return;
       game.markers.toggle();
       if (settings) settings.sync();
     });
     // Ctrl+Y frees the mouse to choose among them in the legend, without leaving full screen as Esc does, and captures it again.
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyY' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.repeat || typing(e) || !Rome.ui.gamesOpen(game)) return;
+      if (!Rome.keys.is(e, 'icons') || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.repeat || typing(e) || !Rome.ui.gamesOpen(game)) return;
       e.preventDefault();
       if (!game.markers.enabled) game.markers.toggle();
       else if (!game.input.locked) { game.input.lock(); return; }
@@ -106,7 +114,7 @@
     overlay.onToggle = showHint;
     const edits = new Rome.EditPanel($('editbar'), $('editcard'), game.edits, new Rome.Previews(game.render.renderer));
     const explore = new Rome.ExploreHud($('explore'), game);
-    const keybar = new Rome.KeyBar($('keybar'), game);
+    const keybar = new Rome.KeyBar($('keybar'), $('bar-back'), game);
     const iconLegend = new Rome.IconLegend($('icon-legend'), game);
     const gradeLegend = new Rome.GradeLegend($('grade-legend'), game);
     /** The frame rate with the coordinates and the legends of Y and G, side by side at the top left (game.css), or under the readout, which has the same corner. */
@@ -124,20 +132,33 @@
     });
     settings.onToggle = showHint;
     // T: the hour and the weather, in a small panel over the bar. In the builder T still moves the hour (ecs/systems/sky.js).
-    skyPanel = new Rome.SkyPanel($('skypanel'), game, (c) => settings.setClock(c), () => keybar.slotOf('KeyT'));
+    skyPanel = new Rome.SkyPanel($('skypanel'), game, (c) => settings.setClock(c), () => keybar.slotOf('time'));
     skyPanel.onToggle = () => { showHint(); keybar.sync(); };
     keybar.skyOpen = () => skyPanel.open;
     keybar.waiting = () => (edits.waiting.length ? edits.count : 0);
-    // P: how loud the effects and the music are, in a panel like it, in the games too.
+    // How loud the effects and the music are, in a panel like it, opened from the menu of Esc and in the games.
     if (audio) {
-      soundPanel = new Rome.SoundPanel($('soundpanel'), game, () => keybar.slotOf('KeyO'), skyPanel);
+      soundPanel = new Rome.SoundPanel($('soundpanel'), game, () => keybar.slotOf('settings'), skyPanel);
       soundPanel.onToggle = showHint;
     }
     // R: the menu of travel, tours, paintings, coins, icons and evidence colours. N: the lost coins, found on foot once they are switched on in that menu (ecs/systems/coins.js).
-    explorePanel = new Rome.ExplorePanel($('explorepanel'), game, () => keybar.slotOf('KeyR'));
+    explorePanel = new Rome.ExplorePanel($('explorepanel'), game, () => keybar.slotOf('explore'));
     explorePanel.onToggle = () => { showHint(); keybar.sync(); };
-    coinPanel = new Rome.CoinPanel($('coinpanel'), game, () => keybar.slotOf('KeyR'));
+    coinPanel = new Rome.CoinPanel($('coinpanel'), game, () => keybar.slotOf('explore'));
     coinPanel.onToggle = () => { showHint(); keybar.sync(); };
+    // Esc: the menu, whose rows are what there is now.
+    pauseMenu = new Rome.PauseMenu($('pausemenu'), game, () => {
+      const press = (name) => () => Rome.keys.press(name);
+      return [
+        ['map', 'Map', press('map')],
+        ['explore', 'Explore', press('explore')],
+        ['settings', 'Settings', () => settings.show()],
+        ...(soundPanel ? [['', 'Sound', () => soundPanel.show()]] : []),
+        ['', 'All keys', () => settings.showKeys()],
+        ...(document.fullscreenElement ? [['', 'Leave full screen', () => document.exitFullscreen().catch(() => {})]] : []),
+      ];
+    });
+    pauseMenu.onToggle = showHint;
     keybar.exploreOpen = () => explorePanel.open || coinPanel.open;
     builder = new Rome.BuilderPanel($('builder'), $('hud'), game);
     edits.draft.offer();
@@ -173,7 +194,7 @@
     }
     // F5 and Ctrl+R, with the mouse captured too, in the games and tours too. Edits are not saved unasked. With Shift they are the browser's.
     window.addEventListener('keydown', (e) => {
-      if (!(e.code === 'F5' && !e.ctrlKey) && !(e.code === 'KeyR' && (e.ctrlKey || e.metaKey))) return;
+      if (!(Rome.keys.is(e, 'reload') && !e.ctrlKey) && !(e.code === 'KeyR' && (e.ctrlKey || e.metaKey))) return;
       if (e.shiftKey || e.altKey) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -193,7 +214,7 @@
     // L: the travel menu, over the walk or the map. The builder has its own lists for finding things.
     travel = new Rome.TravelPanel($('travel'), $('travelling'), game, say, docs);
     travel.onToggle = showHint;
-    // J: the form for writing on the wall ahead (ecs/systems/graffiti.js).
+    // The form for writing on the wall ahead (ecs/systems/graffiti.js).
     const form = (game.graffiti.form = new Rome.GraffitiForm(game.graffiti.graffiti, (open, back) => { if (back) game.input.lock(); showHint(); }));
     const openTravel = () => {
       if (overlay.open) overlay.hide();
@@ -201,44 +222,41 @@
       if (docs.open) docs.close(false);
       travel.show();
     };
-    game.input.covered = () => overlay.open || docs.open || settings.open || travel.covers || skyPanel.open || !!(soundPanel && soundPanel.open) || coinPanel.open || explorePanel.open || form.open || welcome.open;
+    game.input.covered = () => overlay.open || docs.open || settings.open || travel.covers || skyPanel.open || !!(soundPanel && soundPanel.open) || coinPanel.open || explorePanel.open || pauseMenu.open || form.open || welcome.open;
     $('gear').addEventListener('click', () => settings.toggle());
-    // Every key has one meaning (Extended-readme.md lists them): what a letter does while walking it also does in the builder, or nothing.
+    // Which key does what is in core/keys.js. What a letter does while walking it also does in the builder, or nothing.
     window.addEventListener('keydown', (e) => {
-      if ((e.code === 'Pause' || e.code === 'Backspace') && !typing(e) && plain(e)) {
+      const K = Rome.keys, walks = Rome.ui.gamesOpen(game);
+      if (K.hit(e, 'pause') && !typing(e)) {
         e.preventDefault();
         Rome.clock.toggle();
         say(Rome.clock.paused ? 'Time paused' : 'Time running');
         settings.sync();
         return;
       }
+      if (e.code === 'Tab' && walks && !typing(e)) e.preventDefault(); // it would move on to the buttons
       if (typing(e) || !plain(e) || e.shiftKey) return;
-      if (e.code === 'Escape' && docs.open) { docs.close(false); return; }
-      if (e.code === 'KeyI' && docs.open) { docs.close(); return; }
-      if (e.code === 'KeyI' && !builder.editing && !game.input.covered()) {
+      if (K.is(e, 'menu') && docs.open) { docs.close(false); return; }
+      if (K.is(e, 'history') && docs.open) { docs.close(); return; }
+      if (K.is(e, 'history') && !builder.editing && !game.input.covered()) {
         const aimed = game.world.first(['CameraTarget', 'Crosshair']);
-        if (!docs.showFor(aimed && aimed[2])) say('Aim at a monument and press I for its history');
+        if (!docs.showFor(aimed && aimed[2])) say(K.fill('Aim at a monument and press {history} for its history'));
         return;
       }
-      if (e.code === 'Escape' && settings.open) { settings.close(false); return; }
-      if (e.code === 'KeyT' && !game.edits.active && !game.input.covered()) { skyPanel.show(); return; }
-      if (e.code === 'KeyN' && Rome.ui.gamesOpen(game)) { if (game.coins.on) coinPanel.show(); else say('The lost coins are off. Switch them on in the Explore menu (R)'); return; }
-      if (e.code === 'KeyR' && Rome.ui.gamesOpen(game)) { explorePanel.show(); return; }
-      if (e.code === 'KeyJ' && Rome.ui.gamesOpen(game)) {
-        e.preventDefault(); // or the form gets a j
-        const why = !e.repeat && game.graffiti.write();
-        if (why) say(why, 2500);
-        return;
-      }
-      if (e.code === 'KeyO') { settings.toggle(); return; }
-      if (e.code === 'KeyH' && !e.repeat && Rome.ui.gamesOpen(game)) {
+      if (K.is(e, 'menu') && settings.open) { settings.close(false); return; }
+      if (K.is(e, 'time') && !game.edits.active && !game.input.covered()) { skyPanel.show(); return; }
+      if (K.is(e, 'coins') && walks) { if (game.coins.on) coinPanel.show(); else say(K.fill('The lost coins are off. Switch them on in the Explore menu ({explore})')); return; }
+      if (K.is(e, 'explore') && walks) { explorePanel.show(); return; }
+      if (K.is(e, 'settings')) { settings.toggle(); return; }
+      if (K.is(e, 'bar') && walks) {
         settings.showBar(!keybar.wanted);
-        if (!keybar.wanted) say('Bar hidden. Press H to bring it back', 3000);
+        if (!keybar.wanted) say(K.fill('Bar hidden. Press {bar} to bring it back'), 3000);
         return;
       }
-      if (e.code === 'KeyL' && (!game.edits.active || overlay.open)) { e.preventDefault(); openTravel(); return; }
-      if (e.code === 'Tab') {
+      if (K.is(e, 'travel') && (!game.edits.active || overlay.open)) { e.preventDefault(); openTravel(); return; }
+      if (K.is(e, 'builder')) {
         e.preventDefault();
+        if (Rome.screen.holder || game.travel.busy) return;
         if (overlay.open) overlay.hide();
         if (settings.open) settings.close(false);
         if (docs.open) docs.close(false);
@@ -253,7 +271,7 @@
     const target = $('target');
     const metres = (d) => (d < 10 ? d.toFixed(1) : d.toFixed(0)) + ' m';
     /**
-     * K copies the name of the object under the crosshair (its own name when
+     * F6 copies the name of the object under the crosshair (its own name when
      * the record has one, else the title shown) and says so for a moment.
      * It works while walking or flying, but not while editing.
      */
@@ -281,7 +299,9 @@
       return Promise.resolve(fallback());
     }
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyK' || builder.editing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !game.input.locked) return;
+      if (!Rome.keys.hit(e, 'copyname')) return;
+      e.preventDefault();
+      if (builder.editing || !game.input.locked || Rome.screen.holder) return;
       const aimed = game.world.first(['CameraTarget', 'Crosshair']);
       const cross = aimed && aimed[2];
       if (!cross || !cross.active || !cross.hit) return;
@@ -290,13 +310,13 @@
       copyText(name).then((ok) => say(ok ? 'Copied: ' + name : 'Could not copy'));
     });
 
-    /** What is told of it stands in the strip if two lines are enough, else in a box over it. */
+    /** What is told of it stands in the strip if one line is enough, else in a box over it. */
     function fitTarget() {
       const p = $('target-description'), key = p.textContent + window.innerWidth;
       if (fitTarget.key === key) return;
       fitTarget.key = key;
       target.classList.remove('more');
-      target.classList.toggle('more', p.scrollHeight > p.clientHeight + 2);
+      target.classList.toggle('more', p.scrollWidth > p.clientWidth + 1);
     }
 
     /** The crosshair and the name, category and description of what it is on. */
@@ -361,7 +381,7 @@
     let atEdge = false;
     function edge(t) {
       const on = !plan.walkable(t.x, t.z, 1);
-      if (on && !atEdge) say('The loaded part of the city ends here. Choose more of it in the settings (O)', 4000);
+      if (on && !atEdge) say('The loaded part of the city ends here. Choose more of it in the settings (' + Rome.keys.label('settings') + ')', 4000);
       atEdge = on;
     }
 
@@ -370,7 +390,7 @@
     function slowFlight() {
       const p = game.world.get(game.player, 'PlayerControlled');
       const now = game.edits.active && p.flying ? !!p.slowFlight : null;
-      if (now) { if (!slow) say('Slow flying on (Z)'); } else if (now === false && slow) say('Slow flying off');
+      if (now) { if (!slow) say(Rome.keys.fill('Slow flying on ({slow})')); } else if (now === false && slow) say('Slow flying off');
       slow = now;
     }
 
@@ -406,6 +426,9 @@
       if (soundPanel && soundPanel.open) soundPanel.sync();
       if (coinPanel.open) coinPanel.sync();
     };
+
+    /** Runs `fn`, which loads the page again, unless there are edits that would be lost. */
+    Rome.reloadInto = (fn) => { if (edits.waiting.length) say('Not opened: you have edits that are not saved. Use Save and reload', 4000); else fn(); };
 
     window.RomeStay.resume(game);
     if (welcome.due) welcome.show();

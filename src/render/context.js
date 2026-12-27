@@ -46,7 +46,7 @@
       // well would keep four samples of every pixel for nothing and bring them together once more each frame, so it
       // smooths only where the picture is drawn straight onto it.
       const straight = /[?&]nopost/.test(window.location.search) || !floatTargets();
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: straight, powerPreference: 'high-performance' });
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: straight, stencil: straight, powerPreference: 'high-performance' });
       this._cap = 2; // device pixels per CSS pixel at most
 
       // Soft shadows from the sun, in a box that follows the camera.
@@ -170,6 +170,7 @@
       this.waterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); // its colour is that of the river or the pond (world/water.js)
       this.riverMaterial = new THREE.MeshLambertMaterial(); // the open Tiber (world/shore.js, render/riverwater.js)
       this.channelMaterial = new THREE.MeshLambertMaterial({ color: P.water, flatShading: true });
+      for (const m of [this.waterMaterial, this.riverMaterial]) Rome.dryhull.keepOut(m);
       const tex = Rome.textures;
       const far = this.farShadow, open = this.openness, sky = this.skyMaps;
       tex.install(this.planMaterial, this.renderer, { far, open, sky, occlusion: true, windows: true, sway: true });
@@ -323,6 +324,7 @@
       object.matrixAutoUpdate = false;
       object.updateMatrix();
       const water = object.material === this.waterMaterial || object.material === this.riverMaterial;
+      if (water) object.renderOrder = Rome.dryhull.ORDER.water;
       // The ground is left out of the far shadow map: at its coarse grain a slope turned from the sun would stripe itself.
       const far = !water && object.material !== this.groundMaterial && !object.userData.noFarShadow;
       object.traverse((o) => {

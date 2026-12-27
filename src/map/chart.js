@@ -531,8 +531,8 @@
 
     /** The travel marker: a flag, and how far it is. */
     _goal(ctx, s, far) {
-      const w = 32, h = (w * Rome.icons.H) / Rome.icons.W;
-      ctx.drawImage(Rome.icons.sprite('travel'), s[0] - w / 2, s[1] - h, w, h);
+      const icon = Rome.icons.sprite('travel'), w = 32, h = (w * Rome.icons.H) / Rome.icons.W;
+      ctx.drawImage(icon, s[0] - w / 2, s[1] - h, w, h);
       ctx.font = '700 12px ' + FACE;
       this._write(ctx, far < 995 ? Math.round(far / 10) * 10 + ' m' : (far / 1000).toFixed(1) + ' km', s[0], s[1] - h - 8, GOLD);
     }

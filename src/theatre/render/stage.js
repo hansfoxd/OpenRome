@@ -25,24 +25,20 @@
     yaw(psi) { const cp = Math.cos(psi), sp = Math.sin(psi); return Math.atan2(cp * this.c + sp * this.s, cp * this.s - sp * this.c); }
   }
 
-  /** Someone in the seats, facing +z, the tread at 0. White parts take the colour of the instance; `aAnim` lifts the arms. */
+  /** Someone in the seats (render/person.js), the tread at 0. White parts take the colour of the instance; `aAnim` lifts the arms. */
   function personGeometry(detailed) {
-    const pos = [], nrm = [], col = [], anim = [], c = new THREE.Color();
-    const box = (x, y, z, sx, sy, sz, colour, a) => {
-      for (const [n, q] of [[[1, 0, 0], [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]], [[-1, 0, 0], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]]], [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]],
-        [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]]]) {
-        c.set(colour).multiplyScalar(n[1] > 0 ? 1 : n[2] > 0 ? 0.86 : n[2] < 0 ? 0.66 : 0.76); // a baked light for small figures
-        for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(x + (q[k][0] * sx) / 2, y + (q[k][1] * sy) / 2, z + (q[k][2] * sz) / 2); nrm.push(...n); col.push(c.r, c.g, c.b); anim.push(...(a || [0, 0, 0])); }
-      }
+    const N = Rome.person, D = { position: [], normal: [], color: [], aAnim: [] }, M = { aQ: [], aK: [], aSkin: [] }, c = new THREE.Color();
+    // a kerchief to wave in the right hand
+    const cloth = { colour: 'white', part: 'foreR', x: -0.27, y0: 0.55, y1: 0.8, low: [0.03, 0.2], high: [0.03, 0.2] };
+    const put = (t) => {
+      const side = /^(arm|fore)/.test(t.part) ? (/L$/.test(t.part) ? 1 : -1) * (t.block === cloth ? 2 : 1) : 0;
+      c.set(t.hex).multiplyScalar(t.light);
+      t.p.forEach((p, i) => { D.position.push(...p); D.normal.push(...t.n); D.color.push(c.r, c.g, c.b); D.aAnim.push(side, N.SHOULDER, 0); N.Pen.marks(t, i, 0, M); });
     };
-    const white = 0xffffff, skin = P.skinMid; // white marks what takes the instance's colour (the back light is told apart in the shader)
-    box(0, 0.1, 0.2, 0.36, 0.15, 0.48, white); box(0, 0.5, -0.05, 0.38, 0.62, 0.23, white);
-    box(0, 0.93, 0, 0.18, 0.22, 0.2, skin); box(0, 1.05, -0.02, 0.2, 0.09, 0.22, P.hairBrown);
-    if (detailed) { for (const s of [-0.1, 0.1]) box(s, -0.17, 0.42, 0.12, 0.42, 0.12, skin); box(0, 0.96, -0.11, 0.2, 0.2, 0.04, P.hairBrown); }
-    for (const s of [-1, 1]) { box(s * 0.225, 0.62, 0.0, 0.1, 0.24, 0.13, white, [s, 0.72, 0]); box(s * 0.225, 0.42, 0.02, 0.075, 0.24, 0.085, skin, [s, 0.72, 0]); }
-    if (detailed) box(-0.225, 0.2, 0.02, 0.03, 0.24, 0.2, P.woolWhite, [-2, 0.72, 0]); // a kerchief to wave
+    N.spectator({ garment: 'tunic', tunic: 0xffffff, hair: 'hairBrown', more: detailed ? [cloth] : null }, detailed, put, true);
     const g = new THREE.BufferGeometry();
-    for (const [name, list, k] of [['position', pos, 3], ['normal', nrm, 3], ['color', col, 3], ['aAnim', anim, 3]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), k));
+    for (const [name, list] of Object.entries(D)) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), 3));
+    if (detailed) for (const [name, size] of [['aQ', 4], ['aK', 4], ['aSkin', 3]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(M[name]), size)); // painted from close by only
     return g;
   }
 
@@ -278,8 +274,7 @@
         const d = me ? Math.hypot(x - me.x, z - me.z) : 1e9; if (d < 1.3 && Math.abs(y - me.y + EYE) < 1.5) continue;
         (d < 24 ? detail : base).push([x, y + 0.05, z, Math.atan2(r.face[0], r.face[1]), r.tier]);
       }
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); mat.customProgramCacheKey = () => 'rome-theatre-house';
-      mat.onBeforeCompile = (sh) => {
+      const mat = Rome.person.material('rome-theatre-house', (sh) => {
         Object.assign(sh.uniforms, this.houseU);
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', `#include <common>\nattribute vec3 aAnim; attribute vec3 aVar; uniform float uSec[${C.HOUSE_SECTIONS}]; uniform float uTime; uniform float uClap;`)
@@ -290,7 +285,7 @@
             if (abs(aAnim.x) > 0.5) {
               float clap = smoothstep(0.16, 0.3, mood), wave = smoothstep(0.5, 0.7, mood) * step(0.45, aVar.x);
               float side = sign(aAnim.x), beat = abs(sin(uTime * (8.0 + 3.0 * aVar.x) + aVar.y));
-              if (abs(aAnim.x) > 1.5) transformed.xyz = mix(vec3(-0.225, 0.4, 0.02), transformed.xyz, wave);
+              if (abs(aAnim.x) > 1.5) transformed.xyz = mix(vec3(-0.26, 0.06, 0.0), transformed.xyz, wave);
               float lift = -0.25 - 1.05 * clap - wave * (1.35 + 0.35 * sin(uTime * 6.0 + aVar.y)), swing = clap * (1.0 - wave) * (0.12 + 0.3 * beat);
               float rc = cos(lift), rs = sin(lift), dy = transformed.y - aAnim.y, dz = transformed.z - aAnim.z;
               transformed.y = aAnim.y + dy * rc - dz * rs; transformed.z = aAnim.z + dy * rs + dz * rc;
@@ -298,7 +293,7 @@
             }
             transformed.y += stand * step(0.3, aVar.x) * (0.38 + 0.05 * max(0.0, sin(uTime * 7.0 + aVar.y)));
             transformed.x += 0.03 * sin(uTime * 0.7 + aVar.y) * transformed.y;`);
-      };
+      });
       const tunics = ['tunicUndyed', 'tunicUndyed', 'tunicWhite', 'tunicBrown', 'tunicOchre', 'tunicMadder', 'tunicBlue', 'tunicGreen', 'tunicGrey', 'tunicPurple'], women = ['tunicWhite', 'tunicMadder', 'tunicOchre', 'tunicGreen', 'tunicBlue', 'tunicPurple', 'tunicUndyed'], c = new THREE.Color();
       const make = (geo, spots) => {
         const n = spots.length; if (!n) { geo.dispose(); return null; }

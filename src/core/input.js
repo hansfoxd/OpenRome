@@ -10,9 +10,12 @@
  * `fullscreen` makes `lock()` go full screen too. Wherever that is missing,
  * leaving the page while playing asks for confirmation first.
  *
- * Escape can be handed over with them. Then the browser does nothing by itself: the first press frees the mouse and the
- * next one, if nothing else has a use for it, leaves full screen. Held down it always leaves, which is the browser's doing.
- * Elsewhere one press does both, as browsers have it. But while a page holds Escape, Chrome and Edge show "To exit full
+ * Escape can be handed over with them. Then the browser does nothing by itself: a press frees the mouse, and full screen stays.
+ * Held down it always leaves, which is the browser's doing. Elsewhere one press does both, as browsers have it. Either way
+ * the walk opens its menu (ui/pausemenu.js), as `onLockChange(locked, byHand, esc)` says. Where the press comes to the page as a
+ * key (`escReaches`), only that counts: the browser lets go of the mouse for reasons of its own too, and those open nothing.
+ * Elsewhere a mouse that is let go may be Escape (`byHand`), but not just after the game asked for it. With the
+ * mouse free already, `onMenu` is called for Escape when nothing else has a use for it. But while a page holds Escape, Chrome and Edge show "To exit full
  * screen, press and hold Esc" again whenever the mouse is captured or freed, so with every panel that opens or closes, and
  * no page can stop that. Without Escape they show it once, on going full screen. So there it is held only in the editor,
  * where it steps back all the time and the mouse stays free, or everywhere with `keepEsc` (the settings).
@@ -60,6 +63,7 @@
   const GROWS = 4; // times larger than the report before: a hand gathers speed, a leap has none before it
   const STILL = 100; // ms without a report after which the hand lay still
 
+  const SETTLE = 500; // ms after the game asked for the mouse, or full screen came, in which the browser can still let go of it
   const PAUSE = 400; // ms without rolling after which a part of a notch is forgotten
 
   class Input {
@@ -86,7 +90,15 @@
       this.releases = 0; // how often everything was let go
       this.onRelease = null; // the games keep keys of their own (arena/mode.js, circus/mode.js)
       this._beat = null; // the key that repeats: { code, at }
-      this._leaves = false; // this press of Escape leaves full screen
+      this.onMenu = null; // Escape was pressed with the mouse free and nothing open
+      this._asks = false; // this press of Escape asks for the menu
+      this._meant = false; // the game itself lets go of the mouse
+      this._calm = 0; // until when a mouse let go is the doing of what the game asked for, not of the player
+      this._esc = false; // Escape came to the page, and lets go of it
+      this._hears = false; // the browser knows the `keyboardLock` option of full screen
+      const free = document.exitPointerLock;
+      if (free) document.exitPointerLock = () => { this._meant = this.locked; free.call(document); };
+      this._free = () => { if (free) free.call(document); }; // for the hand of the player
       this._caught = false; // the capture has been announced: a move before that can be the browser putting the cursor in the middle
       this._back = 0; // when the window or the capture last changed hands
       this._pace = { size: 0, at: 0 }; // of the last movement that counted
@@ -99,18 +111,20 @@
       // Before anybody else sees the key, and before a panel that it closes is gone.
       window.addEventListener('keydown', (e) => {
         if (document.fullscreenElement && (e.ctrlKey || e.metaKey) && e.code === 'KeyW') e.preventDefault(); // never close the tab, the mouse captured or not
-        this._leaves = false;
+        this._asks = false;
         if (e.code !== 'Escape') return;
         if (this.locked) { // the browser has left it to the page
           e.preventDefault();
           e.stopImmediatePropagation();
-          document.exitPointerLock();
-        } else this._leaves = !e.repeat && !!document.fullscreenElement && !this.editing && !this.covered() && !typing(e);
+          this._esc = true;
+          this._free();
+        } else this._asks = !e.repeat && !this.editing && !this.covered() && !typing(e);
       }, true);
       window.addEventListener('keydown', (e) => {
-        if (this._leaves) { // the games and the tours keep their keys from coming this far
+        if (this._asks) { // the games and the tours keep their keys from coming this far
+          this._asks = false;
           e.preventDefault();
-          document.exitFullscreen().catch(() => {});
+          if (this.onMenu) this.onMenu();
           return;
         }
         this._modifiers(e);
@@ -134,7 +148,7 @@
           }
           if (e.code.startsWith('Arrow')) { this.pressed.add(e.code); return; }
         }
-        if (!e.repeat) this.pressed.add(e.code);
+        if (!e.repeat) this.pressed.add(Rome.keys.code(e)); // + and - by what is printed on them
         this.down.add(e.code);
         this._beat = e.repeat ? { code: e.code, at: performance.now() } : null;
       });
@@ -182,7 +196,10 @@
         this._stray = null;
         this._slack = [(window.outerWidth - window.innerWidth) / 2, (window.outerHeight - window.innerHeight) / 2].map((v) => NEAR + Math.max(0, v));
         this.release();
-        if (this.onLockChange) this.onLockChange(this.locked);
+        const esc = !this.locked && this._esc;
+        const byHand = esc || (!this.locked && !this._meant && !this.escReaches && document.hasFocus() && performance.now() > this._calm);
+        this._meant = this._esc = false;
+        if (this.onLockChange) this.onLockChange(this.locked, byHand, esc);
       });
       // Out of full screen the browser shortcuts are live again, so stop
       // playing rather than carry on unprotected.
@@ -190,7 +207,7 @@
         this.release();
         if (document.fullscreenElement) return;
         if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
-        if (this.fullscreen && this.locked) document.exitPointerLock();
+        if (this.fullscreen && this.locked) this._free();
       });
       // Catches what cannot be cancelled: closing or reloading the tab while
       // playing brings up the browser's "leave site?" question.
@@ -260,6 +277,11 @@
       return this.canLockKeys && !this.keepEsc && !this.editing;
     }
 
+    /** True where a press of Escape comes to the page as a key, so that a mouse let go without one was not let go by Escape. */
+    get escReaches() {
+      return !!document.fullscreenElement && (this.canLockKeys ? !this.escLeaves : this._hears);
+    }
+
     /** Takes the keys over in full screen. Asking again for the same ones changes nothing. */
     holdKeys() {
       if (!this.fullscreen || !document.fullscreenElement || !this.canLockKeys) return;
@@ -303,15 +325,18 @@
       if (this.editing && this.freeMouse) return;
       const root = document.documentElement;
       const capture = () => { const p = this.target.requestPointerLock(); if (p && p.catch) p.catch(() => {}); };
+      this._calm = performance.now() + SETTLE;
       capture(); // before full screen, which uses up the click that both have to come from
       if (this.fullscreen && !document.fullscreenElement && root.requestFullscreen) {
-        const f = root.requestFullscreen({ keyboardLock: 'browser' }); // a browser that does not know the option passes over it
+        this._calm = Infinity;
+        const input = this;
+        const f = root.requestFullscreen({ get keyboardLock() { input._hears = true; return 'browser'; } }); // a browser that does not know the option never reads it
         if (f && f.then) {
-          f.catch((err) => { if (err.name === 'NotSupportedError') return root.requestFullscreen(); throw err; }).then(() => {
+          f.catch((err) => { if (err.name === 'NotSupportedError') { this._hears = false; return root.requestFullscreen(); } throw err; }).then(() => {
             this.holdKeys();
             if (!this.locked && !this.covered() && !(this.editing && this.freeMouse)) capture(); // the switch can shake it off
-          }).catch(() => {});
-        }
+          }).catch(() => {}).then(() => { this._calm = performance.now() + SETTLE; });
+        } else this._calm = performance.now() + SETTLE;
       }
       else this.holdKeys(); // already full screen: make sure the keys are still held
     }

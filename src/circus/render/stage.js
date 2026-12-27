@@ -42,9 +42,11 @@
   const ANIM = { none: 0, leg: 1, wheel: 2 };
   const EYE = 0.95;   // eye height of a seated spectator above the tread
 
+  const NOBODY = {};
   class Geo {
-    constructor() { this.pos = []; this.nrm = []; this.col = []; this.anim = []; this.tintv = []; this.curTint = 0; this.noBottom = false; this.shade = false; }
-    _v(p, n, c, a) { this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0], n[1], n[2]); this.col.push(c.r, c.g, c.b); this.anim.push(a[0], a[1], a[2], a[3]); this.tintv.push(this.curTint); }
+    constructor() { this.pos = []; this.nrm = []; this.col = []; this.anim = []; this.tintv = []; this.marks = { aQ: [], aK: [], aSkin: [] }; this.curTint = 0; this.noBottom = false; this.shade = false; }
+    /** A corner; that of a person (render/person.js) comes with its triangle `t`, of which it is number `i`. */
+    _v(p, n, c, a, t, i, trim) { Rome.person.Pen.marks(t || NOBODY, i, trim, this.marks); this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0], n[1], n[2]); this.col.push(c.r, c.g, c.b); this.anim.push(a[0], a[1], a[2], a[3]); this.tintv.push(this.curTint); }
     /** A box centred (cx, cy, cz) of size (sx, sy, sz), tilted `rx` about its own x axis; a = [kind, pivotY, pivotZ, param]. */
     box(cx, cy, cz, sx, sy, sz, colour, rx, a) {
       const c = new THREE.Color(colour), an = a || [0, 0, 0, 0];
@@ -79,6 +81,11 @@
         this._v([cx + t / 2, cy, cz], [1, 0, 0], c, a); this._v(B[k], [1, 0, 0], c, a); this._v(B[j], [1, 0, 0], c, a);
       }
     }
+    /** Somebody of the city (render/person.js) with their feet at `at`. */
+    person(who, at, pose, o) {
+      const c = new THREE.Color(), still = [0, 0, 0, 0], trim = Rome.person.dye('trim', who);
+      Rome.person.draw(who, (t) => { c.set(t.hex); t.p.forEach((p, i) => this._v([p[0] + at[0], p[1] + at[1], p[2] + at[2]], t.n, c, still, t, i, trim)); }, pose, o);
+    }
     geometry() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
@@ -86,6 +93,7 @@
       g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3));
       g.setAttribute('aAnim', new THREE.BufferAttribute(new Float32Array(this.anim), 4));
       g.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(this.tintv), 1));
+      if (this.marks.aSkin.some((v) => v)) for (const [name, size] of [['aQ', 4], ['aK', 4], ['aSkin', 3]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(this.marks[name]), size)); // there is somebody in it
       return g;
     }
   }
@@ -107,14 +115,11 @@
     g.box(0, 1.34, 0.56, 1.34, 0.06, 0.12, bronze);                    // rail
     g.box(0, 1.0, 1.8, 0.1, 0.1, 3.2, wood, -0.07);                    // pole
     g.box(0, 1.5, 3.3, 2.2, 0.09, 0.09, wood);                         // yoke
-    // driver
-    g.box(0, 1.15, -0.2, 0.32, 0.8, 0.22, fc);                         // legs (tunic)
-    g.box(0, 1.8, -0.2, 0.42, 0.62, 0.26, fc);                         // torso
-    g.box(0, 2.28, -0.2, 0.2, 0.22, 0.2, skin);                        // head
-    g.box(0, 2.42, -0.2, 0.25, 0.1, 0.27, P.timber);                   // leather cap
-    g.box(0, 1.9, 0.1, 0.5, 0.1, 0.34, skin);                          // arms forward
-    g.box(-0.18, 1.62, 1.9, 0.03, 0.03, 3.1, P.cartIron || 0x333333, -0.045);    // reins
-    g.box(0.18, 1.62, 1.9, 0.03, 0.03, 3.1, P.cartIron || 0x333333, -0.045);
+    // the driver, one of the city's people (render/person.js) in the faction's colour, with the straps round his chest
+    const strap = (y) => ({ colour: 'leather', broad: true, y0: y, y1: y + 0.05, low: [0.385, 0.255], high: [0.385, 0.25] });
+    g.person({ garment: 'tunic', head: 'leather cap', tunic: fc, skin, more: [1.0, 1.09, 1.18].map(strap) }, [0, 0.73, -0.2], { armL: [12, 3], armR: [12, 3], foreL: 48, foreR: 48, lean: 4 }, { open: true });
+    g.box(-0.27, 1.7, 1.8, 0.03, 0.03, 3.4, P.cartIron || 0x333333, -0.02);    // reins
+    g.box(0.27, 1.7, 1.8, 0.03, 0.03, 3.4, P.cartIron || 0x333333, -0.02);
     // horses
     const xs = [-1.38, -0.46, 0.46, 1.38], zc = 4.5;
     car.team.horses.forEach((h, i) => {
@@ -132,31 +137,17 @@
   }
 
   /**
-   * A seated person facing +z, origin on the seat tread (hips at z -0.05). aTint: 1 tunic (instance colour), 2 skin, 3 hair, 0 fixed.
-   * The detailed one adds sleeves, arms (which rise when the crowd cheers), neck, belt and sandals.
+   * A spectator of the shared kind (render/person.js), the origin on the seat tread. aTint: 1 tunic (instance colour), 2 skin, 3 hair, 0 fixed.
+   * The arms (aAnim) rise when the crowd cheers.
    */
   function personGeometry(detailed) {
-    const g = new Geo(); g.noBottom = true; g.shade = true;
-    const skin = P.skinMid, hair = P.hairDark || 0x2b2118;
-    g.curTint = 1;
-    g.box(0, 0.1, 0.2, 0.34, 0.14, 0.46, 0xffffff);                  // thighs (tunic to the knee)
-    g.box(0, 0.5, -0.05, 0.38, 0.6, 0.22, 0xffffff);                 // torso
-    g.curTint = 2;
-    for (const sx of [-0.1, 0.1]) g.box(sx, -0.17, 0.42, 0.12, 0.42, 0.12, skin);   // shins, hanging over the step below
-    g.box(0, 0.93, 0.0, 0.19, 0.21, 0.2, skin);                      // head
-    g.curTint = 3;
-    g.box(0, 1.06, -0.02, 0.21, 0.07, 0.22, hair);
-    if (detailed) {
-      g.box(0, 0.95, -0.12, 0.21, 0.2, 0.04, hair);
-      g.curTint = 1;
-      for (const sx of [-0.235, 0.235]) g.box(sx, 0.7, -0.05, 0.11, 0.16, 0.15, 0xffffff);   // short sleeves
-      g.curTint = 2;
-      g.box(0, 0.82, -0.03, 0.1, 0.08, 0.1, skin);                   // neck
-      for (const sx of [-0.235, 0.235]) g.box(sx, 0.5, -0.02, 0.08, 0.34, 0.085, skin, 0, [1, 0.72, -0.05, 0]);   // arms, hanging from the shoulder
-      g.curTint = 0;
-      g.box(0, 0.32, -0.05, 0.4, 0.06, 0.25, P.tunicBrown);          // belt
-      for (const sx of [-0.1, 0.1]) g.box(sx, -0.4, 0.49, 0.13, 0.06, 0.22, P.timber);   // sandals
-    }
+    const g = new Geo(), N = Rome.person, c = new THREE.Color(), tint = { tunic: 1, skin: 2, hair: 3 };
+    N.spectator({ garment: 'tunic', tunic: 0xffffff }, detailed, (t) => {
+      const arm = /^(arm|fore)/.test(t.part) ? [1, N.SHOULDER, 0, 0] : [0, 0, 0, 0];
+      g.curTint = tint[t.colour] || 0;
+      c.set(t.hex).multiplyScalar(t.light);
+      t.p.forEach((p, i) => g._v(p, t.n, c, arm, detailed ? t : null, i)); // painted from close by only
+    });
     return g.geometry();
   }
 
@@ -180,12 +171,10 @@
     constructor(car) {
       this.car = car;
       this.u = { uStride: { value: 0 }, uWheel: { value: 0 } };
-      const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      m.customProgramCacheKey = () => 'rome-circus-car';
-      m.onBeforeCompile = (sh) => {
+      const m = Rome.person.material('rome-circus-car', (sh) => {
         Object.assign(sh.uniforms, this.u);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <begin_vertex>', VERT_BEGIN);
-      };
+      });
       this.mesh = new THREE.Mesh(buildChariot(car), m);
       this.mesh.frustumCulled = false;
       this.mesh.rotation.order = 'YXZ';
@@ -260,8 +249,9 @@
      * block's faction (or plain wool), bare skin and shins, a belt, sandals, hair. Colour comes per instance, skin and hair
      * lightness vary per person, and the arms go up and the people bob when the race gets loud (all in the shader, so a frame
      * costs one uniform). People within 30 m of a spectator's seat get the detailed figure; the rest a plainer one.
+     * Nobody sits where `clear(x, y, z)` says so.
      */
-    buildCrowd(playerFactionId, seed, seat) {
+    buildCrowd(playerFactionId, seed, seat, clear) {
       if (this.crowd) { for (const m of this.crowd.meshes) { this.group.remove(m); m.geometry.dispose(); } this.crowd = null; }
       const rows = Rome.seating.rows(this.rec, this.game.terrain);
       const rng = new C.Rng(seed || 7);
@@ -278,6 +268,7 @@
           if (rng.next() > w) continue;
           const k = (i + 0.5) / r.seats;
           const x = r.a[0] + (r.b[0] - r.a[0]) * k, y = r.a[1] + (r.b[1] - r.a[1]) * k, z = r.a[2] + (r.b[2] - r.a[2]) * k;
+          if (clear && clear(x, y, z)) continue;
           let d = 1e9;
           if (me) {
             d = Math.hypot(x - me.x, z - me.z);
@@ -289,9 +280,7 @@
       }
       if (!base.length && !detail.length) return 0;
       if (!this.crowdU) this.crowdU = { uMood: { value: 0 }, uTime: { value: 0 } };
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      mat.customProgramCacheKey = () => 'rome-circus-crowd';
-      mat.onBeforeCompile = (sh) => {
+      const mat = Rome.person.material('rome-circus-crowd', (sh) => {
         Object.assign(sh.uniforms, this.crowdU);
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', `#include <common>
@@ -312,7 +301,7 @@
               transformed.y = aAnim.y + dy * rc - dz * rs; transformed.z = aAnim.z + dy * rs + dz * rc;
             }
             transformed.y += max(0.0, sin(uTime * 7.0 + aVar.z)) * 0.28 * uMood;`);
-      };
+      });
       const facW = ['factionBlue', 'factionGreen', 'factionBlue', 'factionGreen', 'factionRed', 'factionWhite'];
       const wool = ['tunicUndyed', 'tunicUndyed', 'tunicWhite', 'tunicBrown', 'tunicOchre', 'tunicMadder', 'tunicBlue', 'tunicGreen', 'tunicGrey', 'tunicPurple'];
       const own = C.factions.findIndex((f) => f.id === playerFactionId);
@@ -348,25 +337,14 @@
     /** Figures of the imperial box (the pulvinar, y +RA+1 to +RA+11, floor at 12.8 m in the model): in 210 Septimius Severus was away in Britain (memory), so his sons and the empress sit there. */
     buildImperialBox() {
       const g = new Geo(), tr = this.track, y = tr.RA + 5.0, z = 12.9;
-      const seated = (x, yy, body, trim, skin) => {
-        g.box(x, z + 0.55, -yy, 0.5, 0.18, 0.5, P.marble);                 // chair
-        g.box(x, z + 1.0, -yy, 0.46, 0.7, 0.28, body);                      // body
-        g.box(x, z + 1.0, -yy + 0.02, 0.5, 0.2, 0.3, trim);                 // band or cloak
-        g.box(x, z + 1.52, -yy, 0.22, 0.24, 0.22, skin || P.skinLight);     // head
-        g.box(x, z + 0.55, -yy + 0.3, 0.4, 0.22, 0.34, body);               // lap
-      };
-      const standing = (x, yy, body, trim) => {
-        g.box(x, z + 0.55, -yy, 0.34, 1.1, 0.24, body);
-        g.box(x, z + 1.45, -yy, 0.4, 0.5, 0.26, trim);
-        g.box(x, z + 1.95, -yy, 0.22, 0.24, 0.22, P.skinMid);
-      };
-      seated(-26, y, P.woolWhite, P.factionBlue);                           // Caracalla, a Blue
-      seated(-22, y, P.woolWhite, P.factionGreen);                          // Geta, a Green
-      seated(-18, y, P.woolOchre, P.woolWhite);                             // Julia Domna
-      for (const x of [-31, -14]) seated(x, y + 0.6, P.woolUndyed, P.woolBrown);
-      for (const x of [-32.5, -11.5]) standing(x, tr.RA + 3.3, P.legionRed, P.legionRed);   // guards
-      for (const x of [-29, -24, -20, -16]) standing(x, y + 2.8, P.woolWhite, P.woolUndyed);
-      const mesh = new THREE.Mesh(g.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+      const N = Rome.person, W = N.COURT, sit = Object.assign({}, N.POSES.sit, { up: -0.14 });
+      const seated = (x, yy, who) => { g.box(x, z + 0.53, -yy, 0.5, 0.18, 0.5, P.marble); g.person(who, [x, z, -yy], sit); };
+      const standing = (x, yy, who) => g.person(who, [x, z, -yy]);
+      seated(-26, y, W.caracalla); seated(-22, y, W.geta); seated(-18, y, W.domna);
+      for (const x of [-31, -14]) seated(x, y + 0.6, W.page);
+      for (const x of [-32.5, -11.5]) standing(x, tr.RA + 3.3, W.guard);
+      for (const x of [-29, -24, -20, -16]) standing(x, y + 2.8, W.server);
+      const mesh = new THREE.Mesh(g.geometry(), Rome.person.material());
       this.frame.toWorld(0, 0, 0, this.tmp);
       mesh.position.set(this.tmp.x, this.tmp.y, this.tmp.z);
       mesh.rotation.y = -Math.atan2(this.frame.s, this.frame.c);

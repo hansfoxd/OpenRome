@@ -5,16 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenRome</title>
   <script>
-    // Phones and tablets have not the memory to build the city: they get the page that shows it ready made (mobile/README.md). ?full stays here.
-    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !/[?&]full\b/.test(location.search)) location.replace('mobile/index.html');
+    // Phones and tablets have not the memory to build the city: they get the page that shows it ready made (mobile/README.md). A pen or a mouse
+    // beside the touch screen does not make it a computer. ?full stays here.
+    if (matchMedia('(pointer: coarse)').matches && !/[?&]full\b/.test(location.search)) location.replace('mobile/index.html');
   </script>
   <link rel="stylesheet" href="vendor/cinzel.css">
   <link rel="stylesheet" href="vendor/eb-garamond-greek.css">
+  <link rel="stylesheet" href="vendor/eb-garamond.css">
   <link rel="stylesheet" href="src/game.css">
   <link rel="stylesheet" href="src/ui/workspace.css">
 </head>
 <body>
   <div id="loading">
+    <video id="loading-picture" class="film" src="src/ui/loading-loop.webm" poster="src/ui/loading-still.webp" preload="none" muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
     <div class="loading-name">
       <img src="src/ui/logo.svg" alt="">
       <div>
@@ -23,11 +26,12 @@
       </div>
     </div>
     <div id="ring">
-      <svg viewBox="-502 -502 1004 1004" aria-hidden="true"><circle class="line" r="399"/><circle class="line" r="495"/><g id="ring-columns"><circle cx="138" cy="-425" r="16"/><circle cx="362" cy="-263" r="16"/><circle cx="447" cy="0" r="16"/><circle cx="362" cy="263" r="16"/><circle cx="138" cy="425" r="16"/><circle cx="-138" cy="425" r="16"/><circle cx="-362" cy="263" r="16"/><circle cx="-447" cy="0" r="16"/><circle cx="-362" cy="-263" r="16"/><circle cx="-138" cy="-425" r="16"/></g></svg>
+      <svg viewBox="-502 -502 1004 1004" aria-hidden="true"><circle class="line" r="399"/><circle class="line" r="495"/><g><circle cx="138" cy="-425" r="16"/><circle cx="362" cy="-263" r="16"/><circle cx="447" cy="0" r="16"/><circle cx="362" cy="263" r="16"/><circle cx="138" cy="425" r="16"/><circle cx="-138" cy="425" r="16"/><circle cx="-362" cy="263" r="16"/><circle cx="-447" cy="0" r="16"/><circle cx="-362" cy="-263" r="16"/><circle cx="-138" cy="-425" r="16"/></g></svg>
     </div>
     <div class="loading-side">
       <div id="start" hidden></div>
       <div id="loading-progress">
+        <p id="loading-place" hidden></p>
         <div class="loading-bar"><i id="loading-fill"></i></div>
         <p id="loading-stage">Reading the plan data</p>
         <p id="loading-wait"></p>
@@ -43,26 +47,28 @@
   <canvas id="markers"></canvas>
   <div id="explore">
     <div id="notices"><div id="paused" hidden>Paused</div><div id="max-render" hidden></div><button id="pending" type="button" hidden></button></div>
-    <button id="gear" type="button" title="Settings (O)" aria-label="Settings"><span class="gear-icon">&#9881;</span> Settings <kbd>O</kbd></button>
+    <button id="gear" type="button" title="Settings (O)" aria-label="Settings"><span class="gear-icon">&#9881;</span> Settings <kbd data-does="settings">O</kbd></button>
     <div id="side"></div>
     <div id="legends"><div id="debug" hidden><div id="fps" hidden></div><div id="coords" hidden></div></div><div id="icon-legend" hidden></div><div id="grade-legend" hidden></div></div>
     <div id="speechlog" hidden></div>
+    <button id="bar-back" type="button" tabindex="-1" title="Show the bar at the foot of the view" hidden><kbd data-does="bar">H</kbd> Show the bar</button>
     <div id="keybar" hidden>
       <div class="bar-side">
         <div id="place" hidden><b id="place-name"></b><span id="place-about"></span></div>
-        <button id="chip" type="button" tabindex="-1" title="Time, weather and pause (T)"><span class="bar-words"><b id="chip-time"></b><span id="chip-sub"></span></span><kbd>T</kbd></button>
+        <button id="chip" type="button" tabindex="-1" title="Time, weather and pause (T)"><span class="bar-words"><b id="chip-time"></b><kbd data-does="time">T</kbd><span id="chip-sub"></span></span></button>
       </div>
       <div class="bar-middle">
         <div id="compass"><div class="compass-window"><div id="compass-tape"></div><i></i></div><div id="compass-mark" hidden><i></i></div><span id="compass-read"></span><span id="mark-read" hidden></span></div>
       </div>
       <div class="bar-side">
-        <div id="target" hidden><div class="target-head"><small id="target-distance"></small><kbd id="target-research" hidden><b>I</b> Notes</kbd><span id="target-tag" hidden></span><span id="target-category"></span><b id="target-title"></b></div><p id="target-description"></p></div>
+        <div id="target" hidden><div class="target-head"><kbd id="target-research" hidden><b data-does="history">I</b> Notes</kbd><span id="target-tag" hidden></span><span id="target-category"></span><b id="target-title"></b></div><div class="target-foot"><p id="target-description"></p><small id="target-distance"></small></div></div>
       </div>
     </div>
   </div>
   <div id="skypanel" class="bar-panel" hidden></div>
   <div id="soundpanel" class="bar-panel" hidden></div>
   <div id="explorepanel" class="bar-panel" hidden></div>
+  <div id="pausemenu" class="bar-panel" role="dialog" aria-label="Paused" hidden></div>
   <div id="coinpanel" class="bar-panel" hidden></div>
   <div id="photopanel" class="bar-panel" hidden></div>
   <aside id="settings" class="ui-panel" hidden></aside>
@@ -77,15 +83,16 @@
   <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden></div>
   <div id="editcard" hidden></div>
   <div id="editbar" hidden></div>
-  <div id="hint">Click to look around, W A S D to move<span> · O settings · M map · L travel · Tab builder</span><em> · Esc leaves full screen</em></div>
+  <div id="hint">Click to look around, W A S D to move<span> · <b data-does="use">E</b> use · <b data-does="map">M</b> map · <b data-does="explore">R</b> explore · <b data-does="menu">Esc</b> menu</span><em> · Esc leaves full screen</em></div>
 
   <script src="src/report.js"></script>
   <script src="src/loading.js"></script>
   <script src="src/ui/stay.js"></script>
   <script src="vendor/three.min.js"></script>
   <script src="src/rome.js"></script>
+  <script src="data/textures.js"></script>
 
-  <!-- Plan data -->
+  <!-- Plan data of the city -->
   <script src="data/city/config.js"></script>
   <script src="data/city/sources.js"></script>
   <script src="data/city/fragments.js"></script>
@@ -121,7 +128,6 @@
   <script src="data/city/terrain.js"></script>
 
   <!-- Models, written by tools/models/convert.py -->
-  <script src="data/textures.js"></script>
   <script src="data/horizon.js"></script>
   <script src="data/country.js"></script>
   <script src="data/models/M14_colosseum.js"></script>
@@ -331,6 +337,9 @@
   <script src="data/models/K49_popina_a.js"></script>
   <script src="data/models/K49_popina_b.js"></script>
   <script src="data/models/K49_popina_c.js"></script>
+  <script src="data/models/K70_lupanar_a.js"></script>
+  <script src="data/models/K70_lupanar_b.js"></script>
+  <script src="data/models/K70_lupanar_c.js"></script>
   <script src="data/models/K01_basalt_platform_test.js"></script>
   <script src="data/models/lm-0038_colossus_solis.js"></script>
   <script src="data/models/K04_wall_gate.js"></script>
@@ -376,6 +385,7 @@
   <script src="src/plan/cityplan.js"></script>
   <script src="src/plan/places.js"></script>
   <script src="src/core/ecs.js"></script>
+  <script src="src/core/keys.js"></script>
   <script src="src/core/input.js"></script>
   <script src="src/core/clock.js"></script>
   <script src="src/ecs/components.js"></script>
@@ -384,6 +394,7 @@
   <script src="src/render/openings.js"></script>
   <script src="src/render/ornament.js"></script>
   <script src="src/render/riverwater.js"></script>
+  <script src="src/render/dryhull.js"></script>
   <script src="src/render/ripples.js"></script>
   <script src="src/render/textures.js"></script>
   <script src="src/render/atmosphere.js"></script>
@@ -397,6 +408,10 @@
   <script src="src/render/rain.js"></script>
   <script src="src/world/wardrobe.js"></script>
   <script src="src/render/garments.js"></script>
+  <script src="src/render/tasks.js"></script>
+  <script src="src/render/mouths.js"></script>
+  <script src="src/render/skins.js"></script>
+  <script src="src/render/person.js"></script>
   <script src="src/render/crowd.js"></script>
   <script src="src/render/dust.js"></script>
   <script src="src/render/vehicles.js"></script>
@@ -469,6 +484,7 @@
   <script src="src/world/planting.js"></script>
   <script src="src/world/emitters.js"></script>
   <script src="src/world/crowdgen.js"></script>
+  <script src="src/world/trades.js"></script>
   <script src="src/world/errands.js"></script>
   <script src="src/world/patrols.js"></script>
   <script src="src/world/rhythm.js"></script>
@@ -548,6 +564,7 @@
   <script src="src/ecs/systems/graffiti.js"></script>
   <script src="src/ecs/systems/sky.js"></script>
   <script src="src/ecs/systems/crowd.js"></script>
+  <script src="src/ecs/systems/cats.js"></script>
   <script src="src/ecs/systems/boats.js"></script>
   <script src="src/ecs/systems/paintings.js"></script>
   <script src="src/ecs/systems/coins.js"></script>
@@ -582,11 +599,14 @@
   <script src="src/ui/ringmap.js"></script>
   <script src="src/ui/start.js"></script>
   <script src="src/ui/explore.js"></script>
+  <script src="src/ui/baricons.js"></script>
+  <script src="src/ui/barcord.js"></script>
   <script src="src/ui/keybar.js"></script>
   <script src="src/ui/barpanel.js"></script>
   <script src="src/ui/skypanel.js"></script>
   <script src="src/ui/soundpanel.js"></script>
   <script src="src/ui/explorepanel.js"></script>
+  <script src="src/ui/pausemenu.js"></script>
   <script src="src/ui/coins.js"></script>
   <script src="src/ui/welcome.js"></script>
   <script src="src/ui/shot.js"></script>

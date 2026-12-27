@@ -513,7 +513,7 @@
 
     keys(input) {
       if (this.draft && this.draft.grows) return; // it goes on as the fence it makes longer
-      const by = (minus, plus) => (input.wasPressed(plus) ? 1 : 0) - (input.wasPressed(minus) ? 1 : 0), kind = by('BracketLeft', 'BracketRight'), high = by('Minus', 'Equal');
+      const by = (minus, plus) => (Rome.keys.pressed(input, plus) ? 1 : 0) - (Rome.keys.pressed(input, minus) ? 1 : 0), kind = by('edit.before', 'edit.after'), high = by('edit.less', 'edit.more');
       const now = (this.record || this.fresh).kind, n = K.names.length;
       if (kind) this.setKind(K.names[(K.names.indexOf(now) + kind + n) % n]);
       if (high && (this.record || this.draft)) this.setHeight(this._height + high * 0.1);
@@ -522,11 +522,11 @@
     controls() {
       const r = this.record, d = this.draft;
       if (d && d.grows) return [];
-      const kind = K.get(r ? r.kind : this.fresh.kind), list = [{ label: r || d ? 'Type' : 'Choose a type to draw a fence', keys: '[ ]', options: K.names.map((k) => [k, K.get(k).title]),
+      const kind = K.get(r ? r.kind : this.fresh.kind), list = [{ label: r || d ? 'Type' : 'Choose a type to draw a fence', keys: '{edit.before} {edit.after}', options: K.names.map((k) => [k, K.get(k).title]),
         picture: (v) => ({ fence: v }), value: r ? r.kind : d ? this.fresh.kind : '', set: (v) => this.setKind(v) }];
       if (!r && !d) return list;
       list.push({ note: kind.about }, { note: kind.known ? 'Known: ' + kind.known : 'Assumed. ' + kind.assumed },
-        { label: 'Height', keys: '- =', step: 0.1, value: this._height, text: this._height.toFixed(2).replace(/0$/, '') + ' m', set: (v) => this.setHeight(v) });
+        { label: 'Height', keys: '{edit.less} {edit.more}', step: 0.1, value: this._height, text: this._height.toFixed(2).replace(/0$/, '') + ' m', set: (v) => this.setHeight(v) });
       if (!r || d) return list;
       if (r.points.length > 2) list.push({ label: 'Ends', options: [[0, 'Open'], [1, 'Joined into a ring']], value: r.closed ? 1 : 0, set: (v) => this.change((rec) => { if (v) rec.closed = 1; else delete rec.closed; }) });
       list.push({ label: '', button: this.cutting ? 'Make no opening' : 'Make an opening', set: () => { this.cutting = !this.cutting; this.session.tell(); } });

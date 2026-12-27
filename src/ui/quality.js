@@ -9,7 +9,7 @@
  * `max` is not one of them: the switch for screenshots (ecs/systems/maxrender.js) puts it in force on top of the preset, and
  * its `reach` is how far the sun's sharp shadows go, `sight` how far one sees and `clear` how thick the air is against the weather's own.
  * It is never kept.
- *   effects the costly effects of the picture, each of which can also be switched by itself (`EFFECTS`, the settings)
+ *   effects the costly effects of the picture, each of which can also be switched by itself (`EFFECTS`, the settings; those marked `always` are on in every preset, as they cost next to nothing)
  * `High` is how the game looked before the presets existed. The choice is kept in localStorage.
  */
 (function (Rome) {
@@ -29,6 +29,7 @@
     mirrors: { title: 'Reflections', note: 'the city mirrored in the river, basins and wet paving' },
     shading: { title: 'Soft shading', note: 'shade where things meet, and light thrown back by walls' },
     beams: { title: 'Sunbeams', note: 'light and shade in the dust and smoke of the air' },
+    skins: { title: 'Painted people', note: 'folds, hair and faces on everybody, in place of plain colours', always: true },
   };
   const asked = new URLSearchParams(window.location.search).get('effects'); // ?effects=leaves,beams: only these, for this visit (?effects= for none)
 
@@ -53,7 +54,7 @@
     effect(name) {
       if (asked !== null) return asked.split(',').includes(name);
       const own = quality.saved.effects && quality.saved.effects[name];
-      return own === undefined ? presets[quality.current].effects : own;
+      return own === undefined ? presets[quality.current].effects || !!quality.EFFECTS[name].always : own;
     },
 
     /** Switches effect `name` by the person's wish, whatever the preset, and keeps that. */
@@ -66,6 +67,7 @@
     useEffects(game) {
       const L = Rome.leaves, leaves = quality.effect('leaves');
       if (game.render.post) for (const name of ['mirrors', 'shading', 'beams']) game.render.post.effects[name] = quality.effect(name);
+      if (Rome.skins) Rome.skins.set(quality.effect('skins'));
       if (!L || L.on === leaves) return;
       L.on = leaves;
       const s = game.streaming; // the chunks near by are drawn again, with their crowns or without

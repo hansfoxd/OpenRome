@@ -32,7 +32,7 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyB' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || Rome.Input.typing(e) || !Rome.ui.gamesOpen(Rome.game)) return;
+    if (!Rome.keys.hit(e, 'paintings') || Rome.Input.typing(e) || !Rome.ui.gamesOpen(Rome.game)) return;
     Rome.ui.act({ line: 'Rome in paintings', open: () => Rome.ui.openPainting(null) });
   });
 })(window.Rome);

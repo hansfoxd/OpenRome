@@ -49,9 +49,9 @@
   const FLAGS = { unpaved: false, alley: false, backs: false, grand: false, arcaded: false, ashlar: false, unseen: false, rural: false, surface: '', small: 0, width: 5 };
   for (const k of Object.keys(TABLE)) TABLE[k] = Object.assign({ name: k }, FLAGS, TABLE[k]);
 
-  /** Whether street record `rec` is a rural road of plain earth: no paving is laid, world/tracks.js wears its ruts into the ground. */
+  /** Whether street record `rec` is plain earth, a rural road or a path whose paving is given as `terrena`: nothing is laid, world/tracks.js wears its ruts, or the path, into the ground. */
   function worn(rec) {
-    return !!of(rec.kind).draw.worn && (!rec.paving || rec.paving === 'terrena');
+    return of(rec.kind).draw.worn ? !rec.paving || rec.paving === 'terrena' : rec.kind === 'footpath' && rec.paving === 'terrena';
   }
 
   /** The row of `kind`; a record with no kind is a vicus. */

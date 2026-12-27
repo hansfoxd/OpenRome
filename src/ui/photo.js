@@ -11,10 +11,9 @@
   'use strict';
 
   const { el } = Rome.ui;
-  const KEY = 'KeyX'; // opens and closes
   const TAKE = ['Enter', 'NumpadEnter'];
   const REST = ['Entrances', 'UserMarks', 'Travel', 'TravelMark', 'Speech', 'Doors']; // systems of the walk that rest meanwhile, with those of ui/screen.js
-  const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'Space', 'ShiftLeft', 'ShiftRight'];
+  const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight'];
   const SPEED = 8; // m/s; Shift is four times that, Z a tenth
   const WIDE = 0.6, LONG = 8; // the zoom at its ends; 1 is the plain view
   const NOTCH = 1.1; // times the zoom for a notch of the wheel
@@ -31,7 +30,7 @@
       this._build();
       game.world.addSystem({ name: 'PhotoMode', order: Rome.SystemOrder.PlayerInput - 5, update: () => { if (this.was) this._frame(); } });
       window.addEventListener('keydown', (e) => {
-        if (this.was || e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || Rome.Input.typing(e)) return;
+        if (this.was || !Rome.keys.hit(e, 'photo') || Rome.Input.typing(e)) return;
         if (Rome.ui.gamesOpen(game)) this.enter();
       });
       this._key = (e) => this._press(e);
@@ -51,7 +50,7 @@
       const ui = Rome.ui, g = this.game, sync = () => this.sync();
       const head = el('header'), close = ui.button('\u00d7', () => this.leave(), 'ui-close');
       this.now = el('span');
-      close.title = 'Back to the walk (X)';
+      close.title = Rome.keys.fill('Back to the walk ({photo})');
       head.append(el('b', null, 'Photo'), this.now, close);
       this.sky = Rome.skyControls(g.sky, sync, { step: 0.05, now: true }); // at once: the time may stand still
       this.zoom = ui.slider(Math.log(WIDE), Math.log(LONG), 0.01, (v) => Math.exp(v).toFixed(1) + '\u00d7', (v) => { this._eye()[5].lens = Math.exp(v); });
@@ -69,9 +68,9 @@
       const take = ui.button('Take picture ', () => this.shot.take(), 'photo-take');
       take.append(el('kbd', null, 'Enter'));
       const foot = el('p', 'bar-foot');
-      for (const [key, what] of [['Drag', 'look'], ['WASD', 'fly'], ['E Q', 'up, down'], ['Shift', 'faster'], ['Z', 'slow'], ['Wheel', 'zoom'], ['H', 'hide this'], ['X', 'leave']]) {
+      for (const [key, what] of [['Drag', 'look'], ['WASD', 'fly'], ['E Q', 'up, down'], ['Shift', 'faster'], ['{slow}', 'slow'], ['Wheel', 'zoom'], ['{pause}', 'freeze'], ['{bar}', 'hide this'], ['{photo}', 'leave']]) {
         const pair = el('span');
-        pair.append(el('kbd', null, key), ' ' + what);
+        pair.append(el('kbd', null, Rome.keys.fill(key)), ' ' + what);
         foot.append(pair, ' ');
       }
       this.root.append(head, this.sky.hour, this.sky.times, this.sky.weather, ui.row('Zoom', this.zoom.el), ui.row('Freeze people and clouds', this.still.el));
@@ -166,12 +165,12 @@
       e.stopImmediatePropagation();
       if (code === 'ArrowLeft' || code === 'ArrowRight') sky.addHours((code === 'ArrowLeft' ? -MINUTES : MINUTES) / 60);
       else if (e.repeat) return;
-      else if (code === KEY || code === 'Escape') this.leave();
+      else if (Rome.keys.is(e, 'photo', 'menu')) this.leave();
       else if (TAKE.includes(code)) this.shot.take();
-      else if (code === 'Backspace' || code === 'Pause') this._freeze(!Rome.clock.paused);
-      else if (code === 'KeyH') {
+      else if (Rome.keys.is(e, 'pause')) this._freeze(!Rome.clock.paused);
+      else if (Rome.keys.is(e, 'bar')) {
         this.root.hidden = !this.root.hidden;
-        if (this.root.hidden) this.say('Enter takes the picture, H shows the panel again', 3000);
+        if (this.root.hidden) this.say(Rome.keys.fill('Enter takes the picture, {bar} shows the panel again'), 3000);
       }
     }
 

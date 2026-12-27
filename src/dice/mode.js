@@ -38,10 +38,9 @@
       g.world.removeSystem(this.system); this.give();
       document.body.classList.remove('dice-mode'); this._seats(false); this.audio.stop(); this.table.dispose(); this.ui.destroy(); g.input.release(); C.active = null;
     }
-    /** A game is on: leaving takes a second press (ui/gamesgate.js). */
+    /** A game is on, and Esc and P pause it (ui/gamesgate.js). */
     get inPlay() { return this.state === 'play' && !!this.g && !this.g.over; }
-    /** Stands still for the panel of P (ui/soundpanel.js); gives back what goes on again. */
-    standStill() { this._pause(); return () => { if (this.state === 'paused') this._resume(); }; }
+    standStill() { this._pause(); }
 
     /** Keeps the places at this table free of the city's guests, or gives them back. */
     _seats(keep) {
@@ -60,7 +59,7 @@
       this._kd = (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || e.code === 'F5' || e.code === 'F11' || e.code === 'F12') return;
         if (card() && (e.code === 'Tab' || e.code === 'Enter' || e.code === 'Space')) { e.stopImmediatePropagation(); return; } // the buttons of a card by keyboard
-        e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this._key(e.code);
+        e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this._key(e);
       };
       this._ku = (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; e.stopImmediatePropagation(); if (e.code === 'Space') this._release(); };
       this._md = (e) => { if (inUi(e)) { e.stopImmediatePropagation(); return; } e.preventDefault(); e.stopImmediatePropagation(); if (e.button === 0 && this.state === 'play') { if (this.wait === 'move') this._click(e.clientX, e.clientY); else this._press(); } };
@@ -70,14 +69,15 @@
       this._cm = (e) => e.preventDefault();
       for (const [n, f] of LISTEN) window.addEventListener(n, this[f], true);
     }
-    _key(code) {
-      if (code === 'Escape') { if (this.state === 'play') this._pause(); else if (this.state === 'paused') this._resume(); else if (this.state === 'menu') this.leave(); return; }
+    _key(e) {
+      const { code } = e, is = (name) => Rome.keys.is(e, name);
+      if (code === 'Escape') { if (this.state === 'play') this._pause(); else if (this.state === 'paused') this._resume(); else if (this.state === 'menu' || this.state === 'results') this.leave(); return; }
       if (this.state !== 'play') return;
-      if (code === 'KeyV') { this.look = !this.look; this._view(); return; }
-      if (this.wait === 'throw') { if (code === 'Space') this._press(); else if (code === 'KeyD' && this.g.options().includes('double')) this._act('double'); }
-      else if (this.wait === 'answer') { if (code === 'KeyM' || code === 'Enter') this._act('match'); else if (code === 'KeyY') this._act('yield'); }
+      if (is('view')) { this.look = !this.look; this._view(); return; }
+      if (this.wait === 'throw') { if (code === 'Space') this._press(); else if (is('dice.double') && this.g.options().includes('double')) this._act('double'); }
+      else if (this.wait === 'answer') { if (is('dice.match')) this._act('match'); else if (is('dice.yield')) this._act('yield'); }
       else if (this.wait === 'move') {
-        if (code === 'KeyU') this._undo();
+        if (is('dice.undo')) this._undo();
         else if (code === 'ArrowRight' || code === 'ArrowLeft' || code === 'KeyD' || code === 'KeyA') { const l = this.g.legal().sort((a, b) => a.from - b.from || a.to - b.to), d = code === 'ArrowRight' || code === 'KeyD' ? 1 : -1; this.sel = this.sel == null || !l[this.sel] ? (d > 0 ? 0 : l.length - 1) : (this.sel + d + l.length) % l.length; const m = l[this.sel]; this.from = m.from; this.aim = m; this._marks(); }
         else if ((code === 'Enter' || code === 'Space') && this.aim) this._act('move', this.aim);
       }
@@ -161,14 +161,14 @@
       this.table.watch(Math.random() < 0.5 ? 0 : null);
       if (opts.includes('match')) {
         const cost = (g.stake * g.level) / 2; this.wait = 'answer';
-        U.actions([['match', 'Match: ' + C.money(cost) + ' <small>(M)</small>', () => this._act('match'), true], ['yield', 'Give up <small>(Y)</small>', () => this._act('yield')]], 'Your chance to win: about ' + Math.round(g.chance(0) * 100) + ' in 100');
+        U.actions([['match', 'Match: ' + C.money(cost) + ' <small>(' + Rome.keys.label('dice.match') + ')</small>', () => this._act('match'), true], ['yield', 'Give up <small>(' + Rome.keys.label('dice.yield') + ')</small>', () => this._act('yield')]], 'Your chance to win: about ' + Math.round(g.chance(0) * 100) + ' in 100');
       } else if (opts.includes('throw')) {
         this.wait = 'throw'; const acts = [['throw', 'Hold to shake, let go to throw <small>(Space)</small>', () => this._press(), true]];
-        if (opts.includes('double')) acts.push(['double', 'Double the stake <small>(D)</small>', () => this._act('double')]);
+        if (opts.includes('double')) acts.push(['double', 'Double the stake <small>(' + Rome.keys.label('dice.double') + ')</small>', () => this._act('double')]);
         U.actions(acts, opts.includes('double') ? 'Your chance to win: about ' + Math.round(g.chance(0) * 100) + ' in 100' : ''); if (Math.random() < 0.15) this._say(this._lines ? 1 : 1 + Math.floor(Math.random() * 3), 'taunt');
       } else { this.wait = 'move'; const froms = new Set(g.legal().map((m) => m.from)); if (froms.size === 1) this.from = [...froms][0]; this._marks(); this._moveBar(); }
     }
-    _moveBar() { const g = this.g, moved = g.start && g.start.dice.length !== g.dice.length; this.ui.actions(moved ? [['undo', 'Take the turn back <small>(U)</small>', () => this._undo()]] : [], this.from == null ? 'Click a piece with a ring' : 'Click where it goes'); }
+    _moveBar() { const g = this.g, moved = g.start && g.start.dice.length !== g.dice.length; this.ui.actions(moved ? [['undo', 'Take the turn back <small>(' + Rome.keys.label('dice.undo') + ')</small>', () => this._undo()]] : [], this.from == null ? 'Click a piece with a ring' : 'Click where it goes'); }
     _other(i, n, opts) {
       const g = this.g, f = this.folk[n], T = this.table; T.watch(null);
       if (opts.includes('move')) {

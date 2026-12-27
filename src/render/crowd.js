@@ -10,6 +10,8 @@
  *                                figure at load: 8 facings x 4 walk frames x the outfits of Rome.wardrobe.FLAT. No art files.
  *   far   to `far.radius` m      a coloured speck (a point).
  *
+ * With the skins on (render/skins.js) the near figures are painted: cloth, hair, leather and faces in place of plain colours.
+ *
  * A person is a row of numbers on rails: a segment from A to B starting at time t0 and lasting `dur` seconds.
  * The vertex shader works out where they are from `Rome.textures.time`, so the CPU does nothing per person per
  * frame. When a person arrives, `person.next(t)` (world/crowdgen.js) gives the next segment, from a small
@@ -19,7 +21,7 @@
  * Rows (4 floats each, the same in the pool and in every tier's buffers):
  *   seg1  ax ay az t0        seg2  bx by bz dur      (dur 0: standing at A, facing towards B)
  *   look  tunic cloak skin scale     (tunic and cloak index WOOL; skin is an index of SKIN + 3 * an index of HAIR)
- *   misc  phase load toga role      (phase: 32 pi more for each step of Crowd.gesture; load: 1 their hands are full, 2 a lantern in the hand, 3 a torch; toga: 1 a toga, below 0
+ *   misc  phase load toga role      (phase: 32 pi more for each step of Crowd.gesture and of what they are at, render/tasks.js; load: 1 their hands are full, 2 a lantern in the hand, 3 a torch; toga: 1 a toga, below 0
  *                                   under a roof, so with less of the sky's light and with the lamps' instead; -2 beside a torch)
  *   dress garment head hand trim    (what they wear and carry: world/wardrobe.js)
  *   A person has `dress` or leaves it to `Rome.wardrobe.dressOf`, which takes it from the role: 0 plain, 1 long tunic,
@@ -40,6 +42,8 @@
 
   const P = Rome.palette, garments = Rome.garments;
 
+  const { BONE } = garments; // m: the upper arm, and the forearm with the hand
+  const RUNS = 2.15; // m/s from which one is seen to run (the middle of `run` in the shader)
   const settings = {
     /** People alive at once. */
     cap: 7000,
@@ -90,44 +94,11 @@
       return uWool[int(w + 0.5)] * (0.88 + 0.2 * fract(phase * 5.7 + cls * 0.37));
     }`;
 
-  /**
-   * What is drawn on the cloth. \`q\`: metres from the middle of the block across, up from its foot, and front to back, and down from
-   * its top; \`k\`: colour class, mark, depth of the folds, and 1 on the front or the back of the figure. x: how much of the trim's
-   * colour is seen here, y: light.
-   */
-  const GLSL_MARK = `
-    float npcLine(float d, float w, float s) { return 1.0 - smoothstep(w - s, w + s, abs(d)); }
-    vec2 npcMark(vec4 q, vec4 k, float phase) {
-      float m = k.y, trim = 0.0, light = 1.0, across = k.w > 0.5 ? q.x : q.z;
-      float s = max(fwidth(q.x) + fwidth(q.z), 0.002), t = max(fwidth(q.y), 0.002);
-      if (k.z > 0.0) { // folds: they fall straight, a little aslant, and are lost in the distance
-        float f = across * 62.0 + q.y * 5.0 + phase * 3.0;
-        float deep = 0.5 + 0.35 * sin(f) + 0.15 * sin(f * 1.73 + 1.0);
-        light = 1.0 - 0.42 * k.z * (1.0 - deep) * (1.0 - smoothstep(0.6, 2.4, fwidth(f)));
-      }
-      if (m < 0.5) return vec2(0.0, light);
-      if ((m < 1.5 || abs(m - ${M.both}.0) < 0.5) && k.w > 0.5) trim = npcLine(abs(q.x) - 0.095, 0.013, s);
-      if (abs(m - ${M.broad}.0) < 0.5 && k.w > 0.5) trim = npcLine(abs(q.x) - 0.07, 0.032, s);
-      if (abs(m - ${M.hem}.0) < 0.5 || abs(m - ${M.both}.0) < 0.5) trim = max(trim, npcLine(q.y - 0.045, 0.016, t));
-      if (abs(m - ${M.border}.0) < 0.5) trim = 1.0 - smoothstep(0.045 - t, 0.045 + t, q.y);
-      if (abs(m - ${M.patched}.0) < 0.5) {
-        vec2 c = floor(vec2(across, q.y) / vec2(0.13, 0.15) + phase * 3.1);
-        trim = step(0.86, fract(sin(dot(c, vec2(12.99, 78.23)) + phase) * 437.5)) * 0.8;
-      }
-      if (abs(m - ${M.checked}.0) < 0.5) {
-        vec2 c = abs(fract(vec2(across, q.y) / 0.13) - 0.5) * 0.13;
-        trim = 0.75 * max(npcLine(c.x, 0.014, s), npcLine(c.y, 0.014, t)) * (1.0 - smoothstep(0.02, 0.05, max(s, t)));
-      }
-      if (abs(m - ${M.banded}.0) < 0.5) trim = npcLine(abs(q.y - 0.12) - 0.035, 0.014, t);
-      if (abs(m - ${M.band}.0) < 0.5) trim = max(k.w > 0.5 ? npcLine(q.x, 0.035, s) : 0.0, npcLine(q.y - 0.03, 0.03, t) * step(0.4, q.y + q.w));
-      if (abs(m - ${M.plates}.0) < 0.5) light *= 1.0 - 0.5 * npcLine(fract(q.y / 0.062) * 0.062 - 0.031, 0.007, t);
-      if (abs(m - ${M.scales}.0) < 0.5) light *= 0.82 + 0.18 * sin(across * 260.0) * sin(q.y * 260.0) * (1.0 - smoothstep(0.003, 0.012, max(s, t)));
-      if (abs(m - ${M.straps}.0) < 0.5) light *= 1.0 - 0.6 * npcLine(fract(across / 0.055) * 0.055 - 0.0275, 0.007, s);
-      return vec2(trim, light);
-    }`;
+  const GLSL_MARK = Rome.person.GLSL_MARK; // what is drawn on the cloth: the same on everybody
 
   const GLSL_STATE = `
     uniform float uTime;
+    ${Rome.mouths.GLSL.phase}
     struct NpcState { vec3 pos; vec2 fwd; float moving; float gait; float run; };
     NpcState npcState(vec4 s1, vec4 s2, vec4 misc) {
       NpcState s;
@@ -147,14 +118,41 @@
       return s.pos + vec3(p.x * s.fwd.y + p.z * s.fwd.x, p.y, -p.x * s.fwd.x + p.z * s.fwd.y);
     }`;
 
+  const TOOLS = Rome.schema.CLOTHES.HANDS.indexOf('hammer'); // the things from here on are those of the shops
   const TORCH = Rome.schema.CLOTHES.HANDS.indexOf('torch');
+  const SWORD = Rome.schema.CLOTHES.HANDS.indexOf('wooden sword');
   const BEAT = '0.45'; // strokes of field work, against the gait
-  const SAYS = 32 * Math.PI; // added to the phase of one who speaks (Crowd.gesture): whole turns, so the gait stays as it was
+  /** Where a free hand lies while one sits: on the lap, or nearer to the knee; as code, for the side `side`. */
+  const LAP = [[0.09, 0.97, 0.2], [0.13, 0.95, 0.3]].map((at) => garments.held(at, 1)).map(([t, half, aside]) => `vec3(${(t - half).toFixed(4)}, ${half.toFixed(4)}, side * ${aside.toFixed(4)})`);
   const GLSL_SHAPE = `
     uniform highp sampler2D uShapes; // render/garments.js: a row for each garment, head and thing carried
-    struct NpcPoint { vec3 p; vec3 n; vec4 q; vec4 k; }; // place, normal, and q and k of npcMark
+    struct NpcPoint { vec3 p; vec3 n; vec4 q; vec4 k; vec4 rest; }; // place, normal, q and k of npcMark, and for the skins the place at rest and how far it is round the block
     vec4 npcCell(int x, int y) { return texelFetch(uShapes, ivec2(x, y), 0); }
     vec3 npcTurn(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c + v.z * s, v.z * c - v.y * s); } // hanging things swing forward
+    vec3 npcAside(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); } // what is in front goes to the left
+    ${Rome.tasks.GLSL}
+    // An arm is three angles, in radians: x of the upper arm, forward from hanging; y half the bend of the elbow; z the way the whole of it goes, to the left.
+    /** Those of the arm on side \`s\` that has its hand at \`hand\`, or as near as it reaches. */
+    vec3 npcArm(vec3 hand, float s) {
+      vec3 to = hand - vec3(s * 0.25, 1.38, 0.0);
+      float half_ = acos(clamp(length(to), 0.12, ${(1.97 * BONE).toFixed(4)}) / ${(2 * BONE).toFixed(2)});
+      return vec3(atan(length(to.xz), -to.y) - half_, half_, atan(to.x, to.z + 0.001));
+    }
+    /** Where the hand of the arm \`a\` is. */
+    vec3 npcHand(vec3 a, float s) {
+      float b = a.x + 2.0 * a.y;
+      return vec3(s * 0.25, 1.38, 0.0) + ${BONE} * npcAside(vec3(0.0, -cos(a.x) - cos(b), sin(a.x) + sin(b)), a.z);
+    }
+    /** Bends point \`p\`, with normal \`n\`, as the arm \`a\` is; \`fore\`: it is of the forearm; \`elbow\`: a corner at the elbow, where the two parts meet in the middle of the bend, so that nothing gapes. */
+    void npcBend(inout vec3 p, inout vec3 n, vec3 a, float s, bool fore, bool elbow) {
+      vec3 joint = vec3(s * 0.25, 1.38, 0.0), q = p - joint;
+      float t = a.x + (fore ? 2.0 * a.y : 0.0);
+      if (elbow) { q.z /= max(cos(a.y), 0.65); q.y += ${BONE}; q = npcTurn(q, a.x + a.y) - ${BONE} * vec3(0.0, cos(a.x), -sin(a.x)); }
+      else if (fore) { q.y += ${BONE}; q = npcTurn(q, t) - ${BONE} * vec3(0.0, cos(a.x), -sin(a.x)); }
+      else q = npcTurn(q, t);
+      p = joint + npcAside(q, a.z);
+      n = npcAside(npcTurn(n, t), a.z);
+    }
     /** Corner \`u\` of the unit block \`slot\`, with normal \`n\`, on somebody in \`dress\` who does what the state and the role say. */
     NpcPoint npcFigure(vec3 u, vec3 n, float slot, NpcState s, vec4 misc, vec4 dress) {
       NpcPoint o;
@@ -164,12 +162,15 @@
       else if (i >= ${ROW}) { i -= ${ROW}; y = ${garments.FIRST.head} + int(dress.y + 0.5); }
       vec4 a = npcCell(i * 4, y);
       float high = a.w - a.y;
-      if (high <= 0.0) { o.p = vec3(0.0); o.n = n; o.q = vec4(0.0); o.k = vec4(0.0); return o; } // nothing in this place
+      if (high <= 0.0) { o.p = vec3(0.0); o.n = n; o.q = vec4(0.0); o.k = vec4(0.0); o.rest = vec4(0.0); return o; } // nothing in this place
       vec4 b = npcCell(i * 4 + 1, y), c = npcCell(i * 4 + 2, y), d = npcCell(i * 4 + 3, y);
       vec4 mine = npcCell(${ROW * 4}, body), holds = npcCell(${ROW * 4}, hand);
+      bool elbow = abs(u.y - 0.5) < 0.02, below = u.y < 0.495 && a.y < 0.98; // of the forearm; a sleeve that ends just below the elbow does not bend
+      if (elbow) { elbow = a.y < 0.98; u.y = elbow ? (${(1.38 - BONE).toFixed(2)} - a.y) / high : 0.0; }
       vec2 size = mix(b.xy, b.zw, u.y);
       float sw = sin(s.gait) * s.moving * (1.0 + 0.5 * s.run), role = misc.w, move = c.w;
       vec3 p = vec3(a.x + c.x * u.y + u.x * size.x, mix(a.y, a.w, u.y), a.z + c.y * u.y + u.z * size.y);
+      o.rest = vec4(p, dot(b, vec4(1.0)));
       if (abs(n.y) < 0.5) { // the slope of the sides
         vec2 side = normalize(n.xz / max(0.5 * (b.xy + b.zw), vec2(0.01)));
         n = normalize(vec3(side.x, dot(abs(side), b.xy - b.zw) * 0.5 / high, side.y));
@@ -186,25 +187,60 @@
       bool legL = abs(move - 1.0) < 0.5, legR = abs(move - 2.0) < 0.5;
       float idle = sin(uTime * 1.3 + misc.x) * 0.06 * (1.0 - s.moving);
       // one who stands and speaks (Crowd.gesture): 1 in talk, 2 with heated words; not for those who lie or work the field
-      float says = s.moving < 0.5 && role < 8.5 && abs(role - 7.0) > 0.5 ? floor(misc.x / 100.0) : 0.0;
+      bool still = s.moving < 0.5 && role < 8.5 && abs(role - 7.0) > 0.5;
+      float says = still ? npcSays(misc.x) : 0.0, task = still ? npcTask(misc.x) : 0.0, own = npcPhase(misc.x), clock = uTime + own * 7.3;
+      // who is at something (render/tasks.js): where the hand of this side is, and how the body goes with it
+      float whose = floor(fract(own * ${(112 / (32 * Math.PI)).toFixed(4)}) * 32.0), side = move > 2.5 && move < 3.5 || abs(move - 7.0) < 0.5 ? 1.0 : -1.0; // the same number as that of the mouth (render/skins.js)
+      bool limb = move > 2.5 && move < 4.5 || move > 6.5, given = slot > ${HEADS - 0.5}; // an arm or what goes with it; something they carry
+      NpcWork work = NpcWork(vec3(0.0), 0.0, 0.0, 0.0, 0.0, 0.0, false);
+      if (task > 0.5) work = npcWork(task, side, uTime, whose);
+      vec3 waist = vec3(0.0, 0.93, 0.0);
       // field work: the body leans from the hips; the hoe goes up and comes down, or both hands are at the ground
       bool field = role > 8.5 && role < 10.5, digs = field && role < 9.5, bent = field && s.moving < 0.5;
       float beat = s.gait * ${BEAT}, down = smoothstep(-0.3, 0.9, sin(beat)), lean = digs ? mix(0.25, 0.75, down) : 1.25 + 0.06 * sin(beat * 2.0);
       if (legL || legR) {
         float t = (legL ? 1.0 : -1.0) * sw * mine.z;
+        if (task > 0.5 && work.step != 0.0) p.y += 0.13 * max(0.0, sin(work.step) * (legL ? 1.0 : -1.0)); // treads on the spot
         vec3 hip = vec3(0.0, 0.62, 0.0);
         p = hip + npcTurn(p - hip, t);
         n = npcTurn(n, t);
-      } else if (move > 2.5 && move < 4.5 || move > 6.5) {
-        bool left = move < 3.5 || abs(move - 7.0) < 0.5;
-        float held = left ? (holds.x < 50.0 ? holds.x : mine.x) : (holds.y < 50.0 ? holds.y : mine.y);
-        float t = held < 50.0 ? held + sw * 0.04 : (left ? -1.0 : 1.0) * sw * 0.5 + idle;
-        // the free right hand goes with the words, both hands with heated ones
-        if (says > 0.5 && held >= 50.0 && (!left || says > 1.5)) t = 0.55 + 0.25 * says + (0.3 + 0.1 * says) * sin(uTime * (1.7 + says) + misc.x + (left ? 2.0 : 0.0));
-        if (bent) t = lean + (digs ? mix(1.75, 0.2, down) : 0.1 + 0.28 * sin(beat + (left ? 0.0 : 2.0)));
-        vec3 joint = vec3(0.0, 1.38, 0.0);
-        if (move < 4.5) { p = joint + npcTurn(p - joint, t); n = npcTurn(n, t); }
-        else p += npcTurn(vec3(0.0, -0.56, 0.0), t) + vec3(0.0, 0.56, 0.0); // in the hand: it goes along, upright
+      } else if (limb && task > 0.5 && !work.free) {
+        vec3 grip = vec3(side * 0.27, 0.82, 0.0), to = waist + npcTurn(vec3(work.hand.x * side, work.hand.yz) - waist, work.lean); // the lean comes after
+        if (move < 4.5) {
+          if (given) { p = grip + npcTurn(p - grip, work.tip); n = npcTurn(n, work.tip); }
+          npcBend(p, n, npcArm(to, side), side, given || below, elbow && !given);
+        } else {
+          p = waist + npcTurn(npcHand(npcArm(to, side), side) - waist, -work.lean) + npcTurn(p - grip, -work.tip);
+          n = npcTurn(n, -work.tip);
+        }
+      } else if (limb) {
+        bool left = side > 0.0, mineL = holds.x > 50.0, mineR = holds.y > 50.0; // the garment has a say where what they carry has none
+        vec2 at = vec2(mineL ? mine.x : holds.x, mineR ? mine.y : holds.y);
+        float t = left ? at.x : at.y;
+        vec3 arm;
+        if (t < 50.0) { // held for something
+          vec4 bends = npcCell(${ROW * 4 + 2}, (left ? mineL : mineR) ? body : hand);
+          arm = vec3(t + sw * 0.04, left ? bends.xy : bends.zw);
+          arm.x -= arm.y;
+        } else if (role > 5.5 && role < 8.5 && abs(role - 7.0) > 0.5) arm = (mod(whose, 2.0) < 0.5) == left ? ${LAP[0]} : ${LAP[1]}; // seated: in the lap
+        else if (role > 6.5 && !field) arm = vec3(0.0, 0.03, 0.0); // lying
+        else { // it hangs, a little bent, and swings with the stride; a runner bends it more
+          float swing = (left ? -1.0 : 1.0) * sw * 0.5, half_ = mix(0.15 + 0.2 * max(swing, 0.0), 0.72, s.run);
+          arm = vec3(swing + idle - mix(half_, 0.25, s.run), half_, side * -0.3);
+        }
+        if (bent) { arm = vec3(lean + (digs ? mix(1.75, 0.2, down) : 0.1 + 0.28 * sin(beat + (left ? 0.0 : 2.0))), 0.12, 0.0); arm.x -= 2.0 * arm.y; }
+        else if (says > 0.5 && t >= 50.0) {
+          float w = uTime * (1.7 + says) + own + (left ? 2.0 : 0.0);
+          if (!left && abs(dress.z - ${SWORD}.0) < 0.5) arm = vec3(0.15 + 0.25 * says + (0.3 + 0.1 * says) * sin(w), 0.2, 0.0); // it strikes
+          else { // a free hand goes with the words for a while, before the body, and rests again: one of the two in talk, both with heated words, and then wider
+            float turn = uTime * 0.17 + own * 0.618, f = fract(turn), up = smoothstep(0.0, 0.11, f) * (1.0 - smoothstep(0.6, 0.76, f));
+            bool leads = min(at.x, at.y) < 50.0 || (fract(sin(floor(turn) * 12.9898 + whose * 7.13) * 437.585) < 0.35) == left;
+            if (says > 1.5) arm = mix(arm, npcArm(vec3(side * (0.25 + 0.06 * sin(w * 0.7)), 1.22 + 0.09 * sin(w), 0.33 + 0.05 * cos(w * 1.3)), side), up);
+            else if (leads) arm = mix(arm, npcArm(vec3(side * (0.15 + 0.05 * sin(w * 0.7)), 1.13 + 0.05 * sin(w), 0.28 + 0.04 * cos(w * 1.3)), side), up);
+          }
+        }
+        if (move < 4.5) npcBend(p, n, arm, side, given || below, elbow && !given);
+        else p += npcHand(arm, side) - vec3(side * 0.27, 0.82, 0.0); // in the hand: it goes along, upright
       } else if (move > 4.5 && move < 5.5) { // a skirt opens with the stride and swings
         p.z += (u.z * abs(sw) * 0.3 * mine.z + sw * 0.03) * (1.0 - u.y);
         p.x += cos(s.gait) * s.moving * 0.02 * (1.0 - u.y);
@@ -212,11 +248,28 @@
         p.z -= s.moving * (0.05 + 0.03 * sin(s.gait * 2.0)) * (1.0 - u.y);
         p.x += sw * 0.03 * (1.0 - u.y);
       }
+      if (still) {
+        // nobody stands like a post: they breathe, look about them and shift their weight; soldiers and who speaks do so less
+        float calm = role > 1.5 && role < 4.5 ? 0.3 : says > 0.5 ? 0.4 : 1.0, breath = sin(clock * 1.5);
+        if (task > 0.5 && !legL && !legR && !(move > 4.5 && move < 5.5) && !(given && (move < 0.5 || move > 6.5 && !work.free))) { p = waist + npcTurn(p - waist, -work.lean); n = npcTurn(n, -work.lean); }
+        if (slot > ${ROW - 0.5} && !given && (holds.x < 2.5 || holds.x > 50.0)) { // the head, unless there is a load on it
+          vec3 neck = waist + npcTurn(vec3(0.0, 0.49, 0.0), -work.lean);
+          float nod = task > 0.5 ? work.nod - work.lean : says > 0.5 ? 0.07 * sin(uTime * 2.3 + own) : calm * 0.12 * npcGlance(clock * 0.17, whose + 5.0);
+          float aside = task > 0.5 ? work.look : calm * 0.65 * npcGlance(clock * 0.21, whose);
+          p = neck + npcAside(npcTurn(p - neck, -nod), aside);
+          n = npcAside(npcTurn(n, -nod), aside);
+        }
+        if (move < 0.5 && !given) {
+          if (slot < 0.5) p.z *= 1.0 + 0.03 * breath * u.y;
+          p.y += 0.005 * breath * smoothstep(1.0, 1.4, p.y);
+        }
+        if (role < 5.5 && !(given && move < 0.5)) p.x += (npcHeld(clock * 0.13, whose + 9.0) - 0.5) * 0.06 * calm * smoothstep(0.0, 0.95, p.y);
+        if (work.step != 0.0 && !legL && !legR) p.y += 0.025 * abs(sin(work.step));
+      }
       p.y += abs(sw) * (0.02 + 0.03 * s.run);
       p.z += s.run * 0.16 * max(p.y - 0.6, 0.0); // a runner leans into it
       if (bent && !legL && !legR && (move < 4.5 || move > 5.5)) {
-        vec3 hip = vec3(0.0, 0.93, 0.0);
-        p = hip + npcTurn(p - hip, -lean);
+        p = waist + npcTurn(p - waist, -lean);
         n = npcTurn(n, -lean);
       }
       if (role > 5.5 && !field) {
@@ -273,7 +326,7 @@
       float frame = s.moving > 0.5 || field ? mod(floor(mod(s.gait * (s.moving > 0.5 ? 1.0 : ${BEAT}), 6.2831853) / 1.5707963 + 0.5), 4.0) : 0.0;
       vUv = vec2((mod(flat_, 2.0) * 8.0 + k + position.x + 0.5) / 16.0, (floor(flat_ / 2.0) * 4.0 + frame + position.y) / ${BANDS * 4}.0);
       vDress = vec4(aDress.xyz, mod(aDress.w, 16.0));
-      vPhase = aMisc.x;
+      vPhase = npcPhase(aMisc.x);
       vLook = aLook;
       vec3 transformed = p;
       vec4 mvPosition = viewMatrix * vec4(p, 1.0);
@@ -314,7 +367,7 @@
       #include <fog_vertex>
       gl_Position = projectionMatrix * mvPosition;
       gl_PointSize = clamp(0.8 * aLook.w * uScale / max(-mvPosition.z, 0.3), 1.5, 5.0);
-      vCol = npcColour(texelFetch(uShapes, ivec2(${ROW * 4}, int(aDress.x + 0.5)), 0).w, aLook, aDress, aMisc.x);
+      vCol = npcColour(texelFetch(uShapes, ivec2(${ROW * 4}, int(aDress.x + 0.5)), 0).w, aLook, aDress, npcPhase(aMisc.x));
     }`;
 
   const SPECK_FRAGMENT = `
@@ -453,7 +506,9 @@
       this.high = 0; // slots 0..high-1 have been used
       this.count = 0;
       this.byChunk = new Map(); // chunk key -> slots
+      this.barred = new Set(); // keys that are not let in
       this.heap = new Heap();
+      this.saying = new Map(); // slot -> the words they are at (gesture)
       this._since = 1e9;
       this._baked = false;
       this._v = new THREE.Vector2();
@@ -468,6 +523,8 @@
       this._repackAt = 0;
       this.side = new Int8Array(cap); // per slot: the side of a cart they stand aside on, or 0
       this._way = [0, 0];
+      this.row = new Int32Array(cap); // per slot: their row in the tier they are drawn in, and among the lanterns (-1: none), since the last repack
+      this.lamp = new Int32Array(cap).fill(-1);
 
       const u = colourUniforms();
       this.uniforms = u;
@@ -481,16 +538,17 @@
     }
 
     // -- the three drawn objects --
-    _buildNear(u) {
+    _buildNear(u, cap = settings.near.cap) {
       const f = garments.figure();
       const g = new THREE.InstancedBufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(f.nrm, 3));
       g.setAttribute('aSlot', new THREE.BufferAttribute(f.slot, 1));
+      g.setAttribute('aAround', new THREE.BufferAttribute(f.around, 1));
       g.setIndex(new THREE.BufferAttribute(f.index, 1));
-      const attrs = this._attrs(g, settings.near.cap);
+      const attrs = this._attrs(g, cap);
       // aShove: how far each person is pushed aside by others (old x z, new x z), blended by uBlend
-      const shove = new THREE.InstancedBufferAttribute(new Float32Array(settings.near.cap * 4), 4);
+      const shove = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       shove.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aShove', shove);
       attrs.aShove = shove;
@@ -504,21 +562,26 @@
         vec3 transformed = npcWorld(npcAt.p, npc, aLook.w) + vec3(npcShove.x, 0.0, npcShove.y);`;
       const varyings = 'varying vec4 vQ; flat varying vec4 vK; flat varying vec3 vCloth; flat varying vec3 vTrim; flat varying float vPhase; flat varying float vRoof;';
       const material = new THREE.MeshLambertMaterial();
-      material.customProgramCacheKey = () => 'rome-npc-near';
+      const skins = () => (Rome.skins && Rome.skins.on ? Rome.skins : null);
+      material.userData.skins = true; // made again when they are switched on or off
+      material.customProgramCacheKey = () => 'rome-npc-near' + (skins() ? '-skins' : '');
       material.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, u);
+        const skin = skins(), at = skin ? 'varying vec2 vSkinAt; flat varying float vSkinLayer;' : '';
+        Object.assign(shader.uniforms, u, skin ? skin.uniforms : null);
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', `${common}\n${varyings}\n${GLSL_COLOUR}`)
+          .replace('#include <common>', `${common}\n${varyings}\n${GLSL_COLOUR}${skin ? `\nattribute float aAround;\n${at}\n${skin.GLSL.vertex()}` : ''}`)
           .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
             ${place}
             objectNormal = vec3(npcAt.n.x * npc.fwd.y + npcAt.n.z * npc.fwd.x, npcAt.n.y, -npcAt.n.x * npc.fwd.x + npcAt.n.z * npc.fwd.y);`)
           .replace('#include <begin_vertex>', `${put}
-            vQ = npcAt.q; vK = npcAt.k; vPhase = aMisc.x;
-            vCloth = npcColour(npcAt.k.x, aLook, aDress, aMisc.x); vTrim = npcColour(4.0, aLook, aDress, aMisc.x);
-            vRoof = aMisc.z < -1.5 ? 3.0 : aMisc.z < -0.5 ? 1.0 : 0.0;`);
+            vQ = npcAt.q; vK = npcAt.k; vPhase = npcPhase(aMisc.x);
+            vCloth = npcColour(npcAt.k.x, aLook, aDress, vPhase); vTrim = npcColour(4.0, aLook, aDress, vPhase);
+            vRoof = aMisc.z < -1.5 ? 3.0 : aMisc.z < -0.5 ? 1.0 : 0.0;
+            ${skin ? 'vec3 npcAtSkin = npcSkin(normal, aSlot, aAround, npcAt, aLook, aMisc, aDress); vSkinAt = npcAtSkin.xy; vSkinLayer = npcAtSkin.z;' : ''}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', `#include <common>\n${varyings}\nuniform vec3 uLantern;\n${GLSL_MARK}`)
-          .replace('#include <color_fragment>', `vec2 npcSeen = npcMark(vQ, vK, vPhase);
+          .replace('#include <common>', `#include <common>\n${varyings}\nuniform vec3 uLantern;\n${GLSL_MARK}${skin ? at + skin.GLSL.paint : ''}`)
+          .replace('#include <color_fragment>', skin ? `vec2 npcSeen = npcMark(vQ, vec4(vK.xy, 0.0, vK.w), vPhase); // the folds are in the picture
+            diffuseColor.rgb *= npcPainted(mix(vCloth, vTrim, npcSeen.x), vec3(vSkinAt, vSkinLayer), vK.z > 0.0 ? 0.45 + 0.55 * vK.z : vSkinLayer < 1.5 ? 0.6 : 1.0) * npcSeen.y;` : `vec2 npcSeen = npcMark(vQ, vK, vPhase);
             diffuseColor.rgb *= mix(vCloth, vTrim, npcSeen.x) * npcSeen.y;`)
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= 1.0 - 0.2 * min(1.0, vRoof);')
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -537,7 +600,33 @@
       mesh.frustumCulled = false;
       mesh.raycast = () => {};
       mesh.userData.castShadow = true;
-      this.near = { mesh, geometry: g, attrs, cap: settings.near.cap, n: 0 };
+      this.near = { mesh, geometry: g, attrs, cap, n: 0 };
+    }
+
+    /**
+     * People who belong to something that moves, such as the crew of a boat: one mesh of 3D figures whose places are in its frame.
+     * `people`: [{ at: [x, y, z], to: [x, z] (the way they look), look, misc, dress }], the last three as in a row of the crowd.
+     * `mesh.userData.move(i, x, y, z)` puts one of them elsewhere.
+     */
+    static party(people) {
+      const c = Object.create(Crowd.prototype), n = people.length;
+      c._buildNear(colourUniforms(), n);
+      const { mesh, attrs, geometry } = c.near, ways = people.map((p) => p.to);
+      const move = (i, x, y, z) => {
+        attrs.aSeg1.setXYZW(i, x, y, z, 0);
+        attrs.aSeg2.setXYZW(i, x + ways[i][0], y, z + ways[i][1], 0);
+        attrs.aSeg1.needsUpdate = attrs.aSeg2.needsUpdate = true;
+      };
+      people.forEach((p, i) => {
+        move(i, ...p.at);
+        attrs.aLook.array.set(p.look, i * 4);
+        attrs.aMisc.array.set(p.misc, i * 4);
+        attrs.aDress.array.set(Rome.wardrobe.dressOf(p.look, p.misc, p.dress), i * 4);
+      });
+      geometry.instanceCount = n;
+      mesh.userData.noFarShadow = true;
+      mesh.userData.move = move;
+      return mesh;
     }
 
     _attrs(g, cap) {
@@ -547,6 +636,8 @@
       for (const name of ROWS) {
         const a = new Attribute(new Float32Array(cap * 4), 4);
         a.setUsage(THREE.DynamicDrawUsage);
+        a.whole = false; // all of it waits to go to the graphics card (`_all`)
+        a.onUpload(() => { a.whole = false; });
         g.setAttribute(name, a);
         out[name] = a;
       }
@@ -678,6 +769,7 @@
 
     /** Adds a person (world/crowdgen.js) belonging to chunk `key`; false if the crowd is full. */
     add(key, person, now) {
+      if (this.barred.has(key)) return false;
       let slot;
       if (this.free.length) slot = this.free.pop();
       else if (this.high < Math.min(settings.cap, this.popCap || settings.cap)) slot = this.high++;
@@ -729,6 +821,7 @@
 
     /** Hands the people who have arrived their next segment. */
     tick(now) {
+      if (this.saying.size) this._said(now);
       const h = this.heap;
       let n = settings.eventsPerFrame;
       while (h.size && h.peek() <= now && n-- > 0) {
@@ -744,9 +837,35 @@
     _take(slot, r) {
       this._write(slot, r.seg);
       if (r.hide !== undefined) this.hidden[slot] = r.hide ? 1 : 0;
+      if (!r.look && !r.misc && !this.hidden[slot]) this._show(slot); // the rest comes with the next repack, all at once
       if (r.look) this.look.set(r.look, slot * 4); // one who sat down, or changed clothes
       if (r.misc) this.misc.set(r.misc, slot * 4);
-      if (r.look || r.misc) { const p = this.people[slot]; this.dress.set(Rome.wardrobe.dressOf(r.look || p.look, r.misc || p.misc, p.dress), slot * 4); }
+      if (r.look || r.misc) { const p = this.people[slot]; this.dress.set(Rome.wardrobe.dressOf(r.look || p.look, r.misc || p.misc, r.dress || p.dress), slot * 4); }
+    }
+
+    /** Has the stretch of the person in `slot` drawn from this frame on. Until the next repack they would stand at the end of the last one, and then be ahead at once. */
+    _show(slot) {
+      const t = this.tier[slot];
+      if (t === 3) return;
+      this._row((t === 0 ? this.near : t === 1 ? this.mid : this.far).attrs, this.row[slot], slot);
+      if (this.lamp[slot] >= 0) this._row(this.glow.attrs, this.lamp[slot], slot);
+    }
+
+    /** Only the one row goes to the graphics card. */
+    _row(attrs, row, slot) {
+      const i = slot * 4, o = row * 4;
+      for (const [a, from] of [[attrs.aSeg1, this.seg1], [attrs.aSeg2, this.seg2]]) {
+        for (let k = 0; k < 4; k++) a.array[o + k] = from[i + k];
+        if (!a.whole) a.addUpdateRange(o, 4);
+        a.needsUpdate = true;
+      }
+    }
+
+    /** Every row of an attribute goes there. */
+    _all(a) {
+      a.clearUpdateRanges();
+      a.whole = true;
+      a.needsUpdate = true;
     }
 
     /** The person in `slot` has other clothes on from now: `look`, `misc` and `dress` of them were changed. */
@@ -759,11 +878,24 @@
 
     /**
      * The person in `slot` moves the hands as one who speaks (ecs/systems/speech.js): `how` 1 in talk, 2 with heated words, 0 no more.
-     * It is kept in the phase, as whole turns that the shader counts; the next stretch that brings a `misc` makes it theirs again.
+     * `mouth`: what the mouth does with it (WAYS of render/mouths.js), for `seconds`, and then it is closed; none: it goes with the hands.
+     * It is kept in the phase, as whole turns that the shader counts (Rome.mouths.turns); the next stretch that brings a `misc` makes it
+     * theirs again, and so does `how` 0.
      */
-    gesture(slot, how) {
-      const i = slot * 4, x = this.misc[i];
-      this.misc[i] = x - Math.round(x / SAYS) * SAYS + how * SAYS;
+    gesture(slot, how, mouth, seconds) {
+      const M = Rome.mouths, i = slot * 4, own = this.people[slot].misc[0], phase = M.phase(this.misc[i]);
+      this.misc[i] = phase + (how ? M.turns(how, mouth) : own - M.phase(own));
+      if (how && seconds) this.saying.set(slot, { until: Rome.clock.t + seconds, x: this.misc[i], closed: phase + M.turns(how, 'calm') });
+      else this.saying.delete(slot);
+    }
+
+    /** Closes the mouths of those who have said their words, while their bubbles still stand and their hands go on. */
+    _said(now) {
+      for (const [slot, s] of this.saying) {
+        if (now < s.until) continue;
+        if (this.misc[slot * 4] === Math.fround(s.x)) this.misc[slot * 4] = s.closed; // or somebody or something else came between
+        this.saying.delete(slot);
+      }
     }
 
     /** True if the person in `slot` is not drawn, or is behind a camera at `cam` that looks `ahead`. */
@@ -795,6 +927,60 @@
         if (k > 0) { n += k * k; sx += px * k * k; sz += pz * k * k; }
       }
       return n ? { n, x: sx / n, z: sz / n } : { n, x, z };
+    }
+
+    /**
+     * Where people stand together near (x, y, z), for the murmur of them: the place within `reach` m where the most stand, as { n: how many,
+     * x, y, z: the middle of them }, or null. One counts who has three others within `apart` m; `wide` m round the first of them make one crowd.
+     * Left out are those who walk by, children, and whom `counts(person)` leaves out.
+     */
+    gathered(x, y, z, reach, now, counts) {
+      const a = this.seg1, b = this.seg2, found = [], apart = 4, wide = 10;
+      for (let slot = 0; slot < this.high && found.length < 200; slot++) {
+        const i = slot * 4, walked = b[i + 3] > 0, s = walked ? b : a, dx = s[i] - x, dz = s[i + 2] - z; // where the last stretch led
+        if (dx > reach || dx < -reach || dz > reach || dz < -reach || !this.alive[slot] || this.tier[slot] === 3 || (walked && now < a[i + 3] + b[i + 3])) continue;
+        const p = this.people[slot], d = Math.hypot(dx, s[i + 1] - y, dz);
+        if (d < reach && p && this.look[i + 3] >= 0.8 && counts(p)) found.push({ x: s[i], y: s[i + 1], z: s[i + 2], k: 1 - d / reach, n: 0, sum: 0 });
+      }
+      let best = null;
+      for (const p of found) {
+        for (const q of found) if (Math.abs(p.x - q.x) < apart && Math.hypot(p.x - q.x, p.z - q.z) < apart && Math.abs(p.y - q.y) < 2) { p.n++; p.sum += q.k; }
+        if (p.n > 3 && (!best || p.sum > best.sum)) best = p; // they count themselves
+      }
+      if (!best) return null;
+      const all = { n: 0, x: 0, y: 0, z: 0 };
+      for (const p of found) if (p.n > 3 && Math.hypot(p.x - best.x, p.z - best.z) < wide && Math.abs(p.y - best.y) < 3) { all.n++; all.x += p.x; all.y += p.y; all.z += p.z; }
+      return { n: all.n, x: all.x / all.n, y: all.y / all.n, z: all.z / all.n };
+    }
+
+    /**
+     * The people on foot near (x, y, z), for their footsteps: up to `most` slots, the first the one heard best. One who walks is heard within
+     * `walk` m and one who runs within `run`. Looks through the near tier only. Left out are those who are carried, lie or sit, are
+     * undressed, or march in a column, which has a sound of its own.
+     */
+    walkers(x, y, z, walk, run, most, now) {
+      const a = this.seg1, b = this.seg2, out = [], near = this._nearSlot, n = near ? this.stats.near || 0 : 0;
+      for (let k = 0; k < n; k++) {
+        const slot = near[k], i = slot * 4, dur = b[i + 3], since = now - a[i + 3];
+        if (!this.alive[slot] || !(dur > 0) || since >= dur) continue;
+        const u = Math.max(0, since / dur), dx = b[i] - a[i], dy = b[i + 1] - a[i + 1], dz = b[i + 2] - a[i + 2];
+        const px = a[i] + dx * u - x, pz = a[i + 2] + dz * u - z;
+        if (px > run || px < -run || pz > run || pz < -run) continue;
+        const v = Math.hypot(dx, dz) / dur, far = Math.hypot(px, a[i + 1] + dy * u - y, pz) / (v > RUNS ? run : walk), p = this.people[slot];
+        if (far >= 1 || v < 0.2 || p.close || this.misc[i + 3] > 4.5 || p.century || (p.troop && p.troop.kind !== 'litter')) continue;
+        let at = out.length;
+        while (at && out[at - 1].far > far) at--;
+        if (at < most) { out.splice(at, 0, { slot, far }); if (out.length > most) out.pop(); }
+      }
+      return out;
+    }
+
+    /** How the person in `slot` steps, as the shader above draws it: { v: m/s (0: stands), runs, step: a number that goes up by one with each foot set down, pace: steps a second }. */
+    gait(slot, now) {
+      const a = this.seg1, b = this.seg2, i = slot * 4, dur = b[i + 3], since = now - a[i + 3];
+      if (!this.alive[slot] || !(dur > 0) || since < 0 || since >= dur) return { v: 0, runs: false, step: 0, pace: 0 };
+      const v = Math.hypot(b[i] - a[i], b[i + 2] - a[i + 2]) / dur, k = Math.min(1, Math.max(0, (v - 1.9) / 0.5)), turn = 6 + 4.5 * k * k * (3 - 2 * k);
+      return { v, runs: v > RUNS, step: Math.floor((since * turn + this.misc[i]) / Math.PI + 0.5), pace: turn / Math.PI };
     }
 
     /** The person in `slot` stops to talk, or goes on after it (`turn` of a person). */
@@ -896,13 +1082,14 @@
       }
       const max = S.maxShove, nw = this.shoveNew, carts = this.vehicles ? this.vehicles.around(cam.x, cam.z, S.near.radius * 2 + 10, now) : [], columns = Rome.processions ? Rome.processions.around(now) : [];
       const ways = columns.length ? columns.concat(carts) : carts; // people stand aside for a procession as for a cart
+      const kept = this.aside ? this.aside() : [];
       for (let i = 0; i < n; i++) {
         const s = slot[i];
         let ax = acc[i * 2], az = acc[i * 2 + 1];
         const m = Math.hypot(ax, az);
         if (m > max) { ax *= max / m; az *= max / m; }
         if (this.people[s].keeps) ax = az = 0; // in a procession: they keep their place in it
-        else if (this._makeWay(s, X[i], Z[i], ax, az, ways)) { ax = this._way[0]; az = this._way[1]; }
+        else if (this._makeWay(s, X[i], Z[i], ax, az, kept.length ? ways.concat(this._goRound(s, X[i], Z[i], kept)) : ways)) { ax = this._way[0]; az = this._way[1]; }
         else if (m > 0.05 && this.footing && this.footing.blocked(X[i] + ax, Z[i] + az, this.seg1[s * 4 + 1])) ax = az = 0; // not into a wall
         const gx = ax - nw[s * 2], gz = az - nw[s * 2 + 1], g = Math.hypot(gx, gz), step = S.stride * S.repack;
         if (g > step) { ax = nw[s * 2] + (gx * step) / g; az = nw[s * 2 + 1] + (gz * step) / g; } // they walk there, they do not jump
@@ -911,6 +1098,16 @@
         nw[s * 2] = ax; nw[s * 2 + 1] = az;
       }
       this._repackAt = now;
+    }
+
+    /**
+     * The places `kept` ([{ x, z, r }], from `aside`, if it is set) as things to
+     * stand aside for, each along the way of whoever walks there, so that they go round it. Not for who stands.
+     */
+    _goRound(slot, x, z, kept) {
+      const i = slot * 4, a = this.seg1, b = this.seg2, dx = b[i] - a[i], dz = b[i + 2] - a[i + 2], l = Math.hypot(dx, dz);
+      if (this.people[slot].people || !(b[i + 3] > 0) || l < 0.1) return [];
+      return kept.filter((k) => Math.hypot(k.x - x, k.z - z) < k.r + 8).map((k) => ({ x: k.x, z: k.z, fx: -dx / l, fz: -dz / l, box: [k.r, -k.r, k.r], v: 0 })); // it comes towards them
     }
 
     /**
@@ -979,6 +1176,8 @@
         if (t !== 0) { this.shoveNew[slot * 2] = 0; this.shoveNew[slot * 2 + 1] = 0; }
         if (t === 3) continue;
         if (t === 0) { nearSlot[n[0]] = slot; nearX[n[0]] = x + cam.x; nearZ[n[0]] = z + cam.z; }
+        this.row[slot] = n[t];
+        this.lamp[slot] = -1;
         const T = tiers[t].attrs, o = n[t]++ * 4;
         T.aSeg1.array.set(s1.subarray(i, i + 4), o);
         T.aSeg2.array.set(s2.subarray(i, i + 4), o);
@@ -989,6 +1188,7 @@
           const light = T.aMisc.array[o + 1] = 1 + this.lantern[slot]; // 2 a lantern, 3 a torch
           if (lit < G.cap && d < S.lanterns.range) {
             const g = lit * 4;
+            this.lamp[slot] = lit;
             G.attrs.aSeg1.array.set(s1.subarray(i, i + 4), g);
             G.attrs.aSeg2.array.set(s2.subarray(i, i + 4), g);
             G.attrs.aLook.array.set(this.look.subarray(i, i + 4), g);
@@ -1005,14 +1205,14 @@
         const o = sh[i];
         for (let k = 0; k < 4; k++) sh[i + k] = o < 0 ? 0 : shoved[o + k];
       }
-      if (lit || G.n) for (const name in G.attrs) G.attrs[name].needsUpdate = true;
+      if (lit || G.n) for (const name in G.attrs) this._all(G.attrs[name]);
       G.n = lit;
       G.geometry.instanceCount = lit;
       G.mesh.visible = lit > 0;
       for (let t = 0; t < 3; t++) {
         const T = tiers[t];
         T.n = n[t];
-        for (const name in T.attrs) T.attrs[name].needsUpdate = true;
+        for (const name in T.attrs) this._all(T.attrs[name]);
         if (T.geometry.isInstancedBufferGeometry) T.geometry.instanceCount = n[t];
         else T.geometry.setDrawRange(0, n[t]);
       }

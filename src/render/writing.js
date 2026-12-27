@@ -45,9 +45,9 @@
     return Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t);
   }
 
-  /** The letters' texture and where each one is in it: { texture, cells: letter -> [u0, v0, u1, v1] }. */
-  function glyphs() {
-    const strokes = Object.assign({ [Rome.writing.POINT]: [[[3, 5], [3, 5]]] }, Rome.decor.STROKES), names = Object.keys(strokes);
+  /** The letters' texture and where each one is in it: { texture, cells: letter -> [u0, v0, u1, v1] }. `other`: strokes for some of them instead of their own. */
+  function glyphs(other) {
+    const strokes = Object.assign({ [Rome.writing.POINT]: [[[3, 5], [3, 5]]] }, Rome.decor.STROKES, other), names = Object.keys(strokes);
     const W = COLS * CELL[0], H = Math.ceil(names.length / COLS) * CELL[1], data = new Uint8Array(W * H), cells = {};
     names.forEach((ch, n) => {
       const ox = (n % COLS) * CELL[0], oy = Math.floor(n / COLS) * CELL[1];
@@ -75,6 +75,7 @@
       this._cap = 0;
       this._at = null;
       this._version = -1;
+      this._other = null; // `shows`
       this.inks = {};
       for (const k in Rome.writing.HANDS) {
         const h = Rome.writing.HANDS[k], c = new THREE.Color(Rome.palette['ink_' + h.ink]);
@@ -97,6 +98,16 @@
       this.mesh.add(this.letters, this.art.mesh);
       Object.assign(this.mesh.userData, { noFarShadow: true, overlay: true });
       this._grow(2000);
+    }
+
+    /** Shows all writing with `other` strokes for the letters instead of their own. Null: as it is. */
+    shows(other) {
+      if (this._other === (other || null)) return;
+      this._version = -1; // drawn again
+      const g = glyphs((this._other = other || null)), { uGlyphs } = this.letters.material.uniforms;
+      uGlyphs.value.dispose();
+      uGlyphs.value = g.texture;
+      this.cells = g.cells;
     }
 
     _grow(n) {

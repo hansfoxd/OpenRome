@@ -1,5 +1,5 @@
 /**
- * BarPanel: a small panel over its place in the key bar (ui/keybar.js): time and weather (T, ui/skypanel.js), sound (P, ui/soundpanel.js), the ways to see the city (R, ui/explorepanel.js), the lost coins (N, ui/coins.js).
+ * BarPanel: a small panel over its place in the key bar (ui/keybar.js): time and weather (T, ui/skypanel.js), sound (ui/soundpanel.js), the ways to see the city (R, ui/explorepanel.js), the lost coins (N, ui/coins.js).
  * It frees the mouse and gives it back, and the city goes on behind it, so that a change is seen or heard at once. A key it
  * has no use for, and a click beside it, closes it and then does its own work.
  *
@@ -8,8 +8,8 @@
 (function (Rome) {
   'use strict';
 
-  const STAY = ['Backspace', 'Pause', 'KeyP', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']; // keys that leave it open
-  const OTHERS = ['KeyM', 'KeyO', 'KeyL', 'KeyU', 'KeyB', 'KeyJ', 'KeyI', 'KeyT', 'KeyN', 'KeyR', 'Tab']; // these open something else that needs the mouse free
+  const HELD = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']; // these leave it open, and so does the pause
+  const OTHERS = ['map', 'settings', 'travel', 'tours', 'paintings', 'history', 'time', 'coins', 'explore', 'builder']; // these open something else that needs the mouse free
 
   class BarPanel {
     /** `root` is an empty element of the class bar-panel, `slot()` the element it stands over, or null. */
@@ -34,7 +34,7 @@
         e.preventDefault();
         e.stopImmediatePropagation();
         if (this.open) this.sync();
-      } else if (!STAY.includes(e.code) && !/^F\d/.test(e.code)) this.close(!OTHERS.includes(e.code));
+      } else if (Rome.keys.is(e, 'builder') || !(HELD.includes(e.code) || Rome.keys.is(e, 'pause') || /^F\d/.test(e.code))) this.close(!Rome.keys.is(e, ...OTHERS));
     }
 
     /** Over its button in the bar, or at the middle of the view while the bar is hidden. */

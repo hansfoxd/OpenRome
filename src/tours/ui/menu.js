@@ -43,7 +43,7 @@
 
     _row(stored) {
       const s = this.store, mode = this.mode, t = s.current(stored), mine = s.isMine(t), row = ui.el('article'), text = ui.el('div'), open = mode.reachable(t);
-      const chapters = M.chapters(t).length, facts = [M.clock(M.lengthOf(t)), chapters + (chapters === 1 ? ' chapter' : ' chapters')];
+      const chapters = M.chapters(t, !!Rome.flats).length, facts = [M.clock(M.lengthOf(t)), chapters + (chapters === 1 ? ' chapter' : ' chapters')];
       if (t.by) facts.push('by ' + t.by);
       if (s.changed(t)) facts.push('changed here, not saved into the game');
       text.append(ui.el('b', null, t.name), ui.el('small', null, facts.join(' · ')));
@@ -94,7 +94,7 @@
     }
 
     key(e) {
-      if ((e.code === 'Escape' || e.code === 'KeyU') && !e.repeat) { this.mode.leave(); return true; }
+      if (Rome.keys.is(e, 'menu', 'tours') && !e.repeat) { this.mode.leave(); return true; }
       return e.code === 'Escape';
     }
 

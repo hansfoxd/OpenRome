@@ -6,11 +6,14 @@
  *   sacrifice   in the morning: priests with covered heads and an ox with gilded horns, to the altar before a temple
  *   litter      by day, and far more often: somebody rich on the shoulders of six or eight slaves, with a man ahead who clears the way
  *
- * One of the first three at a time in the whole city, and one litter, and only where the walker is. It is a column like those of the soldiers (`Troop` of
+ * One of the first three at a time in the whole city, and one litter, and only where the walker is. They keep to the streets of the
+ * city (`inCity`); only a funeral goes on out of its gate. It is a column like those of the soldiers (`Troop` of
  * world/troops.js) on a way made for this one time: it leads through the street the walker is in and on to a gate, a
  * door or an altar that is found by name in the plan. It sets out where it cannot be seen, and is gone when it has
  * arrived and nobody looks. Its people are rows of the crowd and keep their places in it; the others stand aside
  * (`around`, for `_makeWay` of render/crowd.js) or wait (`Rome.troops.blocked`). The ox is one of render/animals.js.
+ *
+ * A litter can be hired as well, and carries the player (`hire`): it has a lane of its own, and its bearers trot.
  *
  * To see one: the panel of the hour and the weather (T), or `?procession=funeral|wedding|sacrifice|litter` in the address.
  */
@@ -20,6 +23,8 @@
   const settings = {
     /** No procession comes of itself. Those that are called still do. */
     off: false,
+    /** While this is set none comes. */
+    hushed: false,
     /** Seconds on foot in the streets before the first may come, and from the end of one to the next. */
     first: [150, 420], rest: [420, 1000],
     /** The same for litters. */
@@ -68,13 +73,13 @@
      * emperors men wore black for it and women white.
      */
     funeral(r) {
-      const dark = { tunic: 'dark', cloak: 'dark' }, white = { tunic: 'white', cloak: 'white' }, out = [
+      const dark = { mouth: 'sad', tunic: 'dark', cloak: 'dark' }, white = { mouth: 'sad', tunic: 'white', cloak: 'white' }, out = [
         one(0, 0, 'tunic and cloak', 'short hair', 'staff', Object.assign({ voice: ['funeral herald', 'Herald of a funeral', 'He calls people to the burial with the old words, and keeps the procession in order.'] }, dark)),
         one(1.3, -0.8, 'tunic and cloak', 'beard', 'rods', dark), one(1.3, 0.8, 'tunic and cloak', 'short hair', 'rods', dark),
       ];
       for (let i = 0; i < 4; i++) out.push(one(3 + 1.4 * (i >> 1), i % 2 ? 0.55 : -0.55, 'long-sleeved tunic', pick(r, MEN), 'double pipe', { tunic: 'dark', trimColour: 'grey' }));
       for (const [i, lat] of [-0.95, 0, 0.95].entries()) {
-        out.push(one(6.1 + (i % 2) * 0.5, lat, 'dress and shawl', 'loose hair', 'nothing', { tunic: 'grey', cloak: 'dark', hair: i === 1 ? 'grey' : 'dark',
+        out.push(one(6.1 + (i % 2) * 0.5, lat, 'dress and shawl', 'loose hair', 'nothing', { mouth: 'wail', tunic: 'grey', cloak: 'dark', hair: i === 1 ? 'grey' : 'dark',
           voice: i === 1 && ['wailing woman', 'Hired mourner', 'A praefica. She is paid to lead the wailing and to sing the praises of the dead.'] }));
       }
       const n = 4 + Math.floor(r() * 3);
@@ -100,7 +105,7 @@
         one(0, 0, 'tunic', 'wreath', 'torch', { tunic: 'white', trim: 'broad stripes', trimColour: 'purple', size: 0.74 }),
         one(1.5, -0.85, 'tunic', 'wreath', 'torch', { tunic: 'white', trim: 'hem', trimColour: 'red', size: 0.98 }), one(1.5, 0.85, 'tunic', 'wreath', 'torch', { tunic: 'white', trim: 'hem', trimColour: 'red' }),
         one(2.9, -0.5, 'long-sleeved tunic', 'wreath', 'double pipe', { tunic: 'ochre', trimColour: 'red' }), one(2.9, 0.5, 'long-sleeved tunic', 'wreath', 'double pipe', { tunic: 'green', trimColour: 'yellow' }),
-        one(4.6, 0, 'long dress', 'bridal veil', 'nothing', { tunic: 'white', cloak: 'yellow', trim: 'hem', trimColour: 'yellow', size: 0.92 }),
+        one(4.6, 0, 'long dress', 'bridal veil', 'nothing', { mouth: 'smile', tunic: 'white', cloak: 'yellow', trim: 'hem', trimColour: 'yellow', size: 0.92 }),
         one(4.6, -0.75, 'tunic', 'wreath', 'nothing', { tunic: 'white', trim: 'narrow stripes', trimColour: 'purple', size: 0.68 }), one(4.6, 0.75, 'tunic', 'wreath', 'nothing', { tunic: 'white', trim: 'narrow stripes', trimColour: 'purple', size: 0.72 }),
         one(5.9, -0.3, 'stola and mantle', 'veil', 'nothing', { tunic: 'rose', cloak: 'purple', hair: 'grey', size: 0.95 }), one(6, 0.6, 'dress and shawl', 'hair in a bun', 'basket', { tunic: 'pale blue', cloak: 'undyed', size: 0.93 }),
         one(7.3, -1, 'tunic', 'wreath', 'torch', { tunic: 'undyed', trim: 'hem', trimColour: 'red' }), one(7.3, 1, 'tunic', 'wreath', 'torch', { tunic: 'undyed', trim: 'hem', trimColour: 'red', size: 0.97 }),
@@ -109,8 +114,8 @@
       for (let i = 0; i < 10; i++) {
         const lat = [-0.9, 0, 0.9][i % 3] + (r() - 0.5) * 0.35, back = 8.8 + 1.2 * Math.floor(i / 3) + (r() - 0.5) * 0.3, tunic = pick(r, FINE), cloak = pick(r, FINE);
         const voice = i === 4 && ['wedding guest', 'Wedding guest', 'The guests sing on the way to the house of the groom. The jokes were rough, and meant to be.'];
-        out.push(i % 5 === 1 || i % 5 === 3 ? one(back, lat, r() < 0.5 ? 'two-coloured dress' : 'stola and mantle', pick(r, WOMEN), 'nothing', { tunic, cloak, trim: 'hem', trimColour: 'yellow' })
-          : one(back, lat, r() < 0.4 ? 'folded toga' : 'long-sleeved tunic', 'wreath', 'nothing', { tunic: r() < 0.5 ? 'white' : tunic, cloak: 'white', trim: 'narrow stripes', trimColour: 'red', voice }));
+        out.push(i % 5 === 1 || i % 5 === 3 ? one(back, lat, r() < 0.5 ? 'two-coloured dress' : 'stola and mantle', pick(r, WOMEN), 'nothing', { mouth: 'sing', tunic, cloak, trim: 'hem', trimColour: 'yellow' })
+          : one(back, lat, r() < 0.4 ? 'folded toga' : 'long-sleeved tunic', 'wreath', 'nothing', { mouth: i % 3 ? 'sing' : 'laugh', tunic: r() < 0.5 ? 'white' : tunic, cloak: 'white', trim: 'narrow stripes', trimColour: 'red', voice }));
       }
       for (let i = 0; i < 3; i++) out.push(one(12.8 + 0.7 * i, [-0.7, 0.5, -0.1][i], 'tunic', 'full hair', 'nothing', { tunic: pick(r, ['undyed', 'ochre', 'blue']), size: 0.62 + 0.05 * i }));
       return out;
@@ -164,7 +169,7 @@
       const draped = /toga|cloak|mantle|shawl|two-coloured/.test(m.garment) || /veil/.test(m.head);
       const skin = m.skin === undefined ? (r() < 0.55 ? 1 : r() < 0.6 ? 0 : 2) : m.skin, hair = m.hair ? at('HAIR', m.hair) : r() < 0.7 ? 0 : 4;
       this.look = [at('WOOLS', m.tunic || 'undyed'), draped ? at('WOOLS', m.cloak || m.tunic) : -1, skin + 3 * hair, m.size || 0.96 + r() * 0.08];
-      this.misc = [r() * 6.2832, m.holds === 'nothing' ? 0 : 1, 0, 0];
+      this.misc = [r() * 6.2832 + Rome.mouths.turns(0, m.mouth), m.holds === 'nothing' ? 0 : 1, 0, 0];
       this.dress = Rome.wardrobe.row(m.garment, m.head, m.holds, m.trim || 'none', m.trimColour || 'dark');
       this.keeps = true; // nobody pushes them out of their place
       if (m.holds === 'torch') this.lantern = 'torch'; // its light after dark: render/crowd.js
@@ -208,8 +213,14 @@
   const cost = (e) => e.len * ((Rome.roads.KINDS[e.kind] || {}).stairs ? 40 : 1) * (e.width < NARROW ? 6 : e.width < 4 ? 1.5 : 1) * (e.kind === 'footpath' ? 6 : 1);
   const usable = (e) => !!e.samples && e.samples.length > 2;
 
-  /** The ways to `goal` from every node up to `most` m away: node -> { d, edge, forward, to }. `not`: a street that is not to be used. */
-  function waysTo(goal, plan, most, not) {
+  /** Whether a street is one of the city, from end to end: no lane in the country, no road beyond the last houses. They come in no other, but for a funeral on its way out. */
+  function inCity(plan, e) {
+    const S = e.samples, city = Rome.carts.cityOf(plan);
+    return !Rome.roadkinds.of(e.kind).rural && [S[0], S[S.length >> 1], S[S.length - 1]].every((s) => city.isBuilt(s.x, s.z));
+  }
+
+  /** The ways to `goal` from every node up to `most` m away: node -> { d, edge, forward, to }. `not`: a street that is not to be used. `city`: by the streets of the city only. */
+  function waysTo(goal, plan, most, not, city) {
     const found = new Map([[goal, { d: 0 }]]), done = new Set(), heap = [[0, goal]];
     const push = (it) => { let i = heap.push(it) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= it[0]) break; heap[i] = heap[p]; i = p; } heap[i] = it; };
     const pop = () => {
@@ -227,7 +238,7 @@
       done.add(n);
       if (d > most) break;
       for (const { edge: e, end } of n.ends || []) {
-        if (e === not || !usable(e)) continue;
+        if (e === not || !usable(e) || (city && !inCity(plan, e))) continue;
         const m = end === 0 ? e.to : e.from;
         if (!m || done.has(m) || !plan.built(m.x, m.z)) continue;
         const to = d + cost(e), had = found.get(m);
@@ -281,20 +292,20 @@
         for (let i = 1; i <= n; i++) way.push([node.x + ((stop[0] - node.x) * i) / n, node.z + ((stop[1] - node.z) * i) / n]);
         out.push({ node, name: rec.english ? rec.english.split(',')[0] : rec.name, end: way.some((p) => taken(p[0], p[1])) ? null : way, d: d * (0.6 + r() * 0.8) + (d < 60 ? 300 : 0) });
       }
-    } else for (const n of nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d > (kind === 'litter' ? 260 : 120) && d < (kind === 'litter' ? 700 : 420) && n.ends.length > 1) out.push({ node: n, name: '', d: r() }); }
+    } else for (const n of nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d > (kind === 'litter' ? 260 : 120) && d < (kind === 'litter' ? 700 : 420) && n.ends.length > 1 && n.ends.some(({ edge: e }) => usable(e) && inCity(plan, e))) out.push({ node: n, name: '', d: r() }); }
     return out.sort((a, b) => a.d - b.d).slice(0, 4);
   }
 
   /**
    * The points [x, z, y, half width] of a way that comes from elsewhere, leads through street `here` and ends at `goal`; null if
-   * there is none. The part before `here` is as long as it can be up to `settings.before`.
+   * there is none. The part before `here` is as long as it can be up to `settings.before`. `out`: it may leave the city.
    */
-  function wayBy(plan, terrain, here, goal) {
-    const ways = waysTo(goal.node, plan, 4000, here), a = ways.get(here.from), b = ways.get(here.to);
+  function wayBy(plan, terrain, here, goal, out) {
+    const ways = waysTo(goal.node, plan, 4000, here, !out), a = ways.get(here.from), b = ways.get(here.to);
     if (!a && !b) return null;
     const forward = !a || (b && b.d <= a.d), start = forward ? here.from : here.to, next = forward ? here.to : here.from;
     if (!start || !next) return null;
-    const on = follow(ways, next), used = new Set(on.map((s) => s.edge)), back = waysTo(start, plan, settings.before * 3, here);
+    const on = follow(ways, next), used = new Set(on.map((s) => s.edge)), back = waysTo(start, plan, settings.before * 3, here, true);
     let best = null, most = 0;
     for (const n of back.keys()) {
       const steps = follow(back, n);
@@ -302,15 +313,20 @@
       const len = steps.reduce((q, s) => q + s.edge.len, 0), fair = Math.min(len, settings.before) - 0.3 * Math.max(0, back.get(n).d - len);
       if (fair > most) { most = fair; best = steps; }
     }
+    return pointsOf((best || []).concat([{ edge: here, forward }], on), terrain, goal.end);
+  }
+
+  /** The points [x, z, y, half width] along the streets `steps` and on to `end`, round what stands in the way; null if they are too few. */
+  function pointsOf(steps, terrain, end) {
     const pts = [];
-    for (const { edge, forward: f } of (best || []).concat([{ edge: here, forward }], on)) {
+    for (const { edge, forward: f } of steps) {
       const S = edge.samples, H = Rome.roads.heights(edge, terrain);
       for (let i = 0; i < S.length; i++) {
         const k = f ? i : S.length - 1 - i, s = S[k], p = pts[pts.length - 1];
         if (!p || Math.hypot(p[0] - s.x, p[1] - s.z) >= 0.4) pts.push([s.x, s.z, H[k], Math.max(0.5, s.carriage > 0 ? s.carriage : s.half)]);
       }
     }
-    for (const [x, z] of goal.end || []) pts.push([x, z, terrain.heightAt(x, z), 2.5]);
+    for (const [x, z] of end || []) pts.push([x, z, terrain.heightAt(x, z), 2.5]);
     const built = Rome.troops.built();
     if (built) {
       const X = pts.map((p) => p[0]), Z = pts.map((p) => p[1]);
@@ -323,10 +339,10 @@
   /** The way with its corners cut, a quarter off each side: a litter is long and swings round slowly. */
   const eased = (pts) => [pts[0], ...pts.slice(1).flatMap((q, i) => [0.25, 0.75].map((k) => q.map((v, j) => pts[i][j] + (v - pts[i][j]) * k))), pts[pts.length - 1]];
 
-  /** The column of `kind` on `pts`, its head at `s0` m along them at time `now`. */
-  function columnOf(kind, pts, terrain, members, s0, now) {
+  /** The column of `kind` on `pts`, its head at `s0` m along them at time `now`; `pace` in m/s if not the usual one. */
+  function columnOf(kind, pts, terrain, members, s0, now, pace) {
     const last = pts.length - 1;
-    const T = new Rome.troops.Troop('procession', kind, [], 1, terrain, { pts, ends: [last, last], halt: [LONG, LONG], speed: KINDS[kind].pace, width: [1, 1], ranks: [1, 1] });
+    const T = new Rome.troops.Troop('procession', kind, [], 1, terrain, { pts, ends: [last, last], halt: [LONG, LONG], speed: pace || KINDS[kind].pace, width: [1, 1], ranks: [1, 1] });
     T.ch = pts.map((p) => p[3]);
     T.members = members;
     T.length = Math.max(...members.map((m) => m.back)) + 1.5;
@@ -336,9 +352,9 @@
   }
 
   // ---- keeping the one there is ------------------------------------------------------------------------------------
-  /** One column at a time in each: those that come now and then, and the litters. `live`: { kind, T, name, arrived }. */
+  /** One column at a time in each: those that come now and then, the litters, and the one that the player has hired. `live`: { kind, T, name, arrived }. */
   const lane = (key, waits) => ({ key, waits, live: null, nextAt: null, turn: 0 });
-  const lanes = [lane('procession', settings), lane('litter', settings.rides)], [MAIN, RIDES] = lanes, laneOf = (kind) => (kind === 'litter' ? RIDES : MAIN);
+  const lanes = [lane('procession', settings), lane('litter', settings.rides), lane('hired litter', settings.rides)], [MAIN, RIDES, HIRED] = lanes, laneOf = (kind) => (kind === 'litter' ? RIDES : MAIN);
   let place = null; // what the last scan knew: { plan, terrain, crowd, animals, camera, now }
   let wanted = (/[?&]procession=(\w+)/.exec(window.location ? window.location.search : '') || [])[1] || '', turn = 0;
   if (!KINDS[wanted]) wanted = '';
@@ -360,10 +376,10 @@
     const { plan, terrain, crowd, animals, camera, now } = place, c = camera.position, L = laneOf(kind), r = Rome.crowdgen.rng(Rome.crowdgen.hash(kind) + turn++ * 7919 + Math.floor(now));
     if (kind === 'sacrifice' && !animals) return false;
     const here = streetAt(plan, c.x, c.z);
-    if (!here) return false;
+    if (!here || !inCity(plan, here)) return false;
     const members = PEOPLE[kind](r), length = Math.max(...members.map((m) => m.back)) + 1.5;
     for (const goal of goalsOf(plan, kind, c.x, c.z, r)) {
-      let pts = wayBy(plan, terrain, here, goal);
+      let pts = wayBy(plan, terrain, here, goal, kind === 'funeral');
       if (!pts) continue;
       if (kind === 'litter') pts = eased(eased(pts));
       let s = 0, by = 0, bd = Infinity;
@@ -420,6 +436,10 @@
   function scan(plan, terrain, crowd, animals, cam, camera, now) {
     place = { plan, terrain, crowd, animals, camera, now };
     for (const L of lanes) if (L.live) keep(L, crowd, cam, camera, now);
+    if (settings.hushed) { // none sets out, and those that are not in sight yet stay away
+      for (const L of [MAIN, RIDES]) if (L.live && !anySeen(L.live.T, now, camera)) end(L);
+      return;
+    }
     if (!plan.roads || !plan.roads.nodes || cam.x !== camera.position.x) return; // the city is being edited
     if (wanted) {
       const footing = crowd.footing;
@@ -473,7 +493,7 @@
       const p = live.kind === kind && !live.arrived && head(live.T, place.now);
       return p && Math.hypot(p[0] - x, p[2] - z) < settings.word[1] ? 'here' : '';
     }
-    if (settings.off || nextAt === null || place.now < nextAt - settings.word[0] || (Rome.sky && Rome.sky.weather === 'rain')) return '';
+    if (settings.off || nextAt === null || place.now < nextAt - settings.word[0] || (Rome.sky && Rome.sky.weather === 'rain') || !Rome.carts.cityOf(place.plan).isBuilt(x, z)) return '';
     return within(Rome.sky ? Rome.sky.hour : 12, KINDS[kind].hours) ? 'due' : '';
   }
 
@@ -485,5 +505,50 @@
     return !!MAIN.live;
   }
 
-  Rome.processions = { settings, KINDS, PEOPLE, scan, around, call, spoken, bring, lanes, get live() { return MAIN.live; } };
+  // ---- a litter for the player ---------------------------------------------------------------------------------------
+  /** The way of a litter from one point to another by the streets, as in `pointsOf`, or null. The points are those of the crossings next to them. */
+  function wayBetween(from, to) {
+    if (!place || !place.plan.roads || !place.plan.roads.nodes) return null;
+    const { plan, terrain } = place, nodes = plan.roads.nodes.filter((n) => n.ends && n.ends.length && plan.built(n.x, n.z));
+    const [a, b] = [from, to].map((p) => (nodes.length ? Rome.troops.nearestNode(nodes, p[0], p[1]) : null));
+    if (!a || !b || a === b) return null;
+    const steps = follow(waysTo(b, plan, 4000), a), pts = steps.length ? pointsOf(steps, terrain) : null;
+    return pts && eased(eased(pts));
+  }
+
+  /** The player in it: their own lap and mantle, and nothing where the eyes are. */
+  const PASSENGER = { garment: 'in a litter', head: 'no head', tunic: 'undyed', cloak: 'undyed', voice: null };
+
+  /**
+   * A litter that carries the player from `from` to `to` ([x, z]) at `pace` m/s, or null if no street leads there. What it returns:
+   *   long       m of the way           share()    0 to 1: how much of it is done, 1 when they have set it down
+   *   seat()     { x, y, z, heading } of who sits in it now, y at the feet of one who stood there    ahead()   [x, y, z] of the man before it
+   *   end()      it is gone
+   */
+  function hire(from, to, pace) {
+    const pts = wayBetween(from, to);
+    if (!pts) return null;
+    end(HIRED);
+    const { terrain, crowd } = place, now = Rome.clock.t, r = Rome.crowdgen.rng(Rome.crowdgen.hash('hired') + turn++);
+    const members = PEOPLE.litter(r).filter((m) => m.back < 7.5).map((m) => (m.lift ? Object.assign(m, PASSENGER) : m)), me = members.find((m) => m.lift);
+    const T = columnOf('litter', pts, terrain, members, 0, now, pace), first = Math.min(T.length + 1, T.cum[T.n - 1] / 2), last = T.cum[T.n - 1];
+    T.offset = first / T.v - now;
+    crowd.reserve(HIRED.key);
+    let rider = null;
+    for (const m of members) { const p = m.lift ? new Rider(T, m, r) : new Follower(T, m, r); if (crowd.add(HIRED.key, p, now) && m.lift) rider = p; }
+    HIRED.live = { kind: 'litter', T, name: '', arrived: 0 };
+    const slot = rider ? crowd.byChunk.get(HIRED.key).find((k) => crowd.people[k] === rider) : -1, along = () => T.S(Rome.clock.t + T.offset);
+    return {
+      long: last - first,
+      share: () => Math.max(0, Math.min(1, (along() - first) / (last - first))),
+      seat() { // where the crowd draws it, or else where it should be
+        const p = T.place(along() - me.back, 0), at = slot >= 0 && crowd.people[slot] === rider ? crowd.placeOf(slot, Rome.clock.t) : [p[0], p[1] + me.lift, p[2]];
+        return { x: at[0], y: at[1], z: at[2], heading: Math.atan2(p[3], -p[4]) };
+      },
+      ahead: () => T.place(along(), 0).slice(0, 3),
+      end: () => { if (HIRED.live && HIRED.live.T === T) end(HIRED); },
+    };
+  }
+
+  Rome.processions = { settings, KINDS, PEOPLE, scan, around, call, spoken, bring, hire, wayBetween, lanes, get live() { return MAIN.live; } };
 })(window.Rome);

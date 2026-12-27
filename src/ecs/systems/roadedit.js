@@ -538,7 +538,7 @@
 
     keys(input) {
       const kinds = Object.keys(KIND_TITLES), r = this.record, now = r ? r.kind || 'vicus' : this.fresh.kind, width = r ? r.width || 4 : this.fresh.width;
-      const by = (minus, plus) => (input.wasPressed(plus) ? 1 : 0) - (input.wasPressed(minus) ? 1 : 0), kind = by('BracketLeft', 'BracketRight'), wide = by('Minus', 'Equal');
+      const by = (minus, plus) => (Rome.keys.pressed(input, plus) ? 1 : 0) - (Rome.keys.pressed(input, minus) ? 1 : 0), kind = by('edit.before', 'edit.after'), wide = by('edit.less', 'edit.more');
       if (this.draft && this.draft.grows) return; // it goes on as the road it makes longer
       if (kind) this.setKind(kinds[(kinds.indexOf(now) + kind + kinds.length) % kinds.length]);
       if (wide && (r || this.draft)) this.setWidth(width + wide / 2);
@@ -547,9 +547,9 @@
     controls() {
       const r = this.record, d = this.draft;
       if (d && d.grows) return [];
-      const list = [{ label: r || d ? 'Type' : 'Choose a type to draw a road', keys: '[ ]', options: Object.keys(KIND_TITLES).map((k) => [k, KIND_TITLES[k]]), picture: (v) => ({ road: v }),
+      const list = [{ label: r || d ? 'Type' : 'Choose a type to draw a road', keys: '{edit.before} {edit.after}', options: Object.keys(KIND_TITLES).map((k) => [k, KIND_TITLES[k]]), picture: (v) => ({ road: v }),
         value: r ? r.kind || 'vicus' : d ? this.fresh.kind : '', set: (v) => this.setKind(v) }];
-      if (r || d) list.push({ label: 'Width', keys: '- =', step: 0.5, unit: ' m', value: r ? r.width || 4 : this.fresh.width, set: (v) => this.setWidth(v) });
+      if (r || d) list.push({ label: 'Width', keys: '{edit.less} {edit.more}', step: 0.5, unit: ' m', value: r ? r.width || 4 : this.fresh.width, set: (v) => this.setWidth(v) });
       if (r && !d) {
         for (const q of this._squares().filter((s) => s.cuts.length)) list.push({ label: 'It is partly on ' + q.name, button: 'Make that part a route', set: () => this.routeThrough(q) });
         list.push({ label: 'Roads that end on it', options: [[0, 'Come along'], [1, 'Stay']], value: this.alone ? 1 : 0, set: (v) => { this.alone = !!v; this.session.tell(); } });

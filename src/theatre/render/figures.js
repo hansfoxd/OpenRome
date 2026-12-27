@@ -1,28 +1,35 @@
 /**
  * The people on the stage: the dancer in the mask and dress of each part, the chorus, the musicians, the announcer and the helpers.
  * A figure is one merged mesh with a bone index per vertex; a dozen matrices (`Rig`) bend it in the vertex shader, so it costs one
- * draw call whatever it does. Figures face +z, their left at +x, feet at 0, about 1.75 m tall.
+ * draw call whatever it does. Under dress and mask they are the people of the city (render/person.js). Figures face +z, their left at +x, feet at 0, about 1.75 m tall.
  * The masks of pantomime had closed mouths, since the dancer is silent; the dresses are long and light.
  */
 (function (Rome) {
   'use strict';
   const C = (Rome.theatre = Rome.theatre || {});
-  const P = Rome.palette;
+  const P = Rome.palette, N = Rome.person, J = N.JOINTS;
 
-  // bones: name, parent, pivot [x, y, z]
+  // bones: name, parent, pivot [x, y, z]; those of the body where it has its joints
   const BONES = [
-    ['root', -1, [0, 0.95, 0]], ['chest', 0, [0, 1.05, 0]], ['head', 1, [0, 1.47, 0]],
-    ['armR', 1, [-0.19, 1.38, 0]], ['foreR', 3, [-0.2, 1.1, 0]], ['armL', 1, [0.19, 1.38, 0]], ['foreL', 5, [0.2, 1.1, 0]],
-    ['thighR', 0, [-0.1, 0.92, 0]], ['shinR', 7, [-0.1, 0.49, 0]], ['thighL', 0, [0.1, 0.92, 0]], ['shinL', 9, [0.1, 0.49, 0]], ['skirt', 0, [0, 0.98, 0]], ['cloak', 1, [0, 1.42, -0.08]],
+    ['root', -1, [0, 0.95, 0]], ['chest', 0, [0, 1.05, 0]], ['head', 1, [0, J.neck, 0]],
+    ['armR', 1, N.origin('armR')], ['foreR', 3, N.origin('foreR')], ['armL', 1, N.origin('armL')], ['foreL', 5, N.origin('foreL')],
+    ['thighR', 0, N.origin('legR')], ['shinR', 7, N.origin('shinR')], ['thighL', 0, N.origin('legL')], ['shinL', 9, N.origin('shinL')], ['skirt', 0, [0, 0.98, 0]], ['cloak', 1, [0, 1.42, -0.08]],
   ];
-  const B = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
+  const B = Object.fromEntries(BONES.map((b, i) => [b[0], i])), HAND = J.arm[0] + 0.015, NOBODY = {};
+  const BONE_OF = { body: 'chest', legL: 'thighL', legR: 'thighR' }; // the parts of the body that have another name here
 
   class Geo {
-    constructor() { this.pos = []; this.nrm = []; this.col = []; this.bone = []; this._c = new THREE.Color(); }
+    constructor() { this.pos = []; this.nrm = []; this.col = []; this.bone = []; this.marks = { aQ: [], aK: [], aSkin: [] }; this._c = new THREE.Color(); }
+    /** Somebody of render/person.js, or what `only` (part) wants of them; the belt is that of the dress. */
+    person(who, only) {
+      const trim = N.dye('trim', who);
+      N.draw(who, (t) => { if (t.part === 'body' && t.block.y1 < 1) return; this._c.set(t.hex); const bone = B[BONE_OF[t.part] || t.part]; t.p.forEach((p, i) => this._v(p, t.n, bone, t, i, trim)); }, null, { only });
+    }
+    _v(p, n, bone, t, i, trim) { this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0], n[1], n[2]); this.col.push(this._c.r, this._c.g, this._c.b); this.bone.push(bone); N.Pen.marks(t || NOBODY, i, trim, this.marks); }
     tri(a, b, c, colour, bone, n) {
       if (!n) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map((k) => k / l); }
       this._c.set(colour);
-      for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0], n[1], n[2]); this.col.push(this._c.r, this._c.g, this._c.b); this.bone.push(bone); }
+      for (const p of [a, b, c]) this._v(p, n, bone);
     }
     quad(a, b, c, d, colour, bone) { this.tri(a, b, c, colour, bone); this.tri(a, c, d, colour, bone); }
     /** A tapering limb from p to q with n sides; `flat` squeezes it along z, `cap` closes both ends. */
@@ -53,22 +60,18 @@
     }
     geometry() {
       const g = new THREE.BufferGeometry();
-      for (const [name, list, k] of [['position', this.pos, 3], ['normal', this.nrm, 3], ['color', this.col, 3], ['aBone', this.bone, 1]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), k));
+      for (const [name, list, k] of [['position', this.pos, 3], ['normal', this.nrm, 3], ['color', this.col, 3], ['aBone', this.bone, 1], ['aQ', this.marks.aQ, 4], ['aK', this.marks.aK, 4], ['aSkin', this.marks.aSkin, 3]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), k));
       return g;
     }
   }
 
   // ------------------------------------------------------------------ dress and masks
-  /** Body in a long dress to the ankles (or to the knee), belt and sleeves. */
+  /** The body in the dress of the stage, long to the ankles or to the knee: a skirt that flies out, a belt, scarves on the arms and a cloak. */
   function body(g, o) {
-    const skin = o.skin || P.skinMid, dress = o.dress, trim = o.trim || dress, long = o.long !== false, hem = long ? 0.1 : 0.5;
-    for (const [s, th, sh] of [[-1, B.thighR, B.shinR], [1, B.thighL, B.shinL]]) {
-      g.limb([s * 0.1, 0.94, 0], [s * 0.1, 0.48, 0.01], 0.085, 0.06, o.hose || skin, th);
-      g.limb([s * 0.1, 0.5, 0.01], [s * 0.1, 0.08, 0], 0.058, 0.04, o.hose || skin, sh);
-      g.box([s * 0.1, 0.045, 0.05], [0.085, 0.08, 0.24], o.shoe || P.woolBrown, sh);
-    }
+    const dress = o.dress, trim = o.trim || dress, long = o.long !== false, hem = long ? 0.1 : 0.5;
+    g.person({ garment: o.sleeve === 'long' ? 'long-sleeved tunic' : 'tunic', head: 'no head', skin: o.skin, tunic: dress, trim, deco: o.trim ? 'stripes and hem' : undefined }, (part) => part !== 'skirt');
     // the skirt in folds, which swings from the hips
-    const n = 14, R0 = 0.17, R1 = long ? 0.36 : 0.29;
+    const n = 14, R0 = 0.2, R1 = long ? 0.37 : 0.31;
     const at = (k, y, r) => { const a = (k / n) * Math.PI * 2, f = 1 + (k % 2 ? 0.1 : -0.06) * (y < 0.6 ? 1 : 0.3); return [Math.cos(a) * r * f, y, Math.sin(a) * r * f * 0.86]; };
     for (let k = 0; k < n; k++) {
       const m = (0.98 + hem) / 2, rm = (R0 + R1) / 2 + 0.01;
@@ -77,37 +80,23 @@
       g.quad(at(k, hem, R1 * 1.02), at(k, hem + 0.07, R1), at(k + 1, hem + 0.07, R1), at(k + 1, hem, R1 * 1.02), trim, B.skirt);
       g.tri(at(k + 1, hem, R1 * 1.02), at(k, hem, R1 * 1.02), [0, hem + 0.12, 0], P.shadow, B.skirt);
     }
-    g.limb([0, 0.93, 0], [0, 1.12, 0], 0.175, 0.15, dress, B.root, 9, 0.78);
-    g.limb([0, 1.03, 0], [0, 1.09, 0], 0.17, 0.165, o.belt || trim, B.root, 9, 0.8);
-    g.limb([0, 1.08, 0], [0, 1.38, 0], 0.15, 0.2, dress, B.chest, 9, 0.68);
-    g.limb([0, 1.37, 0], [0, 1.46, 0.005], 0.2, 0.07, dress, B.chest, 9, 0.68);
-    g.limb([0, 1.42, 0.005], [0, 1.53, 0.01], 0.052, 0.048, skin, B.chest, 7);
-    if (trim !== dress) for (const s of [-1, 1]) g.box([s * 0.07, 1.24, 0.128], [0.035, 0.28, 0.02], trim, B.chest, -0.1);
-    for (const [s, a, f] of [[-1, B.armR, B.foreR], [1, B.armL, B.foreL]]) {
-      const sleeve = o.sleeve === 'long';
-      g.ball([s * 0.195, 1.38, 0], 0.075, dress, a, [1, 1, 0.95], 7, 4);
-      g.limb([s * 0.195, 1.4, 0], [s * 0.2, 1.09, 0], 0.07, 0.048, sleeve ? dress : skin, a);
-      g.limb([s * 0.195, 1.41, 0], [s * 0.2, 1.22, 0], 0.085, 0.095, dress, a, 7, 1, false);
-      g.limb([s * 0.2, 1.11, 0], [s * 0.2, 0.85, 0.01], 0.047, 0.034, sleeve ? dress : skin, f);
-      g.box([s * 0.2, 0.79, 0.015], [0.04, 0.13, 0.075], skin, f);
-      if (sleeve) g.limb([s * 0.2, 0.9, 0.01], [s * 0.2, 0.85, 0.01], 0.05, 0.05, trim, f);
-      if (o.scarf) { g.quad([s * 0.2, 0.8, 0], [s * 0.2, 0.8, 0.16], [s * 0.2, 0.25, 0.2], [s * 0.2, 0.25, -0.02], o.scarf, f); g.quad([s * 0.2, 0.25, -0.02], [s * 0.2, 0.25, 0.2], [s * 0.2, 0.8, 0.16], [s * 0.2, 0.8, 0], o.scarf, f); }
+    g.limb([0, 0.9, 0], [0, 1.1, 0], 0.2, 0.185, dress, B.root, 9, 0.7); // the hips, on which the trunk leans
+    g.limb([0, 1.03, 0], [0, 1.09, 0], 0.212, 0.207, o.belt || trim, B.root, 9, 0.7);
+    if (o.masked) g.limb([0, 1.42, 0.005], [0, 1.53, 0.01], 0.052, 0.048, o.skin || P.skinMid, B.chest, 7);
+    for (const [s, f] of [[-HAND, B.foreR], [HAND, B.foreL]]) {
+      if (o.scarf) { g.quad([s, 0.8, 0], [s, 0.8, 0.16], [s, 0.25, 0.2], [s, 0.25, -0.02], o.scarf, f); g.quad([s, 0.25, -0.02], [s, 0.25, 0.2], [s, 0.8, 0.16], [s, 0.8, 0], o.scarf, f); }
     }
     if (o.cloak) {
       const m = 6, w = (k) => (k / m - 0.5) * 2, pt = (k, y, spread, z) => [w(k) * spread, y, z - (k % 2 ? 0.03 : 0) - 0.05 * (1 - w(k) * w(k))];
-      for (let k = 0; k < m; k++) for (const q of [[pt(k, 1.44, 0.19, -0.09), pt(k + 1, 1.44, 0.19, -0.09), pt(k + 1, 0.3, 0.34, -0.3), pt(k, 0.3, 0.34, -0.3)]]) { g.quad(q[0], q[1], q[2], q[3], o.cloak, B.cloak); g.quad(q[3], q[2], q[1], q[0], o.cloakIn || o.cloak, B.cloak); }
+      for (let k = 0; k < m; k++) for (const q of [[pt(k, 1.44, 0.21, -0.1), pt(k + 1, 1.44, 0.21, -0.1), pt(k + 1, 0.3, 0.34, -0.3), pt(k, 0.3, 0.34, -0.3)]]) { g.quad(q[0], q[1], q[2], q[3], o.cloak, B.cloak); g.quad(q[3], q[2], q[1], q[0], o.cloakIn || o.cloak, B.cloak); }
     }
   }
 
-  /** The head of a singer or a player. */
+  /** The head of a singer or a player, with a face, seen from the front rows. */
   function plainHead(g, o) {
-    const skin = o.skin || P.skinMid;
-    g.ball([0, 1.62, 0.01], 0.105, skin, B.head, [0.88, 1.18, 1], 8, 6);
-    g.box([0, 1.61, 0.12], [0.03, 0.045, 0.035], skin, B.head);
-    g.ball([0, 1.665, -0.02], 0.112, o.hair || P.hairDark, B.head, [0.92, 0.95, 1.02], 8, 5);
-    for (const s of [-1, 1]) g.box([s * 0.037, 1.645, 0.108], [0.026, 0.014, 0.012], P.hairDark, B.head);
-    if (o.wreath) for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; g.box([Math.cos(a) * 0.108, 1.7, Math.sin(a) * 0.115 - 0.01], [0.05, 0.035, 0.05], o.wreath, B.head); }
-    if (o.beard) g.ball([0, 1.545, 0.06], 0.07, o.beard, B.head, [0.9, 1.1, 0.8], 7, 4);
+    const who = { head: o.wreath ? 'wreath' : 'short hair', skin: o.skin, hair: o.hair };
+    who.more = N.face(who); if (o.beard) who.more.push(Object.assign({ part: 'head' }, Rome.garments.HEADS.beard.blocks[3]));
+    g.person(who, (part) => part === 'head');
   }
 
   /** A mask of the dance: a whole head a little over life size, large dark eyes, the mouth closed. */
@@ -139,9 +128,9 @@
     if (o.wild) for (let k = 0; k < 11; k++) { const a = -0.3 + (k / 10) * (Math.PI + 0.6) + Math.PI; g.limb([Math.cos(a) * 0.1, 1.7, Math.sin(a) * 0.1], [Math.cos(a) * 0.24, 1.5 + (k % 3) * 0.13, Math.sin(a) * 0.24], 0.035, 0.008, hair, m, 5); }
   }
 
-  /** What a part carries, in the right hand. Grips at (-0.2, 0.79). */
+  /** What a part carries, in the right hand. The grip is at (-HAND, 0.8). */
   function held(g, what) {
-    const f = B.foreR, x = -0.2, y = 0.79, z = 0.03;
+    const f = B.foreR, x = -HAND, y = 0.8, z = 0.03;
     if (what === 'spear') { g.limb([x, y, z - 0.75], [x, y, z + 0.95], 0.016, 0.016, P.timber, f, 5); g.limb([x, y, z + 0.94], [x, y, z + 1.2], 0.04, 0.001, P.bronze_gilt, f, 4, 0.4); }
     if (what === 'hammer') { g.limb([x, y, z - 0.08], [x, y, z + 0.36], 0.016, 0.014, P.timber, f, 5); g.box([x, y, z + 0.36], [0.09, 0.2, 0.09], P.armourIron || P.basalt_dark, f); }
     if (what === 'thyrsus') { g.limb([x, y, z - 0.7], [x, y, z + 0.85], 0.015, 0.015, P.foliage_shrub, f, 5); g.ball([x, y, z + 0.95], 0.075, P.woolRust, f, [1, 1, 1.5], 7, 5); }
@@ -164,7 +153,7 @@
     nuntius: { dress: { dress: P.woolGreen, fold: P.woolTan, trim: P.woolBrown, long: false, cloak: P.woolTan }, mask: { face: P.skinMid, hair: P.hairBrown, crown: 'petasos', brow: 1 }, held: 'staff' },
     agave: { dress: { dress: P.woolRust, fold: P.woolDark, trim: gold, scarf: P.woolOchre, sleeve: 'long' }, mask: { face: P.skinLight, hair: P.hairDark, wild: true, brow: 1, cheek: P.woolRed }, held: 'head' },
   };
-  function dancer(look) { const L = LOOKS[look], g = new Geo(); body(g, L.dress); mask(g, L.mask); if (L.held) held(g, L.held); return g.geometry(); }
+  function dancer(look) { const L = LOOKS[look], g = new Geo(); body(g, Object.assign({ masked: true }, L.dress)); mask(g, L.mask); if (L.held) held(g, L.held); return g.geometry(); }
 
   /** The others on the stage: singer, piper, lyre, drum, cymbals, clapper, herald, helper. */
   function player(kind, i) {
@@ -172,14 +161,14 @@
     const o = { singer: { dress: P.woolWhite, fold: P.woolUndyed, trim: P.woolPurple }, piper: { dress: P.woolYellow, fold: P.woolOchre, trim: P.woolPurple, sleeve: 'long' }, lyre: { dress: P.woolTeal, fold: P.woolBlue, trim: gold, sleeve: 'long', cloak: P.woolPurple }, drum: { dress: P.woolRed, fold: P.woolRust, trim: gold }, cymbals: { dress: P.woolGreen, trim: gold },
       clapper: { dress: P.woolSky, fold: P.woolBlue, trim: gold, sleeve: 'long' }, herald: { dress: P.woolWhite, trim: P.woolRed, cloak: P.woolRed }, helper: { dress: P.woolTan, trim: P.woolBrown, long: false } }[kind];
     body(g, Object.assign({ skin: skins[i % 4] }, o));
-    plainHead(g, { skin: skins[i % 4], hair: hairs[(i * 5) % 6], wreath: kind === 'singer' || kind === 'piper' || kind === 'lyre' ? P.foliage_laurel : 0, beard: i % 3 === 2 ? hairs[(i * 5) % 6] : 0 });
+    plainHead(g, { skin: skins[i % 4], hair: hairs[(i * 5) % 6], wreath: kind === 'singer' || kind === 'piper' || kind === 'lyre' ? true : false, beard: i % 3 === 2 });
     const R = B.foreR, L = B.foreL;
-    if (kind === 'piper') { for (const s of [-1, 1]) g.limb([s * 0.015, 1.555, 0.13], [s * 0.1, 1.36, 0.6], 0.012, 0.02, s < 0 ? P.woolOchre : P.timber, B.head, 6); g.limb([0, 1.57, 0.1], [0, 1.57, 0.13], 0.09, 0.09, P.leatherDark || P.woolBrown, B.head, 8, 0.25); }
-    if (kind === 'lyre') { const m = B.chest; g.box([0.26, 1.06, 0.16], [0.3, 0.22, 0.07], P.timber, m); for (const s of [0.13, 0.4]) g.limb([s, 1.14, 0.16], [s + (s < 0.2 ? -0.04 : 0.04), 1.56, 0.16], 0.022, 0.016, gold, m, 5); g.box([0.265, 1.55, 0.16], [0.4, 0.03, 0.03], gold, m); for (let k = 0; k < 7; k++) g.box([0.17 + k * 0.032, 1.33, 0.2], [0.005, 0.44, 0.005], P.marble, m); }
-    if (kind === 'drum') { g.limb([0.2, 0.79, 0.0], [0.2, 0.79, 0.07], 0.24, 0.24, P.woolOchre, L, 14); g.limb([0.2, 0.79, 0.07], [0.2, 0.79, 0.078], 0.225, 0.225, P.woolWhite, L, 14); }
-    if (kind === 'cymbals') for (const [s, f] of [[-1, R], [1, L]]) g.limb([s * 0.2, 0.76, 0.02], [s * 0.17, 0.76, 0.02], 0.1, 0.03, gold, f, 10);
+    if (kind === 'piper') { for (const s of [-1, 1]) g.limb([s * 0.015, 1.49, 0.13], [s * 0.1, 1.3, 0.6], 0.012, 0.02, s < 0 ? P.woolOchre : P.timber, B.head, 6); g.limb([0, 1.49, 0.1], [0, 1.49, 0.13], 0.09, 0.09, P.leatherDark || P.woolBrown, B.head, 8, 0.25); }
+    if (kind === 'lyre') { const m = B.chest; g.box([0.26, 1.06, 0.18], [0.3, 0.22, 0.07], P.timber, m); for (const s of [0.13, 0.4]) g.limb([s, 1.14, 0.16], [s + (s < 0.2 ? -0.04 : 0.04), 1.56, 0.16], 0.022, 0.016, gold, m, 5); g.box([0.265, 1.55, 0.16], [0.4, 0.03, 0.03], gold, m); for (let k = 0; k < 7; k++) g.box([0.17 + k * 0.032, 1.33, 0.2], [0.005, 0.44, 0.005], P.marble, m); }
+    if (kind === 'drum') { g.limb([HAND, 0.8, 0.0], [HAND, 0.8, 0.07], 0.24, 0.24, P.woolOchre, L, 14); g.limb([HAND, 0.8, 0.07], [HAND, 0.8, 0.078], 0.225, 0.225, P.woolWhite, L, 14); }
+    if (kind === 'cymbals') for (const [s, f] of [[-1, R], [1, L]]) g.limb([s * HAND, 0.77, 0.02], [s * (HAND - 0.03), 0.77, 0.02], 0.1, 0.03, gold, f, 10);
     if (kind === 'clapper') { g.box([-0.1, 0.02, 0.09], [0.12, 0.035, 0.36], P.timber, B.shinR); g.box([-0.1, -0.02, 0.09], [0.13, 0.03, 0.38], P.wood_weathered, B.shinR); }
-    if (kind === 'herald') g.limb([-0.2, 0.79, -0.5], [-0.2, 0.79, 0.9], 0.018, 0.018, gold, R, 6);
+    if (kind === 'herald') g.limb([-HAND, 0.8, -0.5], [-HAND, 0.8, 0.9], 0.018, 0.018, gold, R, 6);
     return g.geometry();
   }
 
@@ -225,8 +214,7 @@
       .replace('#include <begin_vertex>', 'vec3 transformed = (uBones[int(aBone + 0.5)] * vec4(position, 1.0)).xyz;');
   }
   function material(rig) {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-    m.customProgramCacheKey = () => 'rome-theatre-figure'; m.onBeforeCompile = (sh) => bend(sh, rig.u); return m;
+    return N.material('rome-theatre-figure', (sh) => bend(sh, rig.u), { side: THREE.DoubleSide });
   }
   /** So that the shadow dances with the figure. */
   function shadowMaterial(rig) {

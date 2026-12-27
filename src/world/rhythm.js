@@ -342,7 +342,8 @@
     if (!during(hour, S.hours) || files.size >= S.files || now < nextFile) return;
     nextFile = now + S.every;
     const r = rng(hash('home' + ++count) + Math.floor(now)), field = known.patrons;
-    const start = startNear(plan, cam, ahead, S.near, r, (e, i) => { const h = fromHere(field, e, i); return h && h.d > S.way[0] && h.d < S.way[1]; });
+    const city = Rome.carts.cityOf(plan), town = (e, s) => city.isBuilt(s.x, s.z) && !Rome.roadkinds.of(e.kind).rural; // no such file on a road in the country
+    const start = startNear(plan, cam, ahead, S.near, r, (e, i, s) => { const h = town(e, s) && fromHere(field, e, i); return h && h.d > S.way[0] && h.d < S.way[1]; });
     if (!start) return;
     const [edge, idx] = start, { dir } = fromHere(field, edge, idx), people = household(r);
     const host = new Host(Rome.crowdgen.prepare(plan, terrain), Math.floor(r() * 1e9), people[1], { edge, idx, dir });

@@ -48,3 +48,7 @@ screenshots/*.png
 
 # The city packed for the phone page: some 300 MB, written by tools/mobile/pack.js
 mobile/data/
+
+# Music as it was given: 16 to 18 MB each; tools/sfx/build_music.py makes the packs in data/sounds/ of it
+data/Audio/*.wav
+data/Audio/*.mp3

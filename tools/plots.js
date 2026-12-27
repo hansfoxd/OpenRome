@@ -22,7 +22,7 @@ for (const d of ['data/city', 'data/models']) for (const f of fs.readdirSync(pat
 // Everything in src/geo, src/plan and src/world in the order of index.html, and what they look at: the houses keep off what the
 // sources before them put on the ground (towpaths, canals, camps), so all of those have to be there, as they are in the game.
 const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const wanted = /^src\/(geo\/|plan\/|world\/(?!roadhandles)|render\/(?!context|post|atmosphere|particles|sky))/;
+const wanted = /^src\/(places\/place\.js|geo\/|plan\/|world\/(?!roadhandles)|render\/(?!context|post|atmosphere|particles|sky))/;
 for (const m of page.matchAll(/<script src="(src\/[^"]+)"/g)) if (wanted.test(m[1])) load(m[1]);
 const Rome = ctx.Rome;
 

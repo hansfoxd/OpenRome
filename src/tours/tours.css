@@ -34,6 +34,11 @@
 .tour-words.middle h2 { font-size: clamp(26px, calc(var(--w) * 0.036), 46px); }
 .tour-words.middle p { text-wrap: balance; }
 
+/* What the evidence colours mean, while a tour shows them. */
+.tour-grades { position: absolute; left: 22px; top: 18px; padding: 9px 15px 10px 11px; pointer-events: none; background: rgba(20, 16, 10, 0.74); border-radius: 10px; backdrop-filter: blur(5px); }
+.tour-grades p { display: flex; align-items: center; gap: 9px; margin: 3px 0; font: 15px/22px Georgia, 'Times New Roman', serif; color: #fbf3e0; }
+.tour-grades i { flex: none; width: 22px; font: 700 13px/22px system-ui, sans-serif; text-align: center; color: #fff; border-radius: 5px; }
+
 /* ---- player ---- */
 .tour-player { position: absolute; inset: 0; overflow: hidden; }
 .tour-glass { position: absolute; inset: 0; cursor: grab; touch-action: none; }
@@ -52,6 +57,9 @@
 .tour-end { position: absolute; left: 50%; top: 50%; width: auto; transform: translate(-50%, -50%); text-align: center; }
 .tour-end p { margin: 8px 0 16px; color: var(--ink-dim); }
 .tour-end .ui-buttons { justify-content: center; }
+
+/* A tour without its bar. */
+.tour-skip { position: absolute; right: 18px; bottom: 16px; font-size: 13px; color: #f4efe2; text-shadow: 0 1px 3px #000; opacity: 0.75; pointer-events: none; }
 
 /* Whose tour it is, in every tour and all the while, over the dark between two places as well. */
 .tour-brand { position: absolute; right: 22px; top: 18px; display: flex; align-items: center; gap: 11px; pointer-events: none; font: 25px/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.04em; color: #fff6e0; text-shadow: 0 1px 3px rgba(20, 14, 6, 0.9), 0 0 12px rgba(20, 14, 6, 0.65); }

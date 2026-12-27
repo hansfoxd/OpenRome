@@ -117,9 +117,9 @@
       C.active = null;
     }
 
-    /** All keys are the mode's while it is open, but P for the sound and those of the browser. */
+    /** All keys are the mode's while it is open, but those of the browser. */
     _onKey(e) {
-      if (e.code === 'KeyP' || /^F\d/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^F\d/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
       const button = e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement, field = Rome.Input.typing(e);
       if (button && (e.code === 'Space' || e.code === 'Enter')) { e.stopImmediatePropagation(); return; }
       if (e.code !== 'Tab' && !(field && e.code.startsWith('Arrow')) && this.screen.key(e)) e.preventDefault();

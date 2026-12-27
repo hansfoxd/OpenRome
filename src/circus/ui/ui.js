@@ -127,7 +127,7 @@
       row.appendChild(seg('Laps', R.lapOptions.map((n) => [String(n), n]), () => laps, (v) => { laps = v; }));
       row.appendChild(seg('Drivers', [['Novice', 0.82], ['Driver', 1], ['Champion', 1.12]], () => diff, (v) => { diff = v; }));
       const act = el('div', 'row'); s.appendChild(act);
-      const back = el('button', 'plain', 'Back to the city (Backspace)');
+      const back = el('button', 'plain', 'Back to the city (Esc)');
       back.addEventListener('click', () => onLeave());
       go.addEventListener('click', () => { if (role === 'spectator' || chosen) onStart({ faction: chosen, laps, difficulty: diff, role }); });
       s.insertBefore(hint, act); refresh();
@@ -137,8 +137,8 @@
       this.keys.Numpad1 = this.keys.Digit1; this.keys.Numpad2 = this.keys.Digit2; this.keys.Numpad3 = this.keys.Digit3; this.keys.Numpad4 = this.keys.Digit4;
       this.keys.NumpadEnter = this.keys.Enter;
       act.appendChild(back); act.appendChild(go);
-      s.appendChild(el('div', 'keys', '<kbd>1</kbd> to <kbd>4</kbd> choose a faction · <kbd>Tab</kbd> drive or watch · <kbd>Enter</kbd> start · <kbd>Backspace</kbd> back to the city.<br>Driving: <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> whip · <kbd>S</kbd> check the team · <kbd>Q</kbd> <kbd>E</kbd> lean into the turn · <kbd>F</kbd> cut the reins after a wreck · <kbd>C</kbd> camera (first person, chase, stands) · mouse: look round in first person · <kbd>Esc</kbd> pause · <kbd>Backspace</kbd> twice, leave. In the stands: mouse or arrows look, <kbd>A</kbd> <kbd>D</kbd> move along the row, <kbd>Z</kbd> or the right mouse button zoom, <kbd>C</kbd> follow the leader.<br>'
-        + 'Keep to your lane until the white line, then take the turn at the meta as tight as the horses allow, but not tighter: a wheel that lifts means a naufragium.<br>Use the whip as you come out of a turn, when its bar glows gold. Used too soon or in the turn it only tires the horses. Ride close behind another chariot to rest them, and save some strength for the last laps.'));
+      s.appendChild(el('div', 'keys', Rome.keys.fill('<kbd>1</kbd> to <kbd>4</kbd> choose a faction · <kbd>Tab</kbd> drive or watch · <kbd>Enter</kbd> start · <kbd>Esc</kbd> back to the city.<br>Driving: <kbd>{race.left}</kbd> <kbd>{race.right}</kbd> steer · <kbd>{race.whip}</kbd> whip · <kbd>{race.check}</kbd> check the team · <kbd>{race.leanleft}</kbd> <kbd>{race.leanright}</kbd> lean into the turn · <kbd>{race.cut}</kbd> cut the reins after a wreck · <kbd>{view}</kbd> camera (first person, chase, stands) · mouse: look round in first person · <kbd>Esc</kbd> pause, the sound, or leave. In the stands: mouse or arrows look, <kbd>A</kbd> <kbd>D</kbd> move along the row, <kbd>{zoom}</kbd> or the right mouse button zoom, <kbd>{view}</kbd> follow the leader.<br>'
+        + 'Keep to your lane until the white line, then take the turn at the meta as tight as the horses allow, but not tighter: a wheel that lifts means a naufragium.<br>Use the whip as you come out of a turn, when its bar glows gold. Used too soon or in the turn it only tires the horses. Ride close behind another chariot to rest them, and save some strength for the last laps.')));
       this.root.appendChild(s);
     }
 
@@ -194,10 +194,10 @@
       p.appendChild(el('h1', '', 'Paused'));
       const r = el('div', 'row'); p.appendChild(r);
       this.pauseKeys = { Enter: onResume, KeyR: onRestart };
-      for (const [t, f, cls] of [['Resume (Esc)', onResume, 'go'], ['Run it again (R)', onRestart, 'plain'], ['Leave the games (Backspace)', onLeave, 'plain']]) {
+      for (const [t, f, cls] of [['Resume (Esc)', onResume, 'go'], ['Run it again (R)', onRestart, 'plain'], ['Sound', () => Rome.ui.openSound(), 'plain'], ['Leave the games', onLeave, 'plain']]) {
         const b = el('button', cls, t); b.addEventListener('click', f); r.appendChild(b);
       }
-      p.appendChild(el('div', 'keys', 'Esc or Enter resumes · R runs it again · Backspace leaves'));
+      p.appendChild(el('div', 'keys', 'Esc or Enter resumes · R runs it again'));
       this.root.appendChild(p);
     }
 
@@ -213,8 +213,8 @@
       for (const r of res.rows) t += '<tr class="' + (r.you ? 'you' : '') + '"><td>' + r.place + '</td><td>' + r.name + '</td><td><span class="dot" style="background:' + r.colour + '"></span>' + r.faction + '</td><td>' + fmtTime(r.time) + '</td><td>' + (r.time == null ? r.status : '') + '</td><td>' + (r.prize ? sest(r.prize) : '') + '</td></tr>';
       box.appendChild(el('div', '', t + '</table>'));
       const row = el('div', 'row'); box.appendChild(row);
-      this.keys = { Enter: onAgain, NumpadEnter: onAgain, KeyT: onTeam, Backspace: onLeave };
-      for (const [txt, f, cls] of [['Race again (Enter)', onAgain, 'go'], ['Change team (T)', onTeam, 'plain'], ['Back to the city (Backspace)', onLeave, 'plain']]) {
+      this.keys = { Enter: onAgain, NumpadEnter: onAgain, KeyT: onTeam };
+      for (const [txt, f, cls] of [['Race again (Enter)', onAgain, 'go'], ['Change team (T)', onTeam, 'plain'], ['Back to the city (Esc)', onLeave, 'plain']]) {
         const b = el('button', cls, txt); b.addEventListener('click', f); row.appendChild(b);
       }
       this.root.appendChild(s);

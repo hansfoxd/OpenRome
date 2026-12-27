@@ -14,6 +14,7 @@
  *  - when the ground hidden under a floor stands more than LEFT above it (it was levelled for something else), except in a
  *    model with cellars (`ownFloor`), whose lower floors lie under the ground;
  *  - when the first point is not at street level: more than STREET from the ground of the plan.
+ * The stairs of a terrace whose `walk` gives their `widths` are walked too, from the ground before the last step to the top.
  * It guards against the ground, a street or a model being changed without the others: the stair of the Baths of Titus was
  * left 3 m over the street that way, twice. Run by tools/check.js. Exit status 1 if a walk fails.
  */
@@ -26,6 +27,7 @@ if (!mode) { // each city in a process of its own: two at once do not fit in the
 }
 const ROOT = path.resolve(__dirname, '..');
 const DT = 1 / 60, NEAR = 0.5, STUCK = 2.5, DROP = 0.45, STREET = 0.4, REACH = 40;
+const BEFORE = 5; // m before the foot of a stair that its walk starts
 const LEFT = 0.6; // m: the ground of data/city/terrain.js may stand this far above a floor laid over it
 const ctx = globalThis;
 ctx.window = ctx; ctx.location = { search: '' };
@@ -47,9 +49,17 @@ const plan = new Rome.CityPlan(Rome.data.snapshot());
 plan.monumentsOnly = monumentsOnly;
 const terrain = new Rome.Terrain(plan);
 plan.useGround(terrain);
-for (const rec of plan.records('landmarks')) {
-  const way = rec.approach;
-  if (!Array.isArray(way) || way.length < 2 || (only.length && !only.includes(rec.id))) continue;
+/** The ways up to a building: [[points, where from and to]]. */
+function waysOf(rec) {
+  const out = Array.isArray(rec.approach) && rec.approach.length > 1 ? [[rec.approach, 'from the street to the door']] : [];
+  for (const deck of (rec.walk && rec.walk.decks) || []) (deck.widths || []).forEach((w, n) => {
+    const up = deck.stairs[n].map(([x, z]) => [x, z]).reverse(), top = up[up.length - 1], far = Math.hypot(up[0][0] - top[0], up[0][1] - top[1]);
+    out.push([[up[0].map((v, i) => v + ((v - top[i]) * BEFORE) / far), ...up], 'up stair ' + (n + 1)]);
+  });
+  return out;
+}
+
+for (const rec of plan.records('landmarks')) for (const [way, what] of only.length && !only.includes(rec.id) ? [] : waysOf(rec)) {
   const solids = new Rome.CollisionWorld();
   for (const c of plan.chunks.values()) {
     const p = plan.chunkCentre(c.col, c.row), half = plan.chunkSize / 2 + REACH;
@@ -58,15 +68,14 @@ for (const rec of plan.records('landmarks')) {
     if (mesh && mesh.userData.collision) solids.add(c.key, mesh.userData.collision);
   }
   if (Rome.interiors.has(rec.modelId)) solids.add('inside', Rome.interiors.mesh(rec, terrain, {}).userData.collision);
-  const fault = walk(plan, terrain, solids, rec);
-  console.log((fault ? 'FAIL  ' : 'ok    ') + rec.name + (monumentsOnly ? ', without the neighbourhoods: ' : ', with the neighbourhoods: ') + (fault || 'walked from the street to the door'));
+  const fault = walk(plan, terrain, solids, rec, way);
+  console.log((fault ? 'FAIL  ' : 'ok    ') + rec.name + (monumentsOnly ? ', without the neighbourhoods: ' : ', with the neighbourhoods: ') + (fault ? what + ': ' + fault : 'walked ' + what));
   if (fault) bad++;
 }
 process.exit(bad ? 1 : 0);
 
 /** Walks the way with the player's own body (ecs/systems/player.js). Returns what went wrong, or null. */
-function walk(plan, terrain, solids, rec) {
-  const way = rec.approach;
+function walk(plan, terrain, solids, rec, way) {
   const C = Rome.C, player = C.PlayerControlled(), body = C.Body(), t = C.Transform(), v = C.Velocity(), eye = C.CameraTarget();
   const world = { each: (keys, fn) => fn(1, player, body, t, v), get: () => eye };
   const system = new Rome.systems.PlayerBodySystem(plan, terrain, solids);

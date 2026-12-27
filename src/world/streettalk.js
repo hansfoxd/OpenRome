@@ -6,6 +6,9 @@
  * Two who share a language of their own talk in it. One who has such a language and one who has not may talk across the two, in a
  * record that is `mixed`: the first speaker's lines are in that language and the second's in Latin.
  *
+ * A few of the records were also recorded (`voice`, spoken by a man and a woman): where such two meet, one of those may be chosen, and
+ * ecs/systems/speech.js has each line heard as it is shown.
+ *
  * Some of it answers the player, each with remarks of a place of its own: two who talk break off when the player stands in their faces
  * (`noticed`), somebody who comes towards the player may say a word (`greeting`), and somebody the player keeps walking behind turns
  * round (`followed`). A record with a `procession` is said when such a one is due or goes by, and when it was heard it comes
@@ -55,6 +58,8 @@
      * nobody for so many seconds.
      */
     close: [1.3, 2], greet: [5, 0.3, 40], follow: [3, 12, 90],
+    /** Records with a voice: how often a man and a woman who meet within so many metres of the camera say one of them, and seconds before the same one may be heard again. */
+    aloud: { chance: 0.6, within: 10, again: 1200 },
     /** The chance that somebody near stops to listen to two who talk. */
     listens: 0.4,
   };
@@ -117,6 +122,14 @@
     return best;
   }
 
+  /** One of the records with a voice for the man and the woman `a` and `b` ({ person, at }), not heard for a while, or null. Which of them begins: `first` of the record. */
+  function recorded(plan, a, b) {
+    const now = Rome.clock.t;
+    if (a.person.tongue || b.person.tongue || roomOf(a.person) || woman(a.person) === woman(b.person)) return null;
+    const free = plan.records('talks').filter((r) => r.voice && r.place === 'street' && now - (used.has(r.id) ? used.get(r.id) : -1e6) >= settings.aloud.again && Rome.speech.timely(r) && Rome.speech.due(r, now, settings.sequel));
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  }
+
   /**
    * `sides`: one or two of { person, slot, at }; the first begins, and in a `mixed` record the language is theirs alone. `also`: more of
    * them, who stand by and look on. `to`: the place they all turn to in place of each other, which is the player's.
@@ -125,6 +138,7 @@
     const lines = Rome.speech.parse(rec.lines), two = sides.length > 1;
     count++;
     const talk = { rec, sides, also: also || [], key: 'street ' + count, turns: two ? lines.length : 0, step: 0, next: now + 0.8, from: now, before: used.get(rec.id) };
+    if (rec.voice && two && (talk.before === undefined || now - talk.before >= settings.aloud.again) && woman(sides[0].person) === (rec.first === 'woman') && woman(sides[0].person) !== woman(sides[1].person)) talk.aloud = rec.voice;
     used.set(rec.id, now);
     talks.push(talk);
     quiet = now + between(settings.gap);
@@ -253,10 +267,11 @@
       if (d > (roomOf(a.person) ? settings.across : settings.reach) || d < 0.7 || !seen(a) || !seen(b)) continue;
       // one of the two has a language of their own: at times they talk across the two, and the one who has it begins
       const odd = !a.person.tongue !== !b.person.tongue && !roomOf(a.person) && Math.random() < settings.mixed, pair = odd && b.person.tongue ? [b, a] : [a, b];
-      const rec = (odd && chosen(plan, [pair[0].person, pair[1].person], a.at, pair[0].person.tongue, '', true)) || choose(plan, [a.person, b.person], a.at);
+      const aloud = !odd && Math.max(a.d, b.d) < settings.aloud.within && Math.random() < settings.aloud.chance && recorded(plan, a, b);
+      const rec = aloud || (odd && chosen(plan, [pair[0].person, pair[1].person], a.at, pair[0].person.tongue, '', true)) || choose(plan, [a.person, b.person], a.at);
       // somebody else near them may stop and listen
       const by = rec && !roomOf(a.person) && Math.random() < settings.listens && lone.find((c) => c !== a && c !== b && !roomOf(c.person) && Math.abs(c.at[1] - a.at[1]) < 0.8 && Math.hypot(c.at[0] - a.at[0], c.at[2] - a.at[2]) < settings.reach + 1.5);
-      if (rec) begin(crowd, rec, rec.mixed ? pair : [a, b], now, by ? [by] : null);
+      if (rec) begin(crowd, rec, rec.mixed ? pair : aloud && woman(a.person) !== (rec.first === 'woman') ? [b, a] : [a, b], now, by ? [by] : null);
       return;
     }
   }

@@ -69,7 +69,7 @@
       const o = this.open.get(flat), g = this.game, key = 'flat:' + flat.id, who = Rome.flatkit.tenantOf(flat), lit = d < LIT;
       if (!o.tenant && who && (flat.rec || flat.seed % AWAY)) {
         const { tenant } = Rome.flatkit.spots(flat), p = flat.at(tenant[0], flat.room.y, tenant[1]), door = flat.at(0, 0, 0), into = flat.at(1, 0, 0);
-        const rec = Object.assign({}, who, { id: 'flat-' + flat.id, position: [p[0], p[2]], above: p[1] - g.terrain.heightAt(p[0], p[2]), headingDeg: (Math.atan2(door[0] - into[0], into[2] - door[2]) * 180) / Math.PI });
+        const rec = Object.assign({ looks: 'visitors' }, who, { id: 'flat-' + flat.id, position: [p[0], p[2]], above: p[1] - g.terrain.heightAt(p[0], p[2]), headingDeg: (Math.atan2(door[0] - into[0], into[2] - door[2]) * 180) / Math.PI });
         o.tenant = !!g.crowd.add(key, new Rome.characters.Character(rec, g.terrain), Rome.clock.t);
       }
       if (lit === o.lit) return;

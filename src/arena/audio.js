@@ -60,9 +60,17 @@
       const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
       s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + 0.95);
     }
-    /** The hydraulis: a few soft square voices, held while the interval lasts. */
+    /** The weight of a blow: a low tone that drops, very short. */
+    _thump(level) {
+      const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+      g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.18);
+    }
+    /** The hydraulis: a few soft square voices, held while the interval lasts. Whatever comes next, a fight is over. */
     setOrgan(on) {
       if (!this.on) return;
+      this._fights(false);
       if (this.game.music) this.game.music.hushed = on; // audio/music.js
       if (on && !this._org) {
         const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0.0; g.connect(this.sand); g.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 1);
@@ -70,6 +78,9 @@
         this._org = { g, os };
       } else if (!on && this._org) { const o = this._org; this._org = null; o.g.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.6); setTimeout(() => o.os.forEach((x) => { try { x.stop(); } catch (e) { /* stopped */ } }), 800); }
     }
+
+    /** While they fight, from the signal to the signal, or from the first beast to the end of the hunt, the music is that of danger (audio/music.js). */
+    _fights(on) { if (this.game.music) this.game.music.ask('arena', on ? 'ambush' : null); }
 
     /** `near` is false for things far from the player (quieter); `arg`: for a swing whether it is a heavy one, for a beast its name. */
     event(type, near, arg) {
@@ -80,13 +91,15 @@
       switch (type) {
         case 'clang': case 'parry': case 'block': case 'net': this._rec(type, v); break;
         case 'hit': this._rec('hit', v); if (near !== false && (!this.last.gasp || now - this.last.gasp > 2)) { this.last.gasp = now; this._gasp(0.04); } break;
+        case 'strike': this._rec('hit', 1.35, 0.92); this._thump(0.7); break; // the player's own blow, or one on the player: it is felt
+        case 'thud': this._rec('block', 1.3); this._thump(0.35); break; // the same on a shield
         case 'swing': this._rec('swing', v, arg ? 0.7 : 1); break;
-        case 'beast': this._rec('hatch', v); if (ROARS[arg]) this._rec('beast', v, ROARS[arg]); break;
+        case 'beast': this._fights(true); this._rec('hatch', v); if (ROARS[arg]) this._rec('beast', v, ROARS[arg]); break;
         case 'kill': this._rec('kill', v); this._gasp(0.08); break;
         case 'coin': this._rec('coin', 1); break;
         case 'trumpet': this._rec('horn', 1); break;
-        case 'start': this._rec('signal', 1); break;
-        case 'stop': this._rec('signal', 1, 0.84); break;
+        case 'start': this._rec('signal', 1); this._fights(true); break;
+        case 'stop': this._rec('signal', 1, 0.84); this._fights(false); break;
         case 'cheer': case 'boo': this._rec(type, 1); break;
         default: break;
       }

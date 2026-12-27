@@ -111,13 +111,10 @@
 
     // bindings: one table, so a rebind screen is a data change later
     keys: {
-      fwd: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], run: ['ShiftLeft', 'ShiftRight'], dodge: ['Space'], bash: ['KeyF'], swap: ['KeyE'],
-      yield: ['KeyQ'], lock: ['Tab'], pause: ['Escape'], help: ['KeyH'], javelin: ['Digit2'], spear: ['Digit1'], bow: ['Digit3'],
+      fwd: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], run: ['ShiftLeft', 'ShiftRight'],
     },
     controls: {
-      gladiator: [['Mouse', 'look (direct, no smoothing)'], ['W A S D', 'move; Shift to run'], ['Left button', 'tap: quick strike; hold and release: heavy strike'], ['Look up or down', 'choose the line: level strikes and guards high, down at the legs low'], ['Right button (hold)', 'guard the line you look at; raised just before a blow it is a parry, and your next strike is a fast, hard riposte'], ['Space', 'dodge step; when you are down, roll away and stand up; in the net, struggle free'], ['F', 'shield bash; for the retiarius, throw the net, or pick it up when you stand by it'], ['E', 'change weapon (retiarius, hoplomachus)'], ['Q (hold)', 'raise a finger: yield'], ['Tab', 'lock on to the opponent'], ['Esc', 'pause'], ['Backspace', 'leave the games (twice while they run)']],
-      hunter: [['Mouse', 'look'], ['W A S D', 'move; Shift to run'], ['Left button', 'thrust the venabulum, or throw or shoot'], ['Right button (hold)', 'plant the spear, or draw the bow'], ['1 2 3', 'spear, javelins, bow'], ['Space', 'dodge roll'], ['Q', 'signal the staff to open the hatches'], ['Esc', 'pause'], ['Backspace', 'leave the games (twice while they run)']],
-      spectator: [['Mouse', 'look'], ['A D', 'walk along the row'], ['W S', 'up or down the stairs, in your block'], ['Right button or Z', 'zoom'], ['C', 'free look or follow the action'], ['E', 'cheer'], ['1 or 2', '"Mitte!" or "Iugula!" when the crowd decides'], ['F', 'catch a token'], ['N', 'skip to the next event'], ['Esc', 'pause'], ['Backspace', 'leave the games (twice while they run)']],
+      spectator: [['Mouse', 'look'], ['A D', 'walk along the row'], ['W S', 'up or down the stairs, in your block'], ['Right button or {zoom}', 'zoom'], ['{view}', 'free look or follow the action'], ['{cheer}', 'cheer'], ['1 or 2', '"Mitte!" or "Iugula!" when the crowd decides'], ['{catch}', 'catch a token'], ['{skip}', 'skip to the next event'], ['{menu}', 'pause: go on, the sound, or leave']],
     },
   };
   C.rules = rules;

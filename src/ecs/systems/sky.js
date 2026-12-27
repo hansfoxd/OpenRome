@@ -32,8 +32,8 @@
       // The hour and the clock have the same keys in the builder.
       if (input.pointing) {
         const back = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
-        if (input.wasPressed('KeyT') && (back || this.edits.active)) sky.addHours(back ? -1 : 1);
-        if (input.wasPressed('Digit0')) sky.cycleClock();
+        if (Rome.keys.pressed(input, 'time') && (back || this.edits.active)) sky.addHours(back ? -1 : 1);
+        if (Rome.keys.pressed(input, 'clock')) sky.cycleClock();
       }
       sky.update(Rome.clock.paused || Rome.clock.held ? 0 : dt);
       if (this.rain) this.rain.frame(sky);

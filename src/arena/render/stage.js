@@ -26,20 +26,19 @@
   }
 
   const EYE = 0.95;      // eye height of a seated spectator above the tread
+  /** Somebody of the city (render/person.js) in the mesh `g`, with their feet at `at`. */
+  function person(g, who, at, pose) {
+    Rome.person.draw(who, (t) => g.put(Object.assign(t, { p: t.p.map((p) => [p[0] + at[0], p[1] + at[1], p[2] + at[2]]) }), Rome.person.dye('trim', who)), pose);
+  }
+  /** A spectator of the shared kind (render/person.js), the origin on the seat tread. White, in light and shade, takes the colour of the instance; the arms (aAnim) rise when the crowd cheers. */
   function personGeometry(detailed) {
-    const g = new C.Geo(); g.noBottom = true; g.shade = true;
-    const skin = P.skinMid, hair = P.hairDark || 0x2b2118;
-    g.box(0, 0.1, 0.2, 0.34, 0.14, 0.46, 0xffffff);
-    g.box(0, 0.5, -0.05, 0.38, 0.6, 0.22, 0xffffff);
-    for (const sx of [-0.1, 0.1]) g.box(sx, -0.17, 0.42, 0.12, 0.42, 0.12, skin);
-    g.box(0, 0.93, 0.0, 0.19, 0.21, 0.2, skin); g.box(0, 1.06, -0.02, 0.21, 0.07, 0.22, hair);
-    if (detailed) {
-      g.box(0, 0.95, -0.12, 0.21, 0.2, 0.04, hair);
-      for (const sx of [-0.235, 0.235]) g.box(sx, 0.7, -0.05, 0.11, 0.16, 0.15, 0xffffff);
-      g.box(0, 0.82, -0.03, 0.1, 0.08, 0.1, skin);
-      for (const sx of [-0.235, 0.235]) g.box(sx, 0.5, -0.02, 0.08, 0.34, 0.085, skin, 0, [1, 0.72, -0.05, 0]);
-      g.box(0, 0.32, -0.05, 0.4, 0.06, 0.25, P.woolBrown);
-    }
+    const g = new C.Geo(), N = Rome.person, c = new THREE.Color();
+    N.spectator({ garment: 'tunic', tunic: 0xffffff }, detailed, (t) => {
+      const arm = /^(arm|fore)/.test(t.part) ? [1, N.SHOULDER, 0, 0] : [0, 0, 0, 0];
+      c.set(t.hex).multiplyScalar(t.light);
+      t.p.forEach((p, i) => g._v(p, t.n, c, arm, t, i));
+    });
+    g.folk = detailed; // painted from close by only
     return g.geometry();
   }
 
@@ -56,7 +55,6 @@
       this._fov = game.render.camera.fov;
       this.views = new Map(); this.bviews = new Map(); this.sceneryMeshes = []; this.projMeshes = []; this.maskMeshes = [];
       this.mood = new Float32Array(C.CROWD_SECTIONS); this.crowdU = { uSec: { value: this.mood }, uTime: { value: 0 }, uGlobal: { value: 0.15 } };
-      this.shake = 0; this.vm = null;
       this._buildMasks(); this._velarium(); this._imperialBox();
       this.entity = game.factories.crowdField({ group: this.group });
     }
@@ -85,16 +83,14 @@
     /** Caracalla and Geta with Julia Domna and the guards, in the box on the short axis (bay 20). Severus is in Britain. */
     _imperialBox() {
       const g = new C.Geo(), y = this.spec.outer[1] - 48.2, z = 3.7 - SAND; // the box floor is measured from the model
-      const seated = (x, body, trim, skin) => {
-        g.box(x, z + 0.4, -y, 0.5, 0.18, 0.5, P.marble); g.box(x, z + 0.95, -y, 0.46, 0.7, 0.28, body); g.box(x, z + 0.95, -y + 0.02, 0.5, 0.2, 0.3, trim);
-        g.box(x, z + 1.45, -y, 0.22, 0.24, 0.22, skin || P.skinLight); g.box(x, z + 0.55, -y + 0.3, 0.4, 0.22, 0.34, body);
-      };
-      const standing = (x, yy, body, trim) => { g.box(x, z + 0.55, -yy, 0.34, 1.1, 0.24, body); g.box(x, z + 1.45, -yy, 0.4, 0.5, 0.26, trim); g.box(x, z + 1.95, -yy, 0.22, 0.24, 0.22, P.skinMid); };
-      seated(-2.5, P.woolWhite, P.factionBlue); seated(0.5, P.woolWhite, P.factionGreen); seated(3.5, P.woolOchre, P.woolWhite);
-      for (const x of [-6, 6]) seated(x, P.woolUndyed, P.woolBrown);
-      for (const x of [-8, 8]) standing(x, y + 1.4, P.legionRed, P.legionRed);
-      for (const x of [-4, -1, 2, 5]) standing(x, y + 2.4, P.woolWhite, P.woolUndyed);
-      const mesh = this._mesh(g.geometry(), this._lambert(false), false);
+      const N = Rome.person, W = N.COURT, sit = Object.assign({}, N.POSES.sit, { up: -0.29 });
+      const seated = (x, who) => { g.box(x, z + 0.38, -y, 0.5, 0.18, 0.5, P.marble); person(g, who, [x, z, -y], sit); };
+      const standing = (x, yy, who) => person(g, who, [x, z, -yy]);
+      seated(-2.5, W.caracalla); seated(0.5, W.geta); seated(3.5, W.domna);
+      for (const x of [-6, 6]) seated(x, W.page);
+      for (const x of [-8, 8]) standing(x, y + 1.4, W.guard);
+      for (const x of [-4, -1, 2, 5]) standing(x, y + 2.4, W.server);
+      const mesh = this._mesh(g.geometry(), Rome.person.material(), false);
       this.frame.toWorld(0, 0, 0, this.tmp); mesh.position.set(this.tmp.x, this.tmp.y, this.tmp.z); mesh.rotation.y = -Math.atan2(this.frame.s, this.frame.c);
       this.group.add(mesh);
     }
@@ -103,9 +99,9 @@
     /**
      * Spectators on the seat rows of the Colosseum (Rome.seating.rows): togas on the podium, first and middle tiers, tunics
      * above, the poor and women in the wooden gallery. About 9,000 are drawn, thickest near `seat`; colour per instance, mood
-     * per section of the stands. The seat of the player is left empty.
+     * per section of the stands. The seat of the player is left empty, and with `clear(x, y, z)` every other place for which that says so.
      */
-    buildCrowd(seed, seat) {
+    buildCrowd(seed, seat, clear) {
       if (this.crowd) { for (const m of this.crowd.meshes) { this.group.remove(m); m.geometry.dispose(); } this.crowd = null; }
       const rows = Rome.seating.rows(this.rec, this.game.terrain), rng = new C.Rng(seed || 7), cap = 9000, f = this.frame;
       const tierW = { podium: 0.9, primum: 0.8, imum: 0.85, secundum: 0.7, summum: 0.6 };
@@ -119,22 +115,21 @@
           if (rng.next() > w) continue;
           const k = (i + 0.5) / r.seats;
           const x = r.a[0] + (r.b[0] - r.a[0]) * k, y = r.a[1] + (r.b[1] - r.a[1]) * k, z = r.a[2] + (r.b[2] - r.a[2]) * k;
+          if (clear && clear(x, y, z)) continue;
           let d = 1e9;
           if (me) { d = Math.hypot(x - me.x, z - me.z); if (d < 1.4 && Math.abs(y - (me.y - EYE)) < 1.5) continue; }
           (d < 30 ? detail : base).push([x, y + 0.05, z, Math.atan2(r.face[0], r.face[1]), r.tier]);
         }
       }
       if (!base.length && !detail.length) return 0;
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      mat.customProgramCacheKey = () => 'rome-arena-crowd';
-      mat.onBeforeCompile = (sh) => {
+      const mat = Rome.person.material('rome-arena-crowd', (sh) => {
         Object.assign(sh.uniforms, this.crowdU);
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', `#include <common>
             attribute vec4 aAnim; attribute vec4 aVar; uniform float uSec[8]; uniform float uTime; uniform float uGlobal;`)
           .replace('#include <color_vertex>', `#include <color_vertex>
             vec3 cc = color.rgb;
-            if (color.r > 0.99 && color.g > 0.99 && color.b > 0.99) cc = instanceColor.rgb;
+            if (color.r > 0.6 && abs(color.r - color.g) < 0.004 && abs(color.g - color.b) < 0.004) cc *= instanceColor.rgb;
             vColor.rgb = cc;`)
           .replace('#include <fog_vertex>', '#ifdef USE_FOG\n vFogWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#endif')
           .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
@@ -145,7 +140,7 @@
               transformed.y = aAnim.y + dy * rc - dz * rs; transformed.z = aAnim.z + dy * rs + dz * rc;
             }
             transformed.y += max(0.0, sin(uTime * 7.0 + aVar.z)) * 0.26 * mood * step(0.4, mood);`);
-      };
+      });
       const tunic = ['tunicUndyed', 'tunicUndyed', 'tunicWhite', 'tunicBrown', 'tunicOchre', 'tunicMadder', 'tunicBlue', 'tunicGreen', 'tunicGrey', 'tunicPurple'], pale = ['tunicWhite', 'tunicUndyed', 'tunicOchre', 'tunicMadder'];
       const col = new THREE.Color();
       const make = (geo, spots) => {
@@ -207,7 +202,7 @@
       let v = this.views.get(f);
       if (v) return v;
       const u = C.fig.newUniforms();
-      const geo = f.referee ? C.fig.buildReferee() : C.fig.buildFighter(f.typeKey, { tunic: f.tunic || (f.team === 1 ? 'tunicRed' : f.team === 2 ? 'woolBlue' : 'woolBrown'), crest: f.type.crest, weapon: null });
+      const geo = f.referee ? C.fig.buildReferee() : C.fig.buildFighter(f.typeKey, { tunic: f.tunic || (f.team === 1 ? 'tunicRed' : f.team === 2 ? 'woolBlue' : 'woolBrown') });
       const mesh = this._mesh(geo, C.fig.figureMaterial(u, this.clip), true); mesh.rotation.order = 'YXZ'; this.group.add(mesh);
       v = { mesh, u, stride: 0, flash: 0, wasHit: -9 };
       this.views.set(f, v); return v;
@@ -253,7 +248,6 @@
       v.u.uTint.value.setRGB(t * 0.6, 0, 0);
       m.visible = true;
     }
-    hideOwn(f) { const v = this.views.get(f); if (v) v.mesh.visible = false; }
     syncBeast(b, dt, alpha) {
       let v = this.bviews.get(b);
       if (!v) {
@@ -299,45 +293,7 @@
       M.forEach((m, i) => { const n = list[i]; m.visible = !!n; if (n) this._place(m, n.x, n.y, n.on ? 1.35 : 0.02, i); });
     }
 
-    // ---- the view model --------------------------------------------------------------------------------------------
-    setViewModel(f, variant) {
-      if (this.vm) { this.group.remove(this.vm.mesh); this.vm.mesh.geometry.dispose(); this.vm.mesh.material.dispose(); this.vm = null; }
-      if (!f) return;
-      const u = C.fig.newUniforms(), mesh = this._mesh(C.fig.buildViewModel(f.typeKey, variant || null), C.fig.figureMaterial(u, null), false);
-      mesh.renderOrder = 10; mesh.rotation.order = 'YXZ'; this.group.add(mesh); this.vm = { mesh, u, key: (variant || '') + f.typeKey, variant: variant || null, f };
-    }
-    /** Places the hands in front of the camera and poses them. Called after the camera is set. */
-    syncViewModel(f, dt, hide) {
-      const vm = this.vm; if (!vm) return;
-      vm.mesh.visible = !hide && f.state !== 'down';
-      if (!vm.mesh.visible) return;
-      if (f.hitStop <= 0) this.pose(f, vm, dt, true);
-      const cam = this.game.render.camera;
-      const q = cam.quaternion, off = new THREE.Vector3(0.05, -0.2, -0.5).applyQuaternion(q);
-      vm.mesh.scale.setScalar(0.5);
-      vm.mesh.position.copy(cam.position).add(off);
-      vm.mesh.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
-      const bob = Math.hypot(f.vx, f.vy) > 0.5 ? 0.012 : 0;
-      vm.mesh.position.y += Math.sin(f.age * 9) * bob;
-      vm.u.uGuard.value *= 1.3;
-    }
-
     // ---- cameras ---------------------------------------------------------------------------------------------------
-    /** First person: the fighter's eyes at 1.62 m, looking along their heading with the mouse's pitch. */
-    firstPerson(f, pitch, dt, extra) {
-      const cam = this.game.render.camera, fr = this.frame;
-      const x = f.px + (f.x - f.px) * (extra.alpha == null ? 1 : extra.alpha), y = f.py + (f.y - f.py) * (extra.alpha == null ? 1 : extra.alpha);
-      const eye = R.body.eye - (f.state === 'down' ? 1.0 : f.state === 'rise' && f.t < R.knockdown.roll ? 0.8 : 0);      // a fall and a rise take a moment
-      if (this.eyeOf !== f) { this.eyeOf = f; this.eye = eye; } this.eye += (eye - this.eye) * Math.min(1, dt * 9);
-      fr.toWorld(x, y, this.eye, this.tmp);
-      const d = fr.dir(extra.yaw != null ? extra.yaw : f.psi, {}), sh = this.shake;
-      const p = pitch + (sh > 0 ? (Math.random() - 0.5) * sh * 0.017 : 0), cp = Math.cos(p);
-      cam.position.set(this.tmp.x, this.tmp.y, this.tmp.z);
-      cam.lookAt(this.tmp.x + d.x * cp * 10 + (sh > 0 ? (Math.random() - 0.5) * sh * 0.17 : 0), this.tmp.y + Math.sin(p) * 10, this.tmp.z + d.z * cp * 10);
-      const fov = (extra.fov || 75) + (extra.run ? 4 : 0);
-      if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
-      if (extra.roll) cam.rotateZ(extra.roll);
-    }
     /** From a seat: the spectator's view; v = { seat, yaw, pitch, follow, zoom }, yaw a world angle from +z towards +x. */
     spectate(dt, v, target) {
       const cam = this.game.render.camera, p = this.seatPoint(v.seat);

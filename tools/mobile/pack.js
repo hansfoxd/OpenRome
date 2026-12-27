@@ -16,6 +16,7 @@
  *     shared.js       light, names, heights, what lies on the ground, water, the map: gather.js
  *     n<..>.js        some tiles in full, m<..>.js in less detail, f<..>.js as shells; g<n>.js the bare ground;
  *                     l<..>.js the people and their ways, smoke, fountains, lamps, shops and doors
+ *     i<n>.js         the furniture of a building, props.js the things set down by hand, doors and windows, tours.js what the tours add
  */
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), cp = require('child_process'), { promisify } = require('util');
@@ -79,8 +80,8 @@ function sunlit(high, paint, { map: { W, H, cell }, light }) {
 (async () => {
   const began = Date.now(), seconds = () => Math.round((Date.now() - began) / 1000);
   fs.mkdirSync(OUT, { recursive: true });
-  for (const f of fs.readdirSync(OUT)) if (/^([nmfgl][-\d_]*|index|shared)\.js$/.test(f)) fs.unlinkSync(path.join(OUT, f)); // of the last run
-  const index = { group: Object.assign({ ground: GROUNDS }, GROUP), tiles: {}, ground: {}, life: {} }, total = { near: 0, mid: 0, far: 0, life: 0, ground: 0, shared: 0 };
+  for (const f of fs.readdirSync(OUT)) if (/^([nmfgli][-\d_]*|index|shared|props|tours)\.js$/.test(f)) fs.unlinkSync(path.join(OUT, f)); // of the last run
+  const index = { group: Object.assign({ ground: GROUNDS }, GROUP), tiles: {}, ground: {}, life: {}, rooms: {} }, total = { near: 0, mid: 0, far: 0, life: 0, ground: 0, shared: 0, things: 0 };
   let files = 0;
   const write = async (file, list, kind) => {
     const parts = await Promise.all(list.map(([name, head, text]) => part(name, head, bytesOf(text))));
@@ -90,7 +91,7 @@ function sunlit(high, paint, { map: { W, H, cell }, light }) {
   };
 
   let units = null, done = 0;
-  const grids = [];
+  const grids = [], doors = []; // of the houses
   let last = null; // the page that is kept open to the end
   async function work(first) {
     const { browser, page, tiles } = await open();
@@ -118,7 +119,7 @@ function sunlit(high, paint, { map: { W, H, cell }, light }) {
             if (!sets.has(file)) sets.set(file, { level: kind, list: [] });
             sets.get(file).list.push([kind[0] + name, head, text]);
           };
-          if (got.life) { index.life[name] = got.life.head.o; put('life', got.life.head, got.life.text); }
+          if (got.life) { for (const p of got.life.head.parts) doors.push(...p.doors); index.life[name] = got.life.head.o; put('life', got.life.head, got.life.text); }
           if (!got.head) continue;
           entry[level] = Math.round(got.head.m / 3);
           entry.min = got.head.min.map((v, k) => Math.min(v, entry.min ? entry.min[k] : v));
@@ -140,21 +141,39 @@ function sunlit(high, paint, { map: { W, H, cell }, light }) {
   await Promise.all(jobs);
 
   // The highest surface over every square of the map, and whose it is: the highest that any of the browsers saw.
-  let high = null, whose = null, paint = null;
+  let high = null, whose = null, paint = null, sure = null, sorts = null;
+  const houses = []; // the ordinary buildings that something is written about, as rows of the names: each browser numbered those it met
   for (const { seen } of grids) {
     if (!seen) continue;
-    const b = Buffer.from(seen.high, 'base64'), h = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), w = Buffer.from(seen.whose, 'base64'), p = Buffer.from(seen.paint, 'base64');
-    if (!high) { high = h; whose = w; paint = p; continue; }
-    for (let i = 0; i < h.length; i++) if (h[i] > high[i]) { high[i] = h[i]; whose[i] = w[i]; p.copy(paint, i * 3, i * 3, i * 3 + 3); }
+    const b = Buffer.from(seen.high, 'base64'), h = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), w = Buffer.from(seen.whose, 'base64'), p = Buffer.from(seen.paint, 'base64'), g = Buffer.from(seen.sure, 'base64'), s = Buffer.from(seen.sorts, 'base64');
+    const number = seen.houses.map((house) => { if (!house) return 0; const at = houses.findIndex((o) => o[0] === house[0]); return (at < 0 ? houses.push([house[0], '', '', null, house[1], 'D']) - 1 : at) + 1; });
+    for (let i = 0; i < s.length; i++) s[i] = number[s[i]];
+    if (!high) { high = h; whose = w; paint = p; sure = g; sorts = s; continue; }
+    for (let i = 0; i < h.length; i++) if (h[i] > high[i]) { high[i] = h[i]; whose[i] = w[i]; sure[i] = g[i]; sorts[i] = s[i]; p.copy(paint, i * 3, i * 3, i * 3 + 3); }
   }
   const { head, text } = grids.find((g) => g.shared).shared, own = bytesOf(text), tall = Buffer.alloc(high.length);
   high.forEach((v, i) => { tall[i] = Math.max(0, Math.min(255, Math.ceil(v / head.map.step))); });
   const picture = Buffer.from(await last.evaluate((rgb) => packer.photo(rgb), sunlit(high, paint, head).toString('base64')), 'base64');
+  const things = async (name, run, arg) => { const got = await last.evaluate(run, arg); await write(name, [[name, got.head, got.text]], 'things'); };
+  await things('props', (list) => packer.props(list), doors);
+  await things('tours', () => packer.tours());
+  for (const [i, id] of (await last.evaluate(() => packer.rooms)).entries()) {
+    const { head, text } = await last.evaluate((r) => packer.room(r), id);
+    index.rooms['i' + i] = [head.min, head.max, head.m / 3];
+    await write('i' + i, [['i' + i, head, text]], 'things');
+  }
   await last.context().browser().close();
   head.map.h = own.length;
   head.map.o = own.length + tall.length;
-  head.photo = [own.length + tall.length + whose.length, picture.length, GLARE];
-  const shared = await part('shared', head, Buffer.concat([own, tall, whose, picture]));
+  // The grades for the view from afar: a byte for four squares, that of the highest of them.
+  const { W, H } = head.map, w = W >> 1, h = H >> 1, coarse = Buffer.alloc(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) coarse[j * w + i] = sure[[0, 1, W, W + 1].map((d) => j * 2 * W + i * 2 + d).reduce((a, b) => (high[b] > high[a] ? b : a))];
+  head.sorts = own.length + tall.length + whose.length;
+  head.houses = head.names.length - 1; // these come after the landmarks: the number of a sort goes on from here
+  head.names.push(...houses);
+  head.sure = [head.sorts + sorts.length, w, h];
+  head.photo = [head.sure[0] + coarse.length, picture.length, GLARE];
+  const shared = await part('shared', head, Buffer.concat([own, tall, whose, sorts, coarse, picture]));
   fs.writeFileSync(path.join(OUT, 'shared.js'), shared.text);
   total.shared = shared.size;
   fs.writeFileSync(path.join(OUT, 'index.js'), '/** Written by tools/mobile/pack.js. */\nwindow.ROME_TILES = ' + JSON.stringify(index) + ';\n');

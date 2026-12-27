@@ -34,6 +34,7 @@
     Lamplight: 710,
     Loose: 715,
     Particles: 720,
+    Cats: 724,
     Crowd: 725,
     Boats: 726,
     Markers: 728,

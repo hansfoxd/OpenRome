@@ -69,11 +69,11 @@
       const g = R.games[game];
       this._card('<button class="big sel" style="float:right">Back</button><h1>' + g.name + '</h1><p class="dim">' + g.en + '</p><ul>' + g.rules.map((r) => '<li>' + r + '</li>').join('') + '</ul><h2>What is known, and what is not</h2><p><b>From the sources:</b> ' + g.known + '</p><p><b>Filled in for the game:</b> ' + g.filled + '</p>'
         + (game === 'lines' ? '<p class="dim">The board of this house: ' + house.board.join(' ') + '. \u201c' + esc(house.says) + '\u201d The words are from ' + esc(house.found) + '.</p>' : '')
-        + '<h2>Controls</h2><table>' + R.controls[game].map((r) => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '<tr><td>V</td><td>look at the players or at the table</td></tr><tr><td>P</td><td>the sound: effects, music, mute</td></tr></table>').querySelector('button').onclick = back;
+        + '<h2>Controls</h2><table>' + R.controls[game].map((r) => '<tr><td>' + Rome.keys.fill(r[0]) + '</td><td>' + r[1] + '</td></tr>').join('') + '</table>').querySelector('button').onclick = back;
     }
     pause(game, house, h) {
-      const el = this._card('<h1>Paused</h1><div class="row"><button class="big sel" data-r>Go on</button><button class="big" data-c>Rules</button><button class="big" data-m>Another game</button><button class="big" data-l>Back to the city</button></div><p class="dim">If you get up now, what you put in stays on the table.</p>');
-      for (const [k, f] of [['r', h.resume], ['m', h.menu], ['l', h.leave], ['c', () => this.rules(game, house, () => this.pause(game, house, h))]]) el.querySelector('[data-' + k + ']').onclick = f;
+      const el = this._card('<h1>Paused</h1><div class="row"><button class="big sel" data-r>Go on</button><button class="big" data-c>Rules</button><button class="big" data-q>Sound</button><button class="big" data-m>Another game</button><button class="big" data-l>Back to the city</button></div><p class="dim">If you get up now, what you put in stays on the table.</p>');
+      for (const [k, f] of [['r', h.resume], ['q', () => Rome.ui.openSound()], ['m', h.menu], ['l', h.leave], ['c', () => this.rules(game, house, () => this.pause(game, house, h))]]) el.querySelector('[data-' + k + ']').onclick = f;
     }
     results(title, html, h) {
       const el = this._card('<h1>' + title + '</h1>' + html + '<div class="row" style="margin-top:12px"><button class="big sel" data-n>Play again</button><button class="big" data-m>Another game</button><button class="big" data-l>Back to the city</button></div>');

@@ -362,21 +362,21 @@
     keys(input) {
       if (this.stroke) return;
       const n = this.layer(this.tool).types.length + 1, now = this.tool === 'clearings' ? this.clear : this.type;
-      const form = SHAPES.findIndex((s) => s[0] === this.form), by = (input.wasPressed('Quote') ? 1 : 0) - (input.wasPressed('Semicolon') ? 1 : 0);
+      const form = SHAPES.findIndex((s) => s[0] === this.form), by = (Rome.keys.pressed(input, 'edit.group+') ? 1 : 0) - (Rome.keys.pressed(input, 'edit.group-') ? 1 : 0);
       if (by) this.setForm(SHAPES[(form + by + SHAPES.length) % SHAPES.length][0]);
-      if (input.wasPressed('BracketLeft')) this._type((now + n - 1) % n);
-      if (input.wasPressed('BracketRight')) this._type((now + 1) % n);
-      if (input.wasPressed('Minus')) this._size(this.size - 1);
-      if (input.wasPressed('Equal')) this._size(this.size + 1);
+      if (Rome.keys.pressed(input, 'edit.before')) this._type((now + n - 1) % n);
+      if (Rome.keys.pressed(input, 'edit.after')) this._type((now + 1) % n);
+      if (Rome.keys.pressed(input, 'edit.less')) this._size(this.size - 1);
+      if (Rome.keys.pressed(input, 'edit.more')) this._size(this.size + 1);
     }
 
     controls() {
       const clear = this.tool === 'clearings', types = this.layer(this.tool).types.map((t, i) => [i + 1, t.title]);
       return [
         { label: 'Tool', options: [['groundpaint', 'Paint the ground'], ['clearings', 'Clear away']], value: this.tool, set: (v) => this.setTool(v) },
-        { label: 'Shape', keys: '; \'', options: SHAPES, value: this.form, set: (v) => this.setForm(v) },
-        ...(this.form === 'area' ? [] : [{ label: this.form === 'line' ? 'Width' : 'Brush size', keys: '- =', step: 1, value: this.size, text: this.across + ' m', set: (v) => this._size(v) }]),
-        { label: clear ? 'Take off' : 'Paint with', keys: '[ ]', options: [[0, clear ? 'Bring back' : 'Rub out']].concat(types), picture: clear ? undefined : (v) => (v ? { surface: this.layer(this.tool).types[v - 1].key || 'ground' } : null), value: clear ? this.clear : this.type, set: (v) => this._type(Number(v)) },
+        { label: 'Shape', keys: '{edit.group-} {edit.group+}', options: SHAPES, value: this.form, set: (v) => this.setForm(v) },
+        ...(this.form === 'area' ? [] : [{ label: this.form === 'line' ? 'Width' : 'Brush size', keys: '{edit.less} {edit.more}', step: 1, value: this.size, text: this.across + ' m', set: (v) => this._size(v) }]),
+        { label: clear ? 'Take off' : 'Paint with', keys: '{edit.before} {edit.after}', options: [[0, clear ? 'Bring back' : 'Rub out']].concat(types), picture: clear ? undefined : (v) => (v ? { surface: this.layer(this.tool).types[v - 1].key || 'ground' } : null), value: clear ? this.clear : this.type, set: (v) => this._type(Number(v)) },
       ];
     }
 

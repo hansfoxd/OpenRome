@@ -185,12 +185,12 @@
         if (u && high) this.side(E, u, n, flat, first.head, low - 0.6, top, D, D, wall);
         else this.side(E, u, n, flat, back, low - 0.6, top, D, D, wall, u ? door : null);
       }
-      this.face(E, [0, HEAD, 0, S], [WIDE, HEAD, 0, S], [WIDE, top, flat, D], [0, top, flat, D], 'down', wall);
+      this.face(E, [0, HEAD, 0, 0.45], [WIDE, HEAD, 0, 0.45], [WIDE, top, flat, 0.25], [0, top, flat, 0.25], 'down', 'timber'); // of boards, as that of the short stair (world/blocks.js)
       this.face(E, [0, 0, 0, 0.85], [WIDE, 0, 0, 0.85], [WIDE, 0, FOOT, 0.85], [0, 0, FOOT, 0.85], 'up', 'travertine');
       this.flight(E, 0, WIDE, 0, FOOT, first, this.go, 0.85, 0.42, 'travertine');
 
       this.face(E, [0, low, first.head, 0.42], [end, low, first.head, 0.42], [end, low, back, D], [0, low, back, D], 'up', 'cocciopesto');
-      this.face(E, [0, top, flat, D], [WIDE, top, flat, D], [WIDE, top, back, D], [0, top, back, D], 'down', wall);
+      this.face(E, [0, top, flat, 0.25], [WIDE, top, flat, 0.25], [WIDE, top, back, 0.25], [0, top, back, 0.25], 'down', 'timber');
       this.face(E, [0, low, back, D], [end, low, back, D], [end, top, back, D], [0, top, back, D], '-d', wall);
       this.leaf(E, 0.2, 0.98, back - 0.05, back, low, 0.4);
       if (!high) this._doorway(E, 0.45);
@@ -199,7 +199,7 @@
     /** The second flight, back towards the street, and the landing at its head: a window, a neighbour's door and that of the room. */
     _second(E) {
       const { first, second, low, back, u2, end, d0, door } = this, y = this.room.y, top = this.lowTop, top2 = this.room.top, D = 0.34, S = 0.72, wall = 'plaster_cream';
-      this.face(E, [WIDE, top, first.head, D], [end, top, first.head, D], [end, top, back, D], [WIDE, top, back, D], 'down', wall);
+      this.face(E, [WIDE, top, first.head, 0.25], [end, top, first.head, 0.25], [end, top, back, 0.25], [WIDE, top, back, 0.25], 'down', 'timber');
       this.face(E, [WIDE, low, first.head, D], [u2, low, first.head, D], [u2, top, first.head, D], [WIDE, top, first.head, D], '+d', 'plaster_grey');
       this.side(E, end, '-u', first.head, back, low, top, D, D, wall);
       for (const [u, n] of [[u2, '+u'], [end, '-u']]) {

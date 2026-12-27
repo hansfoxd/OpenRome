@@ -37,7 +37,7 @@
     /** Pixels round a figure that still count as aiming at it. */
     pad: 12,
     /** What is on the screen while walking, and the words of a guided tour; a bubble moves off these. */
-    panels: ['target-description', 'side', 'gear', 'notices', 'coords', 'speechlog', 'hint', 'keybar', 'tour-words'],
+    panels: ['target-description', 'side', 'gear', 'notices', 'coords', 'speechlog', 'hint', 'keybar', 'bar-back', 'tour-words'],
     /** Pixels kept clear at the top (the compass) and at the sides. */
     top: 64,
     side: 8,
@@ -61,7 +61,11 @@
       this._pointer = null;
       this.panels = []; // where the panels on the screen are: [left, top, right, bottom]
       this._shown = false;
+      this.english = null; // fn(voice, line): the English that a line is shown with, if it is not to be all of it
+      this.others = []; // who speaks and is no row of the crowd, with `spot(now)` as a rider has it
+      this.only = null; // fn(voice): only these speak
       this.lent = null; // the mode that has the screen and has people speak over it
+      this.remark = null; // what is heard of the last who spoke (Audio.remark)
       this.onSaid = null; // fn(voice, line, person): somebody in hearing begins a line, on the screen or not (ui/speechlog.js)
       this.root = document.createElement('div');
       this.root.id = 'speech';
@@ -96,6 +100,7 @@
         return;
       }
       this._shown = true;
+      if (Rome.clock.paused) this._hush();
       const now = Rome.clock.t;
       this._since += dt;
       if (this._since >= settings.look) { this._since = 0; this._look(now); }
@@ -122,15 +127,38 @@
 
     _inView(s, w, h) { return s.front && s.x > -60 && s.x < w + 60 && s.head < h && s.foot > 0; }
 
-    /** The hands of one of the crowd go with the line they say, more so when it ends in an exclamation mark (`gesture` of render/crowd.js); `line` null: no more. */
+    /**
+     * The hands and the mouth of one of the crowd go with the line they say, more so when it ends in an exclamation mark (`gesture` of
+     * render/crowd.js). A line can have a `mouth` of its own (render/mouths.js). `line` null: no more.
+     */
     _hands(s, line) {
       if (s.say.hands === line || typeof s.slot !== 'number') return;
       s.say.hands = line;
-      if (this.crowd.people[s.slot] === s.person) this.crowd.gesture(s.slot, line ? (/!\W*$/.test(line.la) ? 2 : 1) : 0);
+      if (this.crowd.people[s.slot] === s.person) {
+        const words = line ? line.la || line.en : '', M = Rome.mouths;
+        this.crowd.gesture(s.slot, line ? (/!\W*$/.test(words) ? 2 : 1) : 0, line && (line.mouth || M.said(words)), line && (s.say.heard || M.seconds(words)));
+      }
+    }
+
+    /** They break off. */
+    _hush() {
+      if (this.remark) this.remark.stop();
+      this.remark = null;
+    }
+
+    /** What is heard of a line that begins: now and then a remark, close by (audio/voices.js). The mouth goes as long as that. */
+    _voice(s, line) {
+      const { say, voice: v } = s, { audio } = this.game;
+      say.heard = 0;
+      if (!audio) return;
+      const own = audio.remark(s.person, line, [s.at[0], s.at[1] + v.height - 0.2, s.at[2]], { d: s.d, first: v.first, aimed: s === this.aimed, runes: v.runes, pair: v.talk || (v.partner && [idOf(v), v.partner].sort().join(' ')),
+        began: (long) => { if (say.line === line) { say.heard = long; say.hands = undefined; } } });
+      if (own) this.remark = own;
     }
 
     _hide() {
       this._shown = false;
+      this._hush();
       for (const s of this.speakers) this._hands(s, null);
       this.speakers.length = 0;
       this.aimed = null;
@@ -142,15 +170,15 @@
       const crowd = this.crowd, cam = this.camera.position, found = [];
       for (let slot = 0; slot < crowd.high; slot++) {
         const person = crowd.people[slot];
-        if (!person || !person.voice) continue;
+        if (!person || !person.voice || (this.only && !this.only(person.voice))) continue;
         const p = this._where(slot, now), d = Math.hypot(p[0] - cam.x, p[1] + 1.6 - cam.y, p[2] - cam.z);
         if (d < settings.range) found.push({ slot, person, voice: person.voice, d });
       }
-      for (const person of Rome.couriers.near) { // on horseback, so no row of the crowd: `slot` is the rider
+      for (const person of this.only ? [] : [...Rome.couriers.near, ...this.others]) { // on horseback, so no row of the crowd: `slot` is the rider
         const p = this._where(person, now), d = Math.hypot(p[0] - cam.x, p[1] + 1.6 - cam.y, p[2] - cam.z);
         if (d < settings.range) found.push({ slot: person, person, voice: person.voice, d });
       }
-      const rank = (f) => f.d - (f.voice.talk ? settings.talkers : 0);
+      const rank = (f) => f.d - (f.voice.first ? settings.range : f.voice.talk ? settings.talkers : 0); // `first`: they come before all others
       found.sort((a, b) => rank(a) - rank(b));
       const out = [];
       const seen = (f) => { const p = this._where(f.slot, now); return this.game.collision.clear(cam.x, cam.y, cam.z, p[0], p[1] + f.voice.height - 0.2, p[2]); };
@@ -258,7 +286,9 @@
       } else if (now < say.next && !aimed) return;
       const line = said.lines[say.i++ % said.lines.length];
       say.line = line;
-      if (this.onSaid) this.onSaid(v, line, s.person);
+      if (this.onSaid) this.onSaid(v, this.english ? Object.assign({}, line, { en: this.english(v, line) }) : line, s.person);
+      if (v.talk && v.talk.aloud && this.game.audio && !Rome.clock.paused) this.game.audio.speak(v.talk.aloud + (v.talk.step + 1), s.at[0], s.at[1] + v.height - 0.2, s.at[2]); // it was recorded (world/streettalk.js)
+      else this._voice(s, line);
       say.read = false;
       say.turn = !!other; // said in a conversation: the other has the word after it
       say.until = now + settings.hold + settings.perLetter * (line.la.length + line.en.length / 2);
@@ -283,7 +313,7 @@
       // a line that is written out stays so until it is said, so that nothing changes under the eyes of whoever reads it
       const written = (s) => this.pool.some((q) => q.person === s.person && q.line === s.say.line);
       const talking = this.speakers.filter((s) => s.say.line && this._inView(s, w, h))
-        .sort((a, b) => (b === this.aimed) - (a === this.aimed) || written(b) - written(a) || a.d - b.d).slice(0, this.pool.length);
+        .sort((a, b) => (b === this.aimed) - (a === this.aimed) || !!b.voice.first - !!a.voice.first || written(b) - written(a) || a.d - b.d).slice(0, this.pool.length);
       for (const b of this.pool) if (b.person && !talking.some((s) => s.person === b.person)) { b.person = b.line = b.box = null; b.el.hidden = true; }
       const boxes = [], shown = this._photo ? settings.max : settings.shown, top = this._photo ? settings.side : settings.top;
       talking.forEach((s, n) => {
@@ -295,13 +325,13 @@
           b.el.hidden = false;
         }
         const line = s.say.line, aimed = (s === this.aimed || (this.aimed && s.voice.partner && idOf(this.aimed.voice) === s.voice.partner)), // and the one they talk to
-          runes = !!s.voice.runes, text = mark ? '' : (runes && aimed ? 'read ' : '') + line.la;
+          runes = !!s.voice.runes, text = mark ? '' : (runes && aimed ? 'read ' : '') + (line.la || line.en);
         if (b.text !== text || !b.w) {
           b.text = text;
           b.line = mark ? null : line;
           if (runes && !mark) b.main.innerHTML = Rome.speech.runes(line.la);
           else b.main.textContent = mark ? '' : Rome.speech.carved(line.la);
-          b.small.textContent = mark ? '' : line.en + (runes && aimed ? '\n(' + line.la + ')' : ''); // runes aimed at also as they sound
+          b.small.textContent = mark ? '' : (this.english ? this.english(s.voice, line) : line.en) + (runes && aimed ? '\n(' + line.la + ')' : ''); // runes aimed at also as they sound
           b.el.classList.toggle('mark', mark);
           b.el.classList.toggle('runes', runes && !mark);
           b.el.classList.toggle('answer', !!s.voice.partner && (s.voice.talk ? s.voice.side === 1 : idOf(s.voice) > s.voice.partner));

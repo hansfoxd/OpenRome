@@ -43,7 +43,7 @@
   };
 
   const PACE = { walk: 1.35, close: 0.7, run: 2.7 };
-  const TURN = Math.PI * 2, HEATED = 64 * Math.PI; // added to the phase the right arm of one who stands goes up and down (Crowd.gesture)
+  const TURN = Math.PI * 2, HEATED = Rome.mouths.turns(2, 'strain'); // added to the phase the right arm of one who stands goes up and down, with his teeth set (Crowd.gesture)
 
   // ---- the formations: 64 men, [metres to the front, metres to the left, what the shield does, the way he faces] --------------
 
@@ -204,10 +204,13 @@
         const was = steps[(k + steps.length - 1) % steps.length];
         s.march = was.form === s.form && was.places[0][3] === s.places[0][3]; // the whole body moves as one
         let far = Math.max(Math.hypot(s.centurion[0] - was.centurion[0], s.centurion[1] - was.centurion[1]), Math.hypot(s.bearer[0] - was.bearer[0], s.bearer[1] - was.bearer[1]));
+        const ways = [];
         for (let i = 0; i < MEN; i++) {
           const a = k ? was.places[this.tracks[k - 1][i]] : was.places[this.tracks[steps.length - 1][i]], b = k ? s.places[this.tracks[k][i]] : s.places[this.follow[i]];
-          far = Math.max(far, Math.hypot(b[0] - a[0], b[1] - a[1]));
+          ways.push(Math.hypot(b[0] - a[0], b[1] - a[1]));
         }
+        far = Math.max(far, ...ways);
+        s.most = ways.sort((a, b) => a - b)[Math.floor(MEN * 0.7)] / s.pace; // s that most of them walk
         s.t = t;
         s.last = settings.order + (s.march ? 0 : settings.late) + far / s.pace;
         t += s.last + s.stand;
@@ -223,6 +226,14 @@
       let k = this.steps.length - 1;
       while (k && tau < this.steps[k].t) k--;
       return { n, k, since: n * this.T + this.steps[k].t - this.offset };
+    }
+
+    /** Where the body of men is at time `t`, while most of them walk: [u, v]; null while they stand, as they do between two orders. */
+    moves(t) {
+      const w = this.when(t), s = this.steps[w.k], go = w.since + settings.order, end = go + s.most;
+      if (t < go || t >= end) return null;
+      const a = this.place('centurion', w.n, w.k - 1), b = this.place('centurion', w.n, w.k), k = (t - go) / (end - go);
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     }
 
     /** The place of man `i` (or of `centurion`, `bearer`) in step `k` of round `n`; k -1 is the last step of the round before. */
@@ -434,5 +445,15 @@
     }
   }
 
-  Rome.drill = { fieldsOf, layoutOf, people, scan, settings, FORMATIONS, STEPS, Century };
+  /** The centuries on the drill grounds that are walking at time `now`, for the sound of them: { of, x, y, z }. Those that stand are not among them. */
+  function heard(plan, now) {
+    const shown = plan._drillShown, out = [];
+    for (const F of shown && shown.size ? plan._drill.list : []) for (const C of shown.has(F.key) ? F.centuries || [] : []) {
+      const m = C.moves(now), c = m && F.at(m[0], m[1]);
+      if (c) out.push({ of: C, x: c[0], y: F.ground(c[0], c[1]), z: c[1] });
+    }
+    return out;
+  }
+
+  Rome.drill = { fieldsOf, layoutOf, people, scan, heard, settings, FORMATIONS, STEPS, Century };
 })(window.Rome);

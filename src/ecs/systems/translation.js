@@ -45,6 +45,7 @@
       this.game = game;
       this.render = game.render;
       this.text = null; // what the strip says now
+      this.words = null; // fn(text): the text with as much of its English as is to be shown, or null
       this._wait = 0;
       this._left = 0; // seconds until it goes, when nothing is aimed at
       this._under = false; // it lies under its text
@@ -61,11 +62,11 @@
     }
 
     /** The translation of the record `id` is on the screen, over its text. */
-    shows(id) { return !!this.text && this.text.id === id && this.el.classList.contains('on'); }
+    shows(id) { return !!this.words || (!!this.text && this.text.id === id && this.el.classList.contains('on')); }
 
     update(dt, world) {
-      const text = Rome.ui.gamesOpen(this.game) ? this._aimed(dt, world) : null;
-      if (text && (!this.text || this.text.id !== text.id)) this._write(text);
+      const aimed = Rome.ui.gamesOpen(this.game) ? this._aimed(dt, world) : null, text = aimed && this.words ? this.words(aimed) : aimed;
+      if (text && (!this.text || this.text.id !== text.id || this.text.en !== text.en)) this._write(text);
       if (text) this.text = text; // an arch has the same words on both sides
       this._left = text ? settings.linger : this._left - dt;
       const on = !!this.text && this._left > 0 && Rome.ui.gamesOpen(this.game) && this._place();

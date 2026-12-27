@@ -1,8 +1,8 @@
 /**
  * Loading screen: a classic script loaded first, so the overlay in index.html can be driven while the
- * rest loads. `RomeLoading.set(fraction, text)` lights the columns of the ring one by one (after a reload there is a bar
- * instead, ui/stay.js), `done()` fades the screen out and
- * `fail(message)` shows an error on it. The overlay is plain HTML and CSS (game.css), no three.js.
+ * rest loads. `RomeLoading.set(fraction, text)` moves the bar, `done()` fades the screen out and
+ * `fail(message)` shows an error on it. Behind it, and behind the start screen before it, is a street of the Viminal at first light: a film of 12 s
+ * that ends as it begins, made with `node tools/record/loading.js`. The overlay is plain HTML and CSS (game.css), no three.js.
  */
 (function (global) {
   'use strict';
@@ -65,7 +65,22 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  // Who wants no movement, phones, and the tools that measure or record the game (`?go`, `?bench`, `?flytest`) get the still picture alone.
+  const still = () => matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches || /[?&](go|bench|flytest)\b/.test(global.location.search);
+
   global.RomeLoading = {
+    /** Sets the film of a loading screen going, or halts it. Where it cannot play, its still picture stays. */
+    film(video, on) {
+      if (!video) return;
+      if (!on) { video.pause(); return; }
+      if (still()) return;
+      video.muted = true;
+      video.onerror = () => { video.hidden = true; }; // the still picture lies behind it, too (game.css)
+      const going = video.play();
+      if (going) going.catch(() => {});
+    },
+    /** Nothing is asked any more: the ring with the map and the buttons go, and the film has the screen. */
+    picture() { el('loading').classList.add('picture'); },
     /** Starts the clock of the log: the start screen (ui/start.js) was left. */
     begin() { t0 = lastAt = performance.now(); },
     /** `stage` is a key of STAGES or free text. */
@@ -74,11 +89,6 @@
       const fill = el('loading-fill');
       const text = el('loading-stage');
       if (fill) fill.style.width = (shown * 100).toFixed(1) + '%';
-      const columns = el('ring-columns');
-      if (columns) {
-        columns.classList.add('counting');
-        Array.from(columns.children).forEach((c, i, all) => c.classList.toggle('lit', shown >= (i + 1) / all.length));
-      }
       if (text) text.textContent = (STAGES[stage] || stage) + (shown < 1 ? '…' : '');
       const wait = el('loading-wait');
       if (wait) wait.textContent = WAITS[stage] || '';
@@ -98,4 +108,5 @@
       if (text) { text.textContent = 'The game could not start: ' + message; text.classList.add('loading-error'); }
     },
   };
+  global.RomeLoading.film(el('loading-picture'), true);
 })(window);

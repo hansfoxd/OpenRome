@@ -14,7 +14,7 @@
     title: 'Gladiator games',
     place: 'the Colosseum',
     files: ['rules', 'sim/rng', 'sim/arena', 'sim/body', 'sim/fighter', 'sim/fighterai', 'sim/bout', 'sim/beast', 'sim/hunt', 'sim/crowd', 'sim/programme',
-      'render/figures', 'render/stage', 'ui/ui', 'audio', 'mode'].map((f) => 'src/arena/' + f + '.js'),
+      'render/figures', 'render/gear', 'render/stage', 'ui/ui', 'audio', 'play/rules', 'play/world', 'play/brains', 'play/models', 'play/view', 'play/hud', 'play/play', 'mode'].map((f) => 'src/arena/' + f + '.js'),
     mode: () => Rome.arena,
   });
 })(window.Rome);

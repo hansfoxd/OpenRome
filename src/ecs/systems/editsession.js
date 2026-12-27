@@ -10,7 +10,7 @@
  * drawn again after a change, and the choices the panel shows (ui/editpanel.js).
  *
  * The mouse, in every mode: click picks; dragging a handle moves a point, an arrow moves the whole along its
- * direction, the ring turns it; the right button looks round and the wheel goes nearer (propedit.js: turns what is held). The keys: Tab opens and closes the
+ * direction, the ring turns it; the right button looks round and the wheel goes nearer (propedit.js: turns what is held). The keys (core/keys.js): F7 opens and closes the
  * editor (main.js), a number picks the tab, N draws a new one (click out its points, Enter ends it), B adds a point, Delete
  * removes what is picked, the arrows nudge, comma and full stop turn, R snapping, Ctrl+Z or U undo, Ctrl+Shift+Z or Ctrl+Y
  * redo, Escape steps back, Ctrl+S saves. A click with the right button, without looking round, puts away what is half
@@ -42,7 +42,7 @@
       this.plan = plan;
       this.input = input;
       this.modes = [];
-      this.last = null; // the tab that Tab opens again
+      this.last = null; // the tab that is opened again
       this.stood = null; // where the player stood when the editor was opened on foot: they are back there when it closes
       this.done = []; // changes that can be undone: { mode, kind, id, before, after }, records as JSON, null for none
       this.undone = [];
@@ -100,7 +100,7 @@
       this.open(null);
     }
 
-    /** Tab: opens the editor where it was left, or closes it. */
+    /** Opens the editor where it was left, or closes it. */
     toggle() {
       this.open(this.active ? null : this.last || this.modes[0]);
     }
@@ -1009,16 +1009,16 @@
     }
 
     _commands(ray, g, yaw) {
-      const input = this.input, s = this.session, hit = (...codes) => codes.some((c) => input.wasPressed(c));
+      const input = this.input, s = this.session, K = Rome.keys, hit = (...codes) => codes.some((c) => input.wasPressed(c)), key = (name) => K.pressed(input, name);
       if (hit('Escape')) this.cancel();
       if (hit('Ctrl+KeyS') && s.onSave) s.onSave();
       if (this.drag) return;
       const tab = s.modes.findIndex((m, i) => hit('Digit' + (i + 1)));
       if (tab >= 0 && s.modes[tab] !== this) return s.open(s.modes[tab]);
-      if (hit('Ctrl+KeyZ', 'KeyU')) { if (this.draft) this.draftBack(); else s.undo(); return; }
+      if (hit('Ctrl+KeyZ', ...K.codes('edit.undo'))) { if (this.draft) this.draftBack(); else s.undo(); return; }
       if (hit('Ctrl+Shift+KeyZ', 'Ctrl+KeyY')) return this.draft ? undefined : s.redo();
-      if (hit('KeyR') && !this.plain) { s.snap = !s.snap; s.tell(); }
-      if (hit('KeyN')) this.startDraft();
+      if (key('edit.snap') && !this.plain) { s.snap = !s.snap; s.tell(); }
+      if (key('edit.new')) this.startDraft();
       if (hit('Delete')) this.remove();
       this.keys(input);
       if (this.draft) {
@@ -1026,9 +1026,9 @@
         return;
       }
       if (!this.record || this.plain) return;
-      if (hit('KeyB')) this.addPoint(g);
-      if (hit('Comma')) this.turn(s.snap ? -5 : -1);
-      if (hit('Period')) this.turn(s.snap ? 5 : 1);
+      if (key('edit.point')) this.addPoint(g);
+      if (key('edit.left')) this.turn(s.snap ? -5 : -1);
+      if (key('edit.right')) this.turn(s.snap ? 5 : 1);
       const step = s.snap ? this.step : this.step / 4;
       // The arrows nudge by the view: up is away from the person.
       const [ax, az] = [Math.round(Math.sin(yaw || 0)), -Math.round(Math.cos(yaw || 0))];

@@ -89,7 +89,8 @@
       if (d < least) { least = d; best = r; }
     }
     if (best && (best.type === 'hill' || best.type === 'spur') && english(best)) return { name: english(best), about: best.name }; // as the areas on the hills are called
-    return best ? ofGround(best) : { name: 'Outskirts of Rome', about: '' };
+    if (best) return ofGround(best);
+    return { name: 'Outskirts of Rome', about: '' };
   }
 
   Rome.whereabouts = { at };

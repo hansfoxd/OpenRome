@@ -4,10 +4,11 @@
  * A rural road has no surface of its own. The ground runs on under it uncut, and what is drawn here is only the bare earth of
  * the ruts, blended over it: pieces that lie in the ground's own triangles, with its normals and its shader (`track` in
  * render/textures.js). So between the ruts and beside them it is the field, and a track has no edge anywhere. A point carries how far it is from the middle of the track, in metres, and its wear: 0 none,
- * 1 two ruts with grass between them, 2 bare earth over the whole width (at a gate, and where it meets a paved road).
+ * 1 two ruts with grass between them, up to 2 bare in more and more patches (`busy` of the road), 2 bare earth over the whole width (at a gate, and where it meets a paved road).
  *
  * Where a road ends by itself the ruts run out. Where a farm's gate is near (world/farms.js, `gates`), they lead on to it.
  * Where rural roads meet, a pair of ruts turns from each into each of the others, as carts do (`_turns`).
+ * A path of plain earth (kind `footpath`, paving `terrena`) is worn into the ground in the same way: bare from side to side, without ruts.
  * They are drawn in tiles for the whole map, apart from the chunks. `redo` draws tiles again after an edit.
  */
 (function (Rome) {
@@ -27,6 +28,9 @@
 
   /** How worn a track is `d` m from an end: at a loose end, at a gate or a paved road, or neither. */
   const wearAt = (how, d) => (how === 'loose' ? Math.min(1, d / FADE) : how === 'worn' ? 1 + Math.max(0, 1 - d / WORN) : 1);
+
+  /** How worn the middle of a track is: a path, which feet have made, is bare all over, a road as much as it is used (`busy` in plan/schema.js). */
+  const base = (e) => (e.kind === 'footpath' ? 2 : 1 + (e.record.busy || 0));
 
   class Tracks {
     constructor(plan, terrain, render) {
@@ -136,7 +140,7 @@
         const cut = [e.from, e.to].map((node) => (joined.has(node) ? turnAt(n) : 0)); // from there `gates` leads on
         strip(S.map((s, i) => {
           const a = wearAt(how[0], at[i]), b = wearAt(how[1], at[n - 1] - at[i]);
-          return { x: s.x, z: s.z, nx: s.nx, nz: s.nz, half: s.half, wear: Math.min(a, 1) * Math.min(b, 1) * Math.max(a, b, 1) };
+          return { x: s.x, z: s.z, nx: s.nx, nz: s.nz, half: s.half, wear: Math.min(a, 1) * Math.min(b, 1) * Math.max(a, b, base(e)) };
         }).slice(cut[0], n - cut[1]));
       }
       for (const node of net.nodes) {
@@ -157,7 +161,7 @@
         if (j <= i || (cos(a, b) < SHARP && on[i] !== b && on[j] !== a)) return;
         const p = a.sample, q = b.sample, far = Math.hypot(q.x - p.x, q.z - p.z), path = curve([p.x, p.z], [q.x, q.z], a.away.map((v) => -v), b.away, far * (1 + 0.17 * (1 - cos(a, b))));
         const by = (d, main) => (main ? 1 : Math.min(1, d / MERGE)), n = path.length - 1;
-        path.forEach((s, k) => { s.half = p.half + ((q.half - p.half) * k) / n; s.wear = Math.min(by((k / n) * far, on[i] === b), by((1 - k / n) * far, on[j] === a)); });
+        path.forEach((s, k) => { s.half = p.half + ((q.half - p.half) * k) / n; s.wear = Math.max(base(a.e.edge), base(b.e.edge)) * Math.min(by((k / n) * far, on[i] === b), by((1 - k / n) * far, on[j] === a)); });
         out.push(path);
       }));
       return out;

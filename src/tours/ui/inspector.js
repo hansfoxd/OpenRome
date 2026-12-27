@@ -17,6 +17,7 @@
     'arena.clang': 'Clang of iron', 'arena.parry': 'Parry', 'arena.block': 'Blow on a shield', 'arena.hit': 'Blow', 'arena.swing': 'Swing of a blade', 'arena.net': 'Net', 'arena.kill': 'Stab', 'arena.coin': 'Purse', 'arena.beast': 'Lion', 'arena.cheer': 'Cheering crowd', 'arena.boo': 'Booing crowd', 'theatre.flute': 'Flute',
   };
   C.soundName = (role) => SOUNDS[role] || role;
+  const WAYS = () => Rome.mouths.WAYS.map((w) => [w.key, w.title]);
   const round = (v, k) => Math.round(v * k) / k;
   const deg = (v) => Math.round(v) + '°';
 
@@ -76,7 +77,7 @@
     draw() {
       const ed = this.ed;
       if (this.picking !== undefined && (this.change ? !ed.sel.has(this.change.n) : ed.sel.size)) { this.picking = undefined; this.change = null; } // something else was picked
-      const i = ed.item, key = this.picking !== undefined ? 'catalogue' + this.picking : ed.sel.size > 1 ? 'many' + ed.sel.size : i ? [i.n, i.track, i.on, !!i.at, i.type || i.show, (i.way || []).length, ed.tool && ed.tool.name].join() : 'tour';
+      const i = ed.item, key = this.picking !== undefined ? 'catalogue' + this.picking : ed.sel.size > 1 ? 'many' + ed.sel.size : i ? [i.n, i.track, i.on, !!i.at, i.type || i.show || i.who, (i.way || []).length, ed.tool && ed.tool.name].join() : 'tour';
       if (key === this.key) { for (const f of this.synced) f(); this.frame(true); return; }
       this.key = key;
       this.synced = [];
@@ -174,7 +175,10 @@
       s.append(this._buttons(ui.button('Another prop', () => this.catalogue(i.t, i)), ui.button(tool === 'move' ? 'Click where it goes' : 'Set down elsewhere', () => (tool === 'move' ? ed.endTool() : this._carry(i)), tool === 'move' ? 'on' : '')));
       const at = ui.section('How it stands');
       at.append(this._row('Turned', ui.slider(-180, 180, 5, deg, (v) => ed.set('headingDeg', v)), () => ((((this._now(i).headingDeg + 180) % 360) + 360) % 360) - 180, i.way ? 'from where it goes' : ''), this._slide('Size', 'scale', 0.25, 4, 0.05, (v) => v.toFixed(2) + '×', 1), this._num('Above the ground', 'lift', 0.05, undefined, 'm'), this._choice('Comes and goes', 'enter', [['grow', 'Growing'], ['now', 'At once']], 'grow'));
-      if (k.person) at.append(this._slide('Clothes', 'look', 1, Rome.propKinds.LOOKS, 1, (v) => String(v), 1));
+      if (k.person) {
+        at.append(this._slide('Clothes', 'look', 1, Rome.propKinds.LOOKS, 1, (v) => String(v), 1));
+        at.append(this._row('Mouth', ui.menu([['', 'As usual']].concat(WAYS()), (v) => ed.set('mouth', v || undefined, null)), () => this._now(i).mouth || '', 'all the time; what is on the track Mouths comes before it'), this._buttons(ui.button('Move the mouth at the clock', () => ed.addMouth(ed.t))));
+      }
       if (k.fire) at.append(this._row('Burns', ui.choice([['', 'Always'], ['dark', 'After dark']], (v) => ed.set('burns', v || undefined, null)), () => this._now(i).burns || ''));
       if (k.mount === 'ceiling') at.append(this._slide('Chain', 'drop', 0.2, 8, 0.1, (v) => v.toFixed(1) + ' m', Rome.propkit.CHAIN));
       const way = ui.section('Movement'), n = (i.way || []).length;
@@ -185,6 +189,15 @@
     }
 
     _pace(i) { let far = 0, was = i.position; for (const p of i.way || []) { far += Math.hypot(p[0] - was[0], p[1] - was[1]); was = p; } return far / Math.max(0.1, i.d); }
+
+    _mouths(box, i) {
+      const ed = this.ed, s = this._head(box, 'Mouth', i), all = ed.people(i.t);
+      s.append(this._row('Who', ui.menu((all.some(([p]) => p.n === i.who) ? [] : [[String(i.who), 'Nobody']]).concat(all.map(([p, title]) => [String(p.n), title + ', from ' + M.clock(p.t)])), (v) => ed.set('who', +v, null)), () => String(this._now(i).who)), this._row('Does', ui.menu(WAYS(), (v) => ed.set('mouth', v, null)), () => this._now(i).mouth));
+      const text = () => M.onTrack(ed.tour, 'text').filter((q) => q.t < M.end(this._now(i)) && M.end(q) > this._now(i).t)[0];
+      s.append(this._buttons(ui.button('As long as the text', () => { const q = text(); if (!q) { ed.say('There is no text at that time.'); return; } ed.change(() => Object.assign(this._now(i), { t: q.t, d: q.d })); }), ui.button('Go to the person', () => { if (ed.get(i.who)) ed.goTo(i.who); })),
+        ui.el('p', 'ui-note', 'The mouth moves by itself for as long as this lasts; before and after it the person looks as usual. It is seen with Painted people on, in the settings.'));
+      this._foot(box);
+    }
 
     _games(box, i) {
       const s = this._head(box, 'Games', i), race = i.show === 'race';
@@ -215,6 +228,16 @@
     _light(box, i) {
       const s = this._head(box, 'Time and weather', i);
       s.append(this._slide('Hour', 'hour', 0, 24, 0.25, (v) => M.clock(v * 60), 10), this._choice('Weather', 'weather', WEATHER, 'clear'), ui.el('p', 'ui-note', 'The hour runs on from one of these to the next. A tour without any keeps the hour and the weather one came with.'));
+      this._foot(box);
+    }
+
+    _evidence(box, i) {
+      this._head(box, 'Evidence colours', i).append(ui.el('p', 'ui-note', 'The city in the colours that say how well each place is known, as with G in the walk, with what they mean at the top left.'));
+      this._foot(box);
+    }
+
+    _flats(box, i) {
+      this._head(box, 'Stretch with flats', i).append(ui.el('p', 'ui-note', 'For a stop up in a rented room. Where there are no flats to climb to, because they are switched off or on a phone, the tour passes over this stretch. Let it begin and end where the view cuts to another place, and nothing in the rest of the tour should speak of it.'));
       this._foot(box);
     }
 
@@ -259,6 +282,7 @@
       texts.forEach((i, k) => { if (texts[k + 1] && texts[k + 1].t < M.end(i) - 0.05) add('"' + (texts[k + 1].title || 'A text') + '" begins before the one before it ends', texts[k + 1].n); });
       for (const i of tour.items) {
         if (i.on !== undefined && !this.game.plan.get('landmarks', i.on)) add(M.trackOf(i.track).one + ' at ' + M.clock(i.t) + (i.on ? ': its monument is no longer there' : ' is on nothing'), i.n);
+        if (i.track === 'mouths') { const p = ed.get(i.who), k = p && Rome.propKinds.get(p.type); if (!k || !k.person) add('A mouth at ' + M.clock(i.t) + ' is nobody\u2019s', i.n); else if (M.end(i) < p.t || i.t > M.end(p)) add('A mouth moves at ' + M.clock(i.t) + ' when its person is not there', i.n); }
         if (i.track === 'props' && !Rome.propKinds.get(i.type)) add('Unknown prop at ' + M.clock(i.t), i.n);
       }
       for (const [a, b] of ed.overlay.walls) add('The flight goes through something solid at ' + M.clock(a), 0, (a + b) / 2);

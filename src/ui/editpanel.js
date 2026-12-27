@@ -166,7 +166,7 @@
       box.hidden = !list.length;
       box.replaceChildren(...list.map(([what, k]) => {
         const e = ui.el('span', null, what);
-        e.append(ui.el('kbd', null, k));
+        e.append(ui.el('kbd', null, Rome.keys.fill(k)));
         return e;
       }));
     }
@@ -175,7 +175,7 @@
       const s = this.session, input = s.input;
       const button = (title, key, fn, opts) => {
         const b = ui.button(title, fn, opts && opts.cls);
-        if (key) b.append(ui.el('kbd', null, key));
+        if (key) b.append(ui.el('kbd', null, Rome.keys.fill(key)));
         if (opts) {
           b.disabled = opts.off === true;
           b.classList.toggle('on', !!opts.on);
@@ -213,7 +213,7 @@
           button('Save', 'Ctrl+S', () => this.save(), { off: !waiting, cls: waiting ? 'main' : '', tip: 'Writes the changes into data/city and goes on.' }),
           button('Save and reload', '', () => Rome.reloadWithEdits(), { off: !waiting && !(Rome.game && Rome.game.plan.derivedStale), tip: 'Also builds the city again, so that paving, yards and trees fit the changes.' }),
           this.files.server ? button('Commit', '', () => this.commit(), { off: waiting || !this.files.savedNames.size, tip: 'Keeps what was saved as a version in git.' }) : null,
-          button('Done', 'Tab', () => s.close())));
+          button('Done', '{builder}', () => s.close())));
       this._hint = ui.el('p', 'edit-hint', mode.hint());
       this._keys = ui.el('div', 'edit-row edit-keys');
       this._showKeys(mode);
@@ -308,7 +308,7 @@
       const box = ui.el('div', 'edit-control');
       if (c.search !== undefined) { box.append(this._searchBox(c)); return box; }
       const label = ui.el('span', 'edit-label', c.label);
-      if (c.keys) label.append(ui.el('kbd', null, c.keys));
+      if (c.keys) label.append(ui.el('kbd', null, Rome.keys.fill(c.keys)));
       box.append(label);
       if (c.options && c.picture) {
         box.append(this._pictures(c.label, c.options, c.value, c.picture, (v) => c.set(v)));

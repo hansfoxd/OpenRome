@@ -52,17 +52,18 @@
     }
   }
 
-  /** Twelve chariots. The clock begins when the gates open. */
+  /** Twelve chariots. The clock begins when the gates open. `laps`: instead of those of the game; `seat`: somebody has a seat there (`forCrowd`, `clear`). */
   class Race extends Games {
-    constructor(game, seed) {
+    constructor(game, seed, { laps, seat } = {}) {
       const K = Rome.circus, R = K.rules;
       super(game, R.recordId);
       this.step = R.step;
       this.wide = 220;
       this.seed = seed;
+      this.laps = laps;
       this.track = new K.Track(Rome.seating.trackOf(R.modelId), R);
       this.stage = new K.Stage(game, this.rec, this.track);
-      this.stage.buildCrowd(null, 11);
+      this.stage.buildCrowd(null, 11, seat && seat.forCrowd, seat && ((x, y, z) => seat.clear(x, y, z)));
       this.stage.buildImperialBox();
       this.group = this.stage.group;
       this.audio = new K.CircusAudio(game);
@@ -70,7 +71,7 @@
     }
 
     reset() {
-      const K = Rome.circus, race = (this.race = new K.Race(this.track, { playerFaction: null, seed: this.seed }));
+      const K = Rome.circus, race = (this.race = new K.Race(this.track, { playerFaction: null, seed: this.seed, laps: this.laps }));
       while (race.phase === 'grid') race.step(this.step);
       race.takeEvents();
       this.stage.clearCars();
@@ -98,10 +99,10 @@
     }
   }
 
-  /** Three pairs of gladiators with their referees. The clock begins with the fight. */
+  /** Three pairs of gladiators with their referees, or those of `pairs`. The clock begins with the fight. `seat`: as for a race. */
   const PAIRS = [['murmillo', 'thraex', 0, 0], ['retiarius', 'secutor', -20, 6], ['hoplomachus', 'murmillo', 20, -6]]; // m from the middle, along and across the arena
   class Fights extends Games {
-    constructor(game, seed) {
+    constructor(game, seed, { pairs = PAIRS, seat } = {}) {
       const K = Rome.arena, R = K.rules;
       super(game, R.recordId);
       this.step = R.step;
@@ -111,10 +112,11 @@
       this.arena = new K.ArenaGeom(spec, R);
       this.stage = new K.Stage(game, this.rec, spec, this.arena);
       this.stage.setVelarium(false); // that of the city hangs there
-      this.stage.buildCrowd(11, null);
+      this.stage.buildCrowd(11, seat ? seat.forCrowd : null, seat && ((x, y, z) => seat.clear(x, y, z)));
       this.group = this.stage.group;
       this.audio = new K.ArenaAudio(game);
-      this.frames = PAIRS.map(([, , x, y]) => { const f = this.stage.frame, p = f.toWorld(x, y, 0, {}); return Object.assign(Object.create(f), { X: p.x, Z: p.z }); });
+      this.pairs = pairs;
+      this.frames = pairs.map(([, , x, y]) => { const f = this.stage.frame, p = f.toWorld(x, y, 0, {}); return Object.assign(Object.create(f), { X: p.x, Z: p.z }); });
       this.reset();
     }
 
@@ -123,13 +125,13 @@
       this.stage.removeUnused(new Set(), new Set());
       this.crowd = new K.CrowdMood();
       this.crowd.base = 0.3;
-      this.bouts = PAIRS.map(([a, b], i) => {
+      this.bouts = this.pairs.map(([a, b], i) => {
         const bout = new K.Bout(K.makeFighter(i + 'a', a, rng), K.makeFighter(i + 'b', b, rng), this.arena, { seed: this.seed + i, difficulty: 'champion' });
         while (bout.phase === 'ringin') bout.step(this.step);
         bout.takeEvents();
         return bout;
       });
-      this.refs = PAIRS.map(() => ({ referee: true, x: 0, y: 0, psi: 0, px: 0, py: 0, ppsi: 0, vx: 0, vy: 0, state: 'idle', staff: 0, vitality: 1, age: 0, lastHit: null }));
+      this.refs = this.pairs.map(() => ({ referee: true, x: 0, y: 0, psi: 0, px: 0, py: 0, ppsi: 0, vx: 0, vy: 0, state: 'idle', staff: 0, vitality: 1, age: 0, lastHit: null }));
       this.done = 0;
     }
 
@@ -182,7 +184,7 @@
 
   const KINDS = {
     race: { title: 'Chariot race', make: Race, record: () => Rome.circus.rules.recordId, there: () => Rome.circus && Rome.circus.CircusAudio, files: files('circus', 'rules sim/rng sim/track sim/chariot sim/ai sim/race render/stage audio') },
-    fights: { title: 'Gladiators', make: Fights, record: () => Rome.arena.rules.recordId, there: () => Rome.arena && Rome.arena.ArenaAudio, files: files('arena', 'rules sim/rng sim/arena sim/body sim/fighter sim/fighterai sim/bout sim/crowd render/figures render/stage audio') },
+    fights: { title: 'Gladiators', make: Fights, record: () => Rome.arena.rules.recordId, there: () => Rome.arena && Rome.arena.ArenaAudio, files: files('arena', 'rules sim/rng sim/arena sim/body sim/fighter sim/fighterai sim/bout sim/crowd render/figures render/gear render/stage audio') },
     killing: { title: 'The killing of Caesar', make: Killing, record: () => C.KILLING, there: () => Rome.ides && Rome.ides.Scene, files: [1, 2, 3, 4, 5].map((n) => 'data/scenes/ides-' + n + '.js').concat('src/ides/scene.js') },
   };
 

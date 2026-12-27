@@ -26,9 +26,14 @@
       this.landing = landing;
       this.place = null;
       this.onReach = null; // (place): the person is there; the marker is gone already
+      this.place = this._kept();
+    }
+
+    /** The one that the browser keeps, if it is in the part of the city that is loaded, else null. */
+    _kept() {
       let was = null;
       try { was = clean(JSON.parse(window.localStorage.getItem(KEY))); } catch (e) { /* nothing kept, or the browser refuses */ }
-      if (was && this.open(was.at)) this.place = was;
+      return was && this.open(was.at) ? was : null;
     }
 
     /** Whether (x, z) is in the part of the city that is loaded. */
@@ -46,9 +51,22 @@
     }
 
     /** Moves it to where one can stand, once that is known (ecs/systems/travelmark.js). */
-    move(x, z) { if (this.place) this._put(Object.assign({}, this.place, { at: [x, z] })); }
+    move(x, z) {
+      if (this.place && this.place.led) this.place = Object.assign({}, this.place, { at: [x, z] });
+      else if (this.place) this._put(Object.assign({}, this.place, { at: [x, z] }));
+    }
 
     clear() { this._put(null); }
+
+    /**
+     * Sets it for a mode that shows the way, at a point [x, z], or gives it back with null. Such a marker is not kept and does not go when it
+     * is reached (`led`); the person's own waits in the browser meanwhile.
+     */
+    lead(name, at) {
+      if (at) { this.place = Object.assign(clean({ name, key: 'led', at }), { led: true }); return; }
+      if (!this.place || !this.place.led) return;
+      this.place = this._kept();
+    }
 
     reach() {
       const p = this.place;

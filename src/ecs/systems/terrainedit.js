@@ -224,8 +224,8 @@
 
     keys(input) {
       if (this.stroke) return;
-      const by = (minus, plus) => (input.wasPressed(plus) ? 1 : 0) - (input.wasPressed(minus) ? 1 : 0);
-      const tool = by('BracketLeft', 'BracketRight'), size = by('Minus', 'Equal'), force = by('Semicolon', 'Quote');
+      const by = (minus, plus) => (Rome.keys.pressed(input, plus) ? 1 : 0) - (Rome.keys.pressed(input, minus) ? 1 : 0);
+      const tool = by('edit.before', 'edit.after'), size = by('edit.less', 'edit.more'), force = by('edit.group-', 'edit.group+');
       if (tool) this._tool(TOOLS[(TOOLS.findIndex((t) => t[0] === this.tool) + tool + TOOLS.length) % TOOLS.length][0]);
       if (size) this._size(this.size + size);
       if (force) this._force(this.force + force);
@@ -233,10 +233,10 @@
 
     controls() {
       const list = [
-        { label: 'Tool', keys: '[ ]', options: TOOLS, value: this.tool, set: (v) => this._tool(v) },
-        { label: this.tool === 'slope' ? 'Width' : 'Brush size', keys: '- =', step: 1, value: this.size, text: this.across + ' m', set: (v) => this._size(v) },
+        { label: 'Tool', keys: '{edit.before} {edit.after}', options: TOOLS, value: this.tool, set: (v) => this._tool(v) },
+        { label: this.tool === 'slope' ? 'Width' : 'Brush size', keys: '{edit.less} {edit.more}', step: 1, value: this.size, text: this.across + ' m', set: (v) => this._size(v) },
       ];
-      if (this.tool !== 'slope') list.push({ label: 'Strength', keys: '; \'', options: FORCES.map((f, i) => [i, f[0]]), value: this.force, set: (v) => this._force(Number(v)) });
+      if (this.tool !== 'slope') list.push({ label: 'Strength', keys: '{edit.group-} {edit.group+}', options: FORCES.map((f, i) => [i, f[0]]), value: this.force, set: (v) => this._force(Number(v)) });
       list.push({ note: 'The ground under monuments, buildings, squares and water stays as it is, and moves only a little close to them.' });
       return list;
     }

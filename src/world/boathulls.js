@@ -25,6 +25,7 @@
 
     /** The solid triangles of a boat in its own frame (render/boats.js: +z the bow, y 0 the water), as it is loaded now. */
     _shape(b) {
+      if (b.solid) return b.solid; // a boat that is not one of render/boats.js brings its own
       const S = Rome.boatShape(b.kind), up = b.mast < 0.05;
       let aboard = 0;
       while (aboard < S.ranks.length && S.ranks[aboard] <= b.fill + 0.001) aboard++;

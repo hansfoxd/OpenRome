@@ -9,13 +9,6 @@
 
   const ui = Rome.ui;
 
-  const KEYS = [
-    ['Mouse', 'look'], ['Right button', 'zoom in (hold)'], ['W A S D', 'move'], ['Shift', 'sprint / faster'], ['Z', 'slow walking / slow flying on, off'], ['Space', 'jump / up (flying)'], ['E', 'up (flying)'], ['Q', 'down (flying)'],
-    ['C', 'crouch (walking, hold)'], ['F', 'fly / walk'], ['V', 'open / shut the door or gate you stand at'], ['T', 'time, weather and pause, in a small panel (in the builder: an hour forward)'], ['Shift+T', 'an hour back'],
-    ['Backspace', 'pause time, people and weather; in a game: leave it'], ['0', 'clock: stopped, running, fast'], ['1 to 9', 'in the builder: its tabs'], ['I', 'history and photos of the monument aimed at'], ['Y', 'icons over monuments and your markers, and what each icon means'], ['Ctrl+Y', 'free the mouse to choose which icons to show'],
-    ['P', 'sound: how loud the effects and the music are, or mute; pauses a game'], ['M', 'map; right-click it to set a travel marker'], ['R', 'explore: a menu of travel, tours, paintings, graffiti, coins, icons and evidence colours'], ['J', 'write on the wall before you, or rub out a text of yours; only you see it'], ['L', 'travel: search every place and go there'], ['U', 'guided tours: fly along one, or make your own'], ['B', 'paintings of Rome, each seen from where its painter stood'], ['X', 'open / close the photo mode: a free camera, with the hour and the weather to choose; Enter there takes the picture'], ['N', 'the lost coins, once you switch them on in the explore menu: which you have found, and riddles for the others'], ['O', 'these settings'], ['H', 'hide / show the bar at the bottom'], ['K', 'copy the name aimed at'], ['G', 'evidence colours: how sure each thing is'], ['Left button', 'do what the button before you says: play a game, see a painting, open a door; Enter does the same'], ['Tab', 'open / close the builder'], ['F5', 'reload the game and stay where you are'], ['Esc', 'release the mouse and leave full screen; in the builder, or with Esc stays in full screen above, one after the other'],
-  ];
-
   const MOUSE = [20, 300]; // percent of the game's own mouse sensitivity, the least and the most
 
   class SettingsPanel {
@@ -31,6 +24,7 @@
       this._build();
       const saved = Rome.quality.saved;
       if (saved.quality && Rome.quality.presets[saved.quality]) Rome.quality.apply(game, saved.quality);
+      else if (Rome.quality.effect('skins')) Rome.skins.set(true); // the other effects ask for themselves
       if (saved.freezeDay && !/[?&]clock=/.test(window.location.search)) game.sky.clock = 0;
       if (saved.mouse >= MOUSE[0] && saved.mouse <= MOUSE[1]) game.input.sensitivity = saved.mouse / 100;
       game.input.keepEsc = saved.keepEsc === true;
@@ -40,10 +34,10 @@
       this.explore.setPlace(saved.place !== false);
       this.explore.setCoords(saved.showCoords === true);
       for (const kind of saved.iconsOff || (saved.pins === false ? ['marker'] : [])) game.markers.off.add(kind); // `pins` is how it was kept before
-      if (saved.paintingPosts === true) game.markers.off.delete('painting'); else game.markers.off.add('painting'); // hidden until asked for, whatever else was left out
-      game.markers.onChoose = () => { Rome.quality.save({ iconsOff: [...game.markers.off], paintingPosts: game.markers.wants('painting') }); this.sync(); };
+      if (saved.paintingsInCity === true) game.markers.off.delete('painting'); else game.markers.off.add('painting'); // hidden until switched on here; `paintingPosts` is how it was kept before, when All in the legend switched them on too
+      game.markers.onChoose = () => { Rome.quality.save({ iconsOff: [...game.markers.off], paintingsInCity: game.markers.wants('painting'), paintingPosts: undefined }); this.sync(); };
       this.explore.setFps(saved.showFps === true);
-      this.keybar.setWanted(saved.shortcuts !== false);
+      this.keybar.setWanted(saved.bar !== false);
       this.log.setOn(saved.speechLog === true);
       this.sync();
     }
@@ -61,7 +55,7 @@
       if (g.audio) {
         const snd = ui.section('Sound');
         this.sound = ui.toggle((on) => { g.audio.unlock(); g.audio.setMuted(!on); this.sync(); });
-        snd.append(ui.row('Sound', this.sound.el, 'P opens these three anywhere, in the games too'));
+        snd.append(ui.row('Sound', this.sound.el, 'also in the menu of Esc, in the games too'));
         const loud = (what) => ui.slider(0, 100, 5, (v) => Math.round(v) + '%', (v) => {
           g.audio.unlock();
           what.setVolume(v / 100);
@@ -69,7 +63,8 @@
         });
         this.volume = loud(g.audio);
         this.music = loud(g.music);
-        snd.append(ui.row('Effects', this.volume.el, 'the city and all the games'), ui.row('Music', this.music.el));
+        this.voices = loud(g.audio.voices);
+        snd.append(ui.row('Effects', this.volume.el, 'the city and all the games'), ui.row('Music', this.music.el), ui.row('Voices', this.voices.el, 'those who speak, in a tongue that nobody knows'));
         snd.append(ui.button('Hear and change the sounds', () => window.open('sounds.html', 'rome-sounds')));
         body.append(snd);
       }
@@ -77,11 +72,11 @@
       // View
       const view = ui.section('View');
       this.mode = ui.choice([['walk', 'Walk'], ['fly', 'Fly']], (v) => this._setFlying(v === 'fly'));
-      view.append(ui.row('Movement', this.mode.el, 'F'));
+      view.append(ui.row('Movement', this.mode.el, Rome.keys.label('fly')));
       this.mouse = ui.slider(MOUSE[0], MOUSE[1], 5, (v) => Math.round(v) + '%', (v) => { g.input.sensitivity = v / 100; Rome.quality.save({ mouse: v }); });
       view.append(ui.row('Mouse sensitivity', this.mouse.el, 'how fast the view turns, in the games and tours too'));
       this.esc = ui.toggle((on) => { g.input.keepEsc = on; g.input.holdKeys(); Rome.quality.save({ keepEsc: on }); this.sync(); });
-      if (g.input.canLockKeys) view.append(ui.row('Esc stays in full screen', this.esc.el, 'Esc frees the mouse first, and leaves full screen when pressed again; the browser then shows its full screen message whenever a panel opens or closes'));
+      if (g.input.canLockKeys) view.append(ui.row('Esc stays in full screen', this.esc.el, 'Esc opens the menu and stays in full screen, and held down it leaves; the browser then shows its full screen message whenever a panel opens or closes'));
       this.solid = ui.toggle((on) => { this._setSolid(on); Rome.quality.save({ flySolid: on }); this.sync(); });
       view.append(ui.row('Collision when flying', this.solid.el, 'off: fly through walls'));
       this.head = ui.toggle((on) => { this._setHead(on); Rome.quality.save({ headMove: on }); this.sync(); });
@@ -89,7 +84,7 @@
       this.fps = ui.toggle((on) => { this.explore.setFps(on); Rome.quality.save({ showFps: on }); this.sync(); });
       view.append(ui.row('Show frame rate', this.fps.el, 'at the top left'));
       this.shortcuts = ui.toggle((on) => this.showBar(on));
-      view.append(ui.row('Show the bar', this.shortcuts.el, 'at the bottom, with the buttons, the clock and the compass; H. How to move is under Keyboard controls, below'));
+      view.append(ui.row('Show the bar', this.shortcuts.el, 'at the bottom, with the buttons, the clock and the compass; ' + Rome.keys.label('bar') + '. How to move is under Keyboard controls, below'));
       this.place = ui.toggle((on) => { this.explore.setPlace(on); Rome.quality.save({ place: on }); this.sync(); });
       view.append(ui.row('Show area name', this.place.el, 'where you are, at the left of the bar'));
       this.said = ui.toggle((on) => { this.log.setOn(on); Rome.quality.save({ speechLog: on }); this.sync(); });
@@ -99,11 +94,11 @@
       this.cap = ui.toggle((on) => { g.maxFps = on ? 60 : 0; Rome.quality.save({ cap60: on }); this.sync(); });
       view.append(ui.row('Limit to 60 fps', this.cap.el, 'saves power on fast screens'));
       this.icons = ui.toggle((on) => { if (g.markers.enabled !== on) g.markers.toggle(); this.sync(); });
-      view.append(ui.row('Icons over monuments', this.icons.el, 'Y; click a kind in their legend to leave it out'));
+      view.append(ui.row('Icons over monuments', this.icons.el, Rome.keys.label('icons') + '; click a kind in their legend to leave it out'));
       this.pins = ui.toggle((on) => g.markers.choose(['marker'], on));
-      view.append(ui.row('My markers', this.pins.el, 'with the icons, Y; placed in the travel menu, L'));
+      view.append(ui.row('My markers', this.pins.el, Rome.keys.fill('with the icons, {icons}; placed in the travel menu, {travel}')));
       this.posts = ui.toggle((on) => g.markers.choose(['painting'], on));
-      view.append(ui.row('Paintings in the city', this.posts.el, 'a post where each painter stood; the list of them all is B'));
+      view.append(ui.row('Paintings in the city', this.posts.el, 'a post where each painter stood; the list of them all is ' + Rome.keys.label('paintings')));
       body.append(view);
 
       // Graphics
@@ -123,7 +118,7 @@
         gfx.append(ui.row(e.title, this.effects[name].el, e.note));
       }
       this.max = ui.toggle((on) => { g.maxRender.set(on); this.sync(); });
-      gfx.append(ui.row('Max render', this.max.el, 'for pictures only: slow; the photo mode, X, has it too'));
+      gfx.append(ui.row('Max render', this.max.el, 'for pictures only: slow; the photo mode, ' + Rome.keys.label('photo') + ', has it too'));
       this.maxNote = ui.el('p', 'ui-note');
       gfx.append(this.maxNote);
       body.append(gfx);
@@ -143,7 +138,7 @@
       this.hour = ui.slider(0, 24, 0.25, (h) => this._clock(h), (h) => g.sky.setHour(Math.min(h, 23.99)));
       sky.append(ui.row('Hour of day', this.hour.el, 'T has it too'));
       this.pause = ui.toggle((on) => { if (Rome.clock.paused !== on) Rome.clock.toggle(); this.sync(); });
-      sky.append(ui.row('Pause time', this.pause.el, 'Backspace · stops people, clouds, rain, water'));
+      sky.append(ui.row('Pause time', this.pause.el, Rome.keys.label('pause') + ' · stops people, clouds, rain, water'));
       this.freeze = ui.toggle((on) => this._freezeDay(on));
       sky.append(ui.row('Freeze time of day', this.freeze.el, 'sun and light stay; people and clouds move'));
       this.clock = ui.choice([[0, 'Stopped'], [1, 'Running'], [2, 'Fast']], (c) => { this.setClock(c); this.sync(); });
@@ -156,13 +151,15 @@
       const more = ui.section('More');
       const buttons = ui.el('div', 'ui-buttons');
       buttons.append(
-        ui.button('Builder tools (Tab)', () => { this.close(false); if (this.options.openBuilder) this.options.openBuilder(); }),
-        ui.button('Map (M)', () => { this.close(false); if (this.options.openMap) this.options.openMap(); }),
-        ui.button('Travel (L)', () => { this.close(false); if (this.options.openTravel) this.options.openTravel(); }),
+        ui.button(Rome.keys.fill('Builder ({builder})'), () => { this.close(false); if (this.options.openBuilder) this.options.openBuilder(); }),
+        ui.button(Rome.keys.fill('Map ({map})'), () => { this.close(false); if (this.options.openMap) this.options.openMap(); }),
+        ui.button(Rome.keys.fill('Travel ({travel})'), () => { this.close(false); if (this.options.openTravel) this.options.openTravel(); }),
       );
       more.append(buttons);
       const details = ui.el('details');
-      details.append(ui.el('summary', null, 'Keyboard controls'), ui.keys(KEYS));
+      details.append(ui.el('summary', null, 'Keyboard controls'));
+      for (const [title, rows] of Rome.keys.help()) details.append(ui.el('h4', 'keys-title', title), ui.keys(rows));
+      this.keys = details;
       more.append(details);
       body.append(more);
     }
@@ -202,7 +199,7 @@
     /** Shows or hides the strip at the foot of the view, for good. */
     showBar(on) {
       this.keybar.setWanted(on);
-      Rome.quality.save({ shortcuts: on });
+      Rome.quality.save({ bar: on });
       this.sync();
     }
 
@@ -255,10 +252,17 @@
       this.freeze.set(g.sky.clock === 0);
       this.clock.set(g.sky.clock);
       this.weather.set(g.sky.weather);
-      if (this.sound) { this.sound.set(!g.audio.muted); this.volume.set(g.audio.volume * 100); this.music.set(g.music.volume * 100); }
+      if (this.sound) { this.sound.set(!g.audio.muted); this.volume.set(g.audio.volume * 100); this.music.set(g.music.volume * 100); this.voices.set(g.audio.voices.volume * 100); }
     }
 
     toggle() { if (this.open) this.close(); else this.show(); }
+
+    /** Opens them at the list of all keys. */
+    showKeys() {
+      this.show();
+      this.keys.open = true;
+      this.keys.scrollIntoView({ block: 'start' });
+    }
 
     show() {
       if (this.open) return;

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Headless checks of the arena games simulation (src/arena/sim), no browser. From the repository root:
+ * Headless checks of the arena games simulations (src/arena/sim and src/arena/play), no browser. From the repository root:
  *
  *     node tools/arena_check.js [bouts per pairing] [hunts] [days]     default 40 bouts, 20 hunts, 3 days
  *
  * Runs seeded AI v AI bouts for every pairing of the five types and prints win rates, bout length, wounds per bout, bodies
- * stuck or NaN; then hunts (survival of an AI hunter) and full programme days.
+ * stuck or NaN; then hunts (survival of an AI hunter) and full programme days, and last
+ * the fights by the player's own rules (src/arena/play), with both sides led by the computer.
  * Exit status 1 if a hard check fails (NaN, a stuck bout, a hunt or a day that never ends).
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -85,5 +86,24 @@ if (C.Programme) {
     if (p.done) ok++; else { console.log('day ' + s + ' did not end (stage ' + p.stage + ')'); fail++; }
   }
   console.log('days: ' + ok + '/' + ND + ' ran through; events ' + JSON.stringify(evs));
+}
+// ---- the fights the player takes part in (src/arena/play): both sides led by the opponents' own brain ----------------
+for (const f of ['rules', 'world', 'brains']) load('src/arena/play/' + f + '.js');
+{
+  const P = C.play, wins = {}, secs = []; let hits = 0;
+  for (const A of TYPES) for (const B of TYPES) for (let s = 1; s <= Math.ceil(N / 4); s++) {
+    const w = new P.World(new C.ArenaGeom(spec, C.rules), s * 7919), a = w.add(new P.Actor({ type: A, team: 1 })), b = w.add(new P.Actor({ type: B, team: 2 }));
+    a.x = -4.5; b.x = 4.5; b.psi = b.cmd.psi = Math.PI; w.live = true;
+    const brains = [new P.brains.Fighter(a, w, 'fighter'), new P.brains.Fighter(b, w, 'fighter')];
+    while (a.alive && b.alive && w.t < P.rules.timeUp) {
+      for (const q of brains) q.step(P.rules.step);
+      w.step(P.rules.step);
+      for (const e of w.take()) if (e.type === 'hit') hits++;
+      if (!isFinite(a.x + b.x + a.hp + b.hp)) { console.log('NaN in play: ' + A + ' v ' + B + ' seed ' + s); fail++; break; }
+    }
+    secs.push(w.t);
+    if (A !== B) { wins[A] = wins[A] || [0, 0]; wins[A][1]++; if (a.alive && a.hp > b.hp) wins[A][0]++; }
+  }
+  console.log('play: ' + Object.keys(wins).map((k) => k + ' wins ' + (100 * wins[k][0] / wins[k][1]).toFixed(0) + '%').join(', ') + '; mean ' + avg(secs).toFixed(0) + ' s, ' + (hits / secs.length).toFixed(1) + ' wounds a fight');
 }
 if (fail) { console.error('FAILED (' + fail + ')'); process.exit(1); }

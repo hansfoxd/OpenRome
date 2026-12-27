@@ -39,18 +39,20 @@
   // Loads (as in world/boats.js): 1 sacks, 2 amphorae, 3 timber, 4 stone, 5 bricks, 6 barrels
   const LOADCOL = [P.crowdLoad, P.woolUndyed, P.terracotta, P.timber, P.travertine, P.brick, P.wood_weathered];
 
+  const DRY = 0.3; // m over the water from which a floor stays dry however the boat rocks
+
   // ---- building the parts -----------------------------------------------------------------------------------------
   class Builder extends V.Builder {
     constructor() { super(); this.rank = []; this.soft = []; this.now = 0; this.man = 0; this.crew = false; this.turn = null; this.lean = null; }
 
-    _push(p, n, cls, an, lk) {
+    _push(p, n, cls, an, lk, t, i) {
       if (this.lean && p[1] > this.lean[0] + 0.12) an = [ANIM.sway, this.lean[0], this.lean[1], 0];
       if (this.turn) { // a man who looks aft: half round about his own place
         const [x, z] = this.turn;
         p = [2 * x - p[0], p[1], 2 * z - p[2]]; n = [-n[0], n[1], -n[2]];
         if (an[0]) an = [an[0], an[1], 2 * z - an[2], an[3]];
       }
-      super._push(p, n, cls, an, lk);
+      super._push(p, n, cls, an, lk, t, i);
       this.rank.push(this.now, this.man);
       this.soft.push(this.crew || cls === CLS.net);
     }
@@ -82,9 +84,10 @@
     /**
      * A hull lofted through `S`, sections from the stern to the bow: [z, half beam at the rim, half beam at the bottom, height of the
      * bottom, height of the rim]. Tarred up to `tar` over the water, bare wood above, a rubbing strake below the rim, and inside a
-     * floor at `floor`.
+     * floor at `floor`. `lid`: what closes it to the water, if the floor is low (render/dryhull.js).
      */
     hull(S, tar, floor, thick) {
+      if (floor < DRY) this.lid = S.map((q) => [q[0], q[1] - 0.02, q[4] - 0.02]);
       const at = (q, y) => { const f = Math.max(0, Math.min(1, (y - q[3]) / (q[4] - q[3] || 1))); return q[2] + (q[1] - q[2]) * Math.sqrt(f); }; // full below, upright at the rim
       for (let i = 0; i + 1 < S.length; i++) {
         const a = S[i], b = S[i + 1];
@@ -334,9 +337,18 @@
   }
 
   /** How much a boat rocks (aMisc.y): the big ones less. */
-  const rocking = (b) => (b.name === 'codicaria' || b.kind === 2 ? 0.6 : 2.2);
+  const rocking = (b) => b.rocks || (b.name === 'codicaria' || b.kind === 2 ? 0.6 : 2.2);
 
   // ---- shader code ---------------------------------------------------------------------------------------------------
+  /** Where a point of a boat lies in the world; it asks for `uTime`, `aAt` and `aMisc`. */
+  const WORLD = `
+    vec3 boatWorld(vec3 p) {
+      float k = aMisc.y, r = sin(uTime * 0.9 + aMisc.x) * 0.013 * k, q = sin(uTime * 0.7 + aMisc.x * 1.7) * 0.006 * k;
+      p.y += p.x * r + p.z * q + sin(uTime * 1.1 + aMisc.x * 2.3) * 0.025 * k;
+      p.x -= p.y * r;
+      float s = sin(aAt.w), c = cos(aAt.w);
+      return aAt.xyz + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+    }`;
   const GLSL = `
     uniform float uTime;
     uniform vec3 uCol[14]; uniform vec3 uAnimal[3]; uniform vec3 uLoad[7]; uniform vec3 uTunic[9];
@@ -374,14 +386,7 @@
       else if (t == 11) p.y = aAnim.y - (aAnim.y - p.y) * aDo.z;
       else if (t == 12) p = vec3(p.x, p.y + p.z * aDo.z, p.z * aDo.y);
       return aMisc.w != 0.0 ? aboutX(p, 0.9, 0.0, aMisc.w * smoothstep(0.7, 1.0, p.y)) : p; // a man leaning into the rope
-    }
-    vec3 boatWorld(vec3 p) {
-      float k = aMisc.y, r = sin(uTime * 0.9 + aMisc.x) * 0.013 * k, q = sin(uTime * 0.7 + aMisc.x * 1.7) * 0.006 * k;
-      p.y += p.x * r + p.z * q + sin(uTime * 1.1 + aMisc.x * 2.3) * 0.025 * k;
-      p.x -= p.y * r;
-      float s = sin(aAt.w), c = cos(aAt.w);
-      return aAt.xyz + vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-    }`;
+    }${WORLD}`;
 
   function uniforms() {
     const v = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); }, W = Rome.crowdPalette.WOOL;
@@ -483,7 +488,7 @@
       const u = uniforms();
       this.kinds = KINDS.map((k, i) => this._kind(k, u, settings.caps[i]));
       this._ropes(u); this._wakes(u);
-      for (const k of this.kinds) this.group.add(k.mesh);
+      for (const k of this.kinds) { this.group.add(k.mesh); if (k.lid) this.group.add(k.lid); }
       this.group.add(this.rope.mesh, this.wake.mesh);
     }
 
@@ -497,9 +502,8 @@
       const attrs = rows(g, cap, ['aAt', 'aDo', 'aLook', 'aMisc']);
       g.instanceCount = 0;
       const common = `#include <common>\n${GLSL}`, place = 'vGlow = abs(aCls - 12.0) < 0.5 ? aMisc.z : 0.0;\n vec3 transformed = boatWorld(boatPose(position));';
-      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-      material.customProgramCacheKey = () => 'rome-boat';
-      material.onBeforeCompile = (shader) => {
+      for (const [name, list] of Object.entries(f.marks)) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), list.length / f.count));
+      const material = Rome.person.painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 'rome-boat', (shader) => {
         Object.assign(shader.uniforms, u);
         shader.vertexShader = shader.vertexShader.replace('#include <common>', common)
           .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -508,7 +512,7 @@
           .replace('#include <color_vertex>', '#include <color_vertex>\n vColor = vec4(boatColour(), 1.0);');
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n varying float vGlow;')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vGlow * 6.0;');
-      };
+      });
       const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       depth.customProgramCacheKey = () => 'rome-boat-depth';
       depth.onBeforeCompile = (shader) => {
@@ -520,7 +524,25 @@
       mesh.frustumCulled = false;
       mesh.raycast = () => {};
       mesh.userData.castShadow = true;
-      return { name: kind.name, mesh, geometry: g, attrs, cap, n: 0, shade: false, triangles: f.count / 3 };
+      return { name: kind.name, mesh, geometry: g, attrs, cap, n: 0, shade: false, triangles: f.count / 3, lid: b.lid ? this._lid(b.lid, attrs, u) : null };
+    }
+
+    /** The lids that keep the water out of the boats of one kind, each where its boat is. */
+    _lid(rows, attrs, u) {
+      const flat = Rome.dryhull.shape(rows), g = new THREE.InstancedBufferGeometry();
+      g.setIndex(flat.index);
+      g.setAttribute('position', flat.getAttribute('position'));
+      for (const name of ['aAt', 'aMisc']) g.setAttribute(name, attrs[name]);
+      g.instanceCount = 0;
+      const material = Rome.dryhull.mark(new THREE.ShaderMaterial({
+        uniforms: { uTime: u.uTime },
+        vertexShader: `uniform float uTime; attribute vec4 aAt; attribute vec4 aMisc;${WORLD}
+          void main() { gl_Position = projectionMatrix * viewMatrix * vec4(boatWorld(position), 1.0); }`,
+        fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }',
+      }));
+      const mesh = Rome.dryhull.lid(g, material);
+      mesh.frustumCulled = false;
+      return mesh;
     }
 
     _extra(g, material, shadow) {
@@ -552,6 +574,7 @@
       g.instanceCount = 0;
       const material = new THREE.ShaderMaterial({ vertexShader: WAKE_VERTEX, fragmentShader: WAKE_FRAGMENT, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uColor: { value: new THREE.Vector3(0.62, 0.68, 0.66) } }]), fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       material.uniforms.uTime = u.uTime;
+      Rome.dryhull.keepOut(material);
       this.wake = { mesh: this._extra(g, material, false), geometry: g, attrs, cap: settings.wakes, n: 0 };
     }
 
@@ -705,6 +728,7 @@
         for (const name in T.attrs) if (T.n) T.attrs[name].needsUpdate = true;
         T.geometry.instanceCount = T.n;
         T.mesh.visible = T.n > 0;
+        if (T.lid) { T.lid.geometry.instanceCount = T.n; T.lid.visible = T.n > 0; }
         if (T.shade !== undefined) T.mesh.castShadow = T.shade;
       }
       this.stats.boats = this.kinds.slice(0, 6).reduce((a, k) => a + k.n, 0); this.stats.people = this.kinds[6].n;

@@ -1,6 +1,6 @@
 /**
- * GraffitiSystem: writing on the walls (world/graffiti.js). J does it, always, and nothing on the screen tells of it: no button, no ring on the
- * crosshair. The menu of R names the key and says what there is to know (ui/explorepanel.js).
+ * GraffitiSystem: writing on the walls (world/graffiti.js). The menu of Explore does it and says what there is to know (ui/explorepanel.js).
+ * Nothing else on the screen tells of it.
  */
 (function (Rome) {
   'use strict';
@@ -16,10 +16,10 @@
       this._ahead = new THREE.Vector3();
     }
 
-    /** J: opens the form for the wall ahead. If that cannot be, returns why not. */
+    /** Opens the form for the wall ahead. If that cannot be, returns why not. */
     write() {
       const eye = this.render.camera.position, p = this.graffiti.wall(eye, this.render.camera.getWorldDirection(this._ahead));
-      if (!p) return 'Go up to a wall and press J to write on it';
+      if (!p) return 'Go up to a wall and look at it first';
       const aimed = this.game.world.first(['CameraTarget', 'Crosshair']), c = aimed && aimed[2];
       if (c && c.active && c.hit && c.distance < p.far - LEAVE) return 'Something stands before the wall';
       this.form.show(p, this.graffiti.at(p.x, p.y, p.z));

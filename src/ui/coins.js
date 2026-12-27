@@ -45,7 +45,7 @@
     _build() {
       const head = el('header'), close = Rome.ui.button('\u00d7', () => this.close(), 'ui-close');
       this.count = el('span');
-      close.title = 'Close (N)';
+      close.title = Rome.keys.fill('Close ({coins})');
       head.append(el('b', null, 'Lost coins'), this.count, close);
       this.row = el('div', 'coin-row');
       this.slots = this.coins.all.map((rec, i) => {
@@ -60,7 +60,7 @@
       this.end = el('div', 'coin-all', 'You have found all twelve Caesars.');
       this.end.append(document.createElement('br'), Rome.ui.button('Hide them again', () => { this.coins.reset(); this.picked = this.slots[0].rec; this.sync(); }));
       const foot = el('p', 'bar-foot');
-      foot.append('Walk to a coin to pick it up ', el('kbd', null, 'N'), ' close');
+      foot.append('Walk to a coin to pick it up ', el('kbd', null, Rome.keys.label('coins')), ' close');
       this.root.append(head, this.row, this.text, this.end, foot);
       this.notice = el('div');
       this.notice.id = 'coin-found';
@@ -71,7 +71,7 @@
     _key(e) {
       const i = this.slots.findIndex((s) => s.rec === this.picked), n = this.slots.length;
       if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') this.picked = this.slots[(i + (e.code === 'ArrowRight' ? 1 : n - 1)) % n].rec;
-      else if (e.code === 'KeyN' || e.code === 'Escape') { if (!e.repeat) this.close(); }
+      else if (Rome.keys.is(e, 'coins', 'menu')) { if (!e.repeat) this.close(); }
       else return false;
       return true;
     }
@@ -118,7 +118,7 @@
 
     _found(rec, count) {
       const words = el('div'), foot = el('small'), all = this.slots.length;
-      foot.append(count + ' of ' + all + ' found' + (count === all ? ', and that is all of them ' : ' '), el('kbd', null, 'N'), ' the others');
+      foot.append(count + ' of ' + all + ' found' + (count === all ? ', and that is all of them ' : ' '), el('kbd', null, Rome.keys.label('coins')), ' the others');
       if (count === all) foot.lastChild.textContent = ' your coins';
       words.append(el('b', null, rec.name), el('p', null, rec.story));
       // every coin gives the clue to the next one that is still lost
